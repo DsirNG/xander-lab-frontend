@@ -29,6 +29,7 @@ export const agentConversationService = {
     },
     /** 会话详情，返回 { conversation, messages } */
     get: (id, config) => get(`${BASE}/${id}`, undefined, config),
+    rename: (id, title, config) => post(`${BASE}/${id}/title`, { title }, config),
     /** 消息列表 */
     getMessages: (id, config) =>
         get(`${BASE}/${id}/messages`, undefined, config),

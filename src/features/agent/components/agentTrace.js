@@ -148,6 +148,7 @@ const applyLiveStep = (base, step) => {
     if (step.phase === "end") {
         return {
             ...base,
+            eventId: step.eventId,
             result: step.result ?? null,
             durationMs:
                 base.startedAt && step.receivedAt
@@ -159,6 +160,7 @@ const applyLiveStep = (base, step) => {
     // phase === "error"
     return {
         ...base,
+        eventId: step.eventId,
         error: step.error ?? "",
         durationMs:
             base.startedAt && step.receivedAt

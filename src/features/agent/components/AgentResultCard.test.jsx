@@ -1,0 +1,166 @@
+import React from "react";
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import AgentResultCard from "./AgentResultCard";
+import QuizCardStack from "./QuizCardStack";
+import { createInstance } from "i18next";
+import { I18nextProvider, initReactI18next } from "react-i18next";
+import zh from "@/locales/zh";
+import en from "@/locales/en";
+import * as blogCapabilities from "@features/blog";
+
+describe("business result card actions", () => {
+    it("opens the exact historical article task rather than substituting the newest result", async () => {
+        const load = vi
+            .spyOn(blogCapabilities, "getBlogAgentTask")
+            .mockResolvedValue({
+                task: {
+                    title: "Historical task 13",
+                    content: "Content from task 13",
+                },
+            });
+        render(
+            <MemoryRouter>
+                <AgentResultCard
+                    tool="blog_generate"
+                    result={{ ok: true, taskId: 13, title: "Earlier article" }}
+                />
+            </MemoryRouter>,
+        );
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: /View generated article|查看生成文章/,
+            }),
+        );
+        await waitFor(() =>
+            expect(
+                screen.getByText("Content from task 13"),
+            ).toBeInTheDocument(),
+        );
+        expect(load).toHaveBeenCalledWith("13");
+        load.mockRestore();
+    });
+    it("switches both card labels and action prompts without losing an in-progress answer", async () => {
+        const locale = createInstance();
+        await locale.use(initReactI18next).init({
+            lng: "zh",
+            resources: { zh: { translation: zh }, en: { translation: en } },
+            interpolation: { escapeValue: false },
+        });
+        const onPrompt = vi.fn().mockResolvedValue(true);
+        const onSubmit = vi.fn().mockResolvedValue(true);
+        render(
+            <I18nextProvider i18n={locale}>
+                <MemoryRouter>
+                    <AgentResultCard
+                        tool="query_plans"
+                        result={{ plans: [{ id: 9, status: "ACTIVE" }] }}
+                        onPrompt={onPrompt}
+                    />
+                    <QuizCardStack
+                        payload={{
+                            id: "quiz-9",
+                            questions: [
+                                { id: "a", prompt: "Question", type: "text" },
+                            ],
+                        }}
+                        onSubmit={onSubmit}
+                    />
+                </MemoryRouter>
+            </I18nextProvider>,
+        );
+        fireEvent.change(screen.getByRole("textbox"), {
+            target: { value: "Keep this answer" },
+        });
+        expect(
+            screen.getByRole("button", { name: "暂停", exact: true }),
+        ).toBeInTheDocument();
+        await act(async () => {
+            await locale.changeLanguage("en");
+        });
+        expect(screen.getByRole("textbox")).toHaveValue("Keep this answer");
+        fireEvent.click(
+            screen.getByRole("button", { name: "Pause", exact: true }),
+        );
+        await waitFor(() =>
+            expect(onPrompt).toHaveBeenCalledWith(
+                "Pause my scheduled article plan with ID 9.",
+            ),
+        );
+        expect(screen.queryByText(/agentCards\./)).not.toBeInTheDocument();
+    });
+    it("requests approval for series activation and blocks duplicate clicks", async () => {
+        let resolve;
+        const onPrompt = vi.fn(
+            () =>
+                new Promise((done) => {
+                    resolve = done;
+                }),
+        );
+        render(
+            <MemoryRouter>
+                <AgentResultCard
+                    tool="create_plan_series"
+                    result={{
+                        series: {
+                            id: 7,
+                            title: "Series",
+                            status: "DRAFT",
+                            topics: ["First", "Second"],
+                        },
+                    }}
+                    onPrompt={onPrompt}
+                />
+            </MemoryRouter>,
+        );
+        const button = screen.getByRole("button", {
+            name: /Activate series|确认启用系列/,
+        });
+        fireEvent.click(button);
+        fireEvent.click(button);
+        expect(onPrompt).toHaveBeenCalledTimes(1);
+        expect(onPrompt.mock.calls[0][0]).toMatch(/7/);
+        expect(screen.getByText("Second")).toBeInTheDocument();
+        await act(async () => resolve(false));
+        expect(screen.getByRole("alert")).toBeInTheDocument();
+        await waitFor(() => expect(button).not.toBeDisabled());
+    });
+    it("does not submit a quiz during approval or resubmit an answered historical quiz", () => {
+        const onSubmit = vi.fn();
+        const quiz = {
+            id: "q1",
+            questions: [{ id: "a", prompt: "Question", type: "text" }],
+        };
+        const { rerender } = render(
+            <QuizCardStack payload={quiz} disabled onSubmit={onSubmit} />,
+        );
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: /Submit all answers|提交全部答案/,
+            }),
+        );
+        expect(onSubmit).not.toHaveBeenCalled();
+        rerender(<QuizCardStack payload={quiz} answered onSubmit={onSubmit} />);
+        expect(screen.getByRole("textbox")).toBeDisabled();
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("restores submitted answers and completion after refreshing a quiz", async () => {
+        const locale = createInstance();
+        await locale.use(initReactI18next).init({ lng: "en", resources: { en: { translation: en } } });
+        render(<I18nextProvider i18n={locale}><QuizCardStack answered payload={{ id: "restore", questions: [
+            { id: "a", prompt: "Explain closures", type: "text" },
+            { id: "b", prompt: "Next", type: "text" },
+        ] }} submission={{ answers: [{ question_id: "a", answer: "Retained answer" }, { question_id: "b", answer: null }] }} /></I18nextProvider>);
+        expect(screen.getByRole("textbox")).toHaveValue("Retained answer");
+        expect(screen.getByRole("textbox")).toBeDisabled();
+        expect(screen.getByText("1 of 2 answered")).toBeInTheDocument();
+    });
+});

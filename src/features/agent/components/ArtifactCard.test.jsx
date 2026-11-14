@@ -274,4 +274,99 @@ describe("ArtifactCard", () => {
             "const ws = 1;",
         );
     });
+    it.each([
+        { format: "docx", path: "report.md" },
+        { format: " PDF ", path: "report.txt", url: "   " },
+        { format: "document", path: "report.DOCX" },
+        { path: "report.PDF" },
+        { kind: "document", path: "report" },
+        { path: "report", fileFormat: "DOCX" },
+        { path: "report", contentType: "application/pdf" },
+    ])("blocks historical documents without a URL: %j", ({ path, url, fileFormat, contentType, ...metadata }) => {
+        const saved = parseArtifactPayload({
+            content: JSON.stringify({
+                type: "artifact", ...metadata,
+                files: [{ path, url, format: fileFormat, contentType, content: "# 中文文档\n**正文**" }],
+            }),
+        });
+        render(<ArtifactCard payload={saved} />);
+        fireEvent.click(screen.getByRole("button", { name: /artifactDownloadFile/ }));
+        expect(screen.getByRole("alert")).toHaveTextContent("blog.agentChat.artifactDocumentUnavailable");
+        expect(blobs).toHaveLength(0);
+        expect(clicks).toHaveLength(0);
+    });
+
+    it.each([
+        ["docx", undefined, "folder/report.md", "report.docx"],
+        ["PDF", undefined, "folder/report", "report.pdf"],
+        ["document", "PDF", "folder/report.docx", "report.pdf"],
+        [undefined, undefined, "folder/report.DOCX", "report.docx"],
+    ])("downloads server documents using the format (%s, %s)", (format, fileFormat, path, filename) => {
+        render(<ArtifactCard payload={{ format, files: [{ path, format: fileFormat, url: "https://files.example/document", content: "ignored source" }] }} />);
+        expect(screen.getByText(filename)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: `blog.agentChat.artifactDownloadFile:${filename}` }));
+        expect(clicks).toEqual([{ href: "https://files.example/document", download: filename }]);
+        expect(blobs).toHaveLength(0);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(document.querySelector("a[download]")).toBeNull();
+    });
+
+    it.each([undefined, "document"])("preserves Markdown downloads with legacy kind %s", async (kind) => {
+        const content = "# 中文标题\n**正文** 😀";
+        render(<ArtifactCard payload={{ kind, files: [{ path: "notes/readme.md", content }] }} />);
+        fireEvent.click(screen.getByRole("button", { name: /artifactDownloadFile/ }));
+        expect(await blobs[0].text()).toBe(content);
+        expect(blobs[0].type).toBe("text/plain;charset=utf-8");
+        expect(clicks[0].download).toBe("readme.md");
+    });
+
+    it("reports download failures and clears the error after a successful retry", () => {
+        render(<ArtifactCard payload={payload} />);
+        URL.createObjectURL.mockImplementationOnce(() => { throw new Error("blocked"); });
+        const button = screen.getByRole("button", { name: /artifactDownloadFile/ });
+        fireEvent.click(button);
+        expect(screen.getByRole("alert")).toHaveTextContent("blog.agentChat.artifactDownloadFailed");
+        expect(clicks).toHaveLength(0);
+        fireEvent.click(button);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(clicks).toHaveLength(1);
+    });
+
+    it("releases the Blob URL when the browser rejects the download", () => {
+        render(<ArtifactCard payload={payload} />);
+        HTMLAnchorElement.prototype.click.mockImplementationOnce(() => { throw new Error("blocked"); });
+        fireEvent.click(screen.getByRole("button", { name: /artifactDownloadFile/ }));
+        expect(screen.getByRole("alert")).toBeInTheDocument();
+        expect(revoked).toEqual(["blob:artifact"]);
+        expect(document.querySelector("a[download]")).toBeNull();
+    });
+
+    it.each(["text", "document", "pdf"])("downloads each mixed-card file independently of payload format %s", async (format) => {
+        const content = "# 中文源文件\n**Markdown**";
+        const mixed = {
+            kind: "document", format,
+            files: [
+                { path: "report.txt", format: "pdf", url: "https://files.example/report.pdf" },
+                { path: "source.md", content },
+            ],
+        };
+        const { rerender } = render(<ArtifactCard payload={mixed} />);
+        fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.artifactDownloadFile:report.pdf" }));
+        expect(clicks).toEqual([{ href: "https://files.example/report.pdf", download: "report.pdf" }]);
+        expect(blobs).toHaveLength(0);
+        fireEvent.click(screen.getAllByRole("tab")[1]);
+        fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.artifactDownloadFile:source.md" }));
+        expect(clicks[1]).toEqual({ href: "blob:artifact", download: "source.md" });
+        expect(await blobs[0].text()).toBe(content);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+        // A historical PDF in the same mixed card must still require a server URL.
+        rerender(<ArtifactCard payload={{ ...mixed, files: [{ ...mixed.files[0], url: undefined, content }, mixed.files[1]] }} />);
+        fireEvent.click(screen.getAllByRole("tab")[0]);
+        fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.artifactDownloadFile:report.pdf" }));
+        expect(screen.getByRole("alert")).toHaveTextContent("blog.agentChat.artifactDocumentUnavailable");
+        expect(clicks).toHaveLength(2);
+        expect(blobs).toHaveLength(1);
+    });
+
 });

@@ -24,7 +24,8 @@ export const imageToolResult = (message) => {
     if (message?.kind !== "tool_result") return null;
     const payload = parseToolPayload(message.content);
     const tool = payload?.tool || message.toolName;
-    return isImageTool(tool) && payload?.url ? payload : null;
+    const result = payload?.result || payload;
+    return isImageTool(tool) && result?.url ? result : null;
 };
 
 /** 流式步骤里的图片工具结果，与持久化路径共用同一套工具判定。 */
@@ -95,7 +96,7 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * 图片语法、普通链接和裸地址一并删掉——否则用户看到的就是真实的存储地址。
  * 地址是精确匹配的已知值，不会误删正文里的其他链接。</p>
  */
-export const cleanImageMarkdown = (text, urls) => {
+export const cleanImageMarkdown = (text, urls, alreadyRendered = false) => {
     if (!text) return text;
     if (!urls || urls.size === 0) return text;
 
@@ -105,7 +106,7 @@ export const cleanImageMarkdown = (text, urls) => {
         "",
     );
     for (const match of prose.matchAll(MARKDOWN_IMAGE)) {
-        if (urls.has(match[1])) return match[0];
+        if (urls.has(match[1]) && !alreadyRendered) return match[0];
     }
 
     let next = text;

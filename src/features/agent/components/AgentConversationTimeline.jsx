@@ -22,6 +22,17 @@ import {
     liveImageStepResult,
 } from "./imageResult";
 import { parseQuizPayload } from "./quizPayload";
+import AgentResultCard from "./AgentResultCard";
+import { objectPayload, isReplayedCard } from "./resultCardModel";
+
+const quizSubmission = (messages, message) => {
+    const quiz = parseQuizPayload(message);
+    return quiz && messages.filter(entry => entry.role === "user").map(entry => objectPayload(entry.content)).find(value => value.type === "submit_quiz" && String(value.quiz_id) === String(quiz.id));
+};
+const userText = (content, t) => {
+    const value = objectPayload(content);
+    return value.type === "submit_quiz" && Array.isArray(value.answers) ? `${t("agentCards.submitted")}\n${value.answers.map(row => `${row.question_id}: ${Array.isArray(row.answer) ? row.answer.join(", ") : row.answer ?? "—"}`).join("\n")}` : content;
+};
 
 const AgentConversationTimeline = memo(
     ({
@@ -38,6 +49,8 @@ const AgentConversationTimeline = memo(
         decidingApprovalId,
         handleApprovalDecision,
         handleQuizSubmit,
+        onCardPrompt,
+        cardsDisabled = false,
         historicalImageUrls,
         liveImageUrls,
         activeImageGeneration,
@@ -93,6 +106,7 @@ const AgentConversationTimeline = memo(
                 <div className="mx-auto flex max-w-3xl flex-col gap-5">
                     {timeline.map((message) => {
                         if (message.kind === "trace") {
+                            if (message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
                                 <AgentTraceCard
                                     key={message.id}
@@ -109,6 +123,9 @@ const AgentConversationTimeline = memo(
                                     key={message.id}
                                     message={message}
                                     onSubmit={handleQuizSubmit}
+                                    disabled={cardsDisabled}
+                                    answered={Boolean(quizSubmission(messages, message))}
+                                    submission={quizSubmission(messages, message)}
                                 />
                             );
                         }
@@ -125,10 +142,10 @@ const AgentConversationTimeline = memo(
                                 <MessageComponent
                                     key={message.id}
                                     role="user"
-                                    content={message.content}
+                                    content={userText(message.content, t)}
                                     attachments={message.attachments}
                                     createdAt={message.createdAt}
-                                    onEdit={() => onEditMessage(message.id, message.content)}
+                                    onEdit={objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
                                     editing={String(editingMessageId) === String(message.id)}
                                     editValue={editingText}
                                     onEditChange={onEditingTextChange}
@@ -162,7 +179,7 @@ const AgentConversationTimeline = memo(
                                     url={result.url}
                                     title={result.title}
                                 />
-                            ) : null;
+                            ) : <AgentResultCard key={message.id} tool={message.toolName || objectPayload(message.content).tool || ''} result={objectPayload(message.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                         }
                         if (message.kind === "plan")
                             return (
@@ -204,6 +221,7 @@ const AgentConversationTimeline = memo(
                         />
                     ))}
                     {steps.map((step, index) => {
+                        if (isReplayedCard(messages, step)) return null;
                         if (step.type === "user")
                             return (
                                 <MessageComponent
@@ -243,6 +261,7 @@ const AgentConversationTimeline = memo(
                                 />
                             );
                         if (step.type === "trace") {
+                            if (step.result && step.status !== 'running') return <AgentResultCard key={`live-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
                                 <AgentTraceCard
                                     key={`live-${index}`}
@@ -264,10 +283,14 @@ const AgentConversationTimeline = memo(
                                     key={`live-${index}`}
                                     message={step}
                                     onSubmit={handleQuizSubmit}
+                                    disabled={cardsDisabled}
+                                    answered={Boolean(quizSubmission(messages, step))}
+                                    submission={quizSubmission(messages, step)}
                                 />
                             );
                         }
                         if (step.type === "image_preview") {
+                            if (step.invocationId && steps.some(item => item.type === "tool" && item.phase === "end" && item.tool === "image_generate" && item.invocationId === step.invocationId)) return null;
                             return <ImageToolResult key={`live-${index}`} url={step.result.url}
                                 title={step.result.title} storageStatus={errorMessage ? "failed" : "saving"} />;
                         }
@@ -279,7 +302,7 @@ const AgentConversationTimeline = memo(
                                     url={result.url}
                                     title={result.title}
                                 />
-                            ) : null;
+                            ) : step.phase === 'error' ? <AgentResultCard key={`live-${index}`} tool={step.tool} result={{ ok: false, error: step.error }} onPrompt={onCardPrompt} disabled={cardsDisabled} /> : null;
                         }
                         if (
                             step.type === "answer" ||

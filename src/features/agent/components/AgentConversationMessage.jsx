@@ -142,7 +142,7 @@ export const AgentConversationMessage = memo(
                 ) : isStreaming ? (
                     content ? (
                         <AgentMarkdown
-                            content={cleanImageMarkdown(content, imageUrls)}
+                            content={cleanImageMarkdown(content, imageUrls, true)}
                             isStreaming
                         />
                     ) : (
@@ -164,7 +164,7 @@ export const AgentConversationMessage = memo(
                     )
                 ) : (
                     <AgentMarkdown
-                        content={cleanImageMarkdown(content, imageUrls)}
+                        content={cleanImageMarkdown(content, imageUrls, true)}
                     />
                 )}
                 <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />

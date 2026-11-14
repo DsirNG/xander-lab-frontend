@@ -1,5 +1,6 @@
 import { Check, Loader2, ShieldAlert, X } from "lucide-react";
 import { useState } from "react";
+import { CARD_TOOLS } from "./resultCardModel";
 import { useTranslation } from "react-i18next";
 
 const parseSummary = (approval) => {
@@ -23,7 +24,7 @@ const AgentApprovalCard = ({ approval, deciding, onDecision }) => {
     const { t } = useTranslation();
     const summary = parseSummary(approval);
     const tool =
-        summary.tool || approval?.toolName || t("blog.agentChat.unknownTool");
+        t(`agentCards.${CARD_TOOLS[summary.tool || approval?.toolName] || "tool"}`);
     const reason = summary.reason;
     const locationApproval = approval?.toolName === "get_user_location";
     const [requestingLocation, setRequestingLocation] = useState(false);
@@ -116,6 +117,7 @@ const AgentApprovalCard = ({ approval, deciding, onDecision }) => {
                             {t("blog.agentChat.approval.tool", { tool })}
                         </div>
                     )}
+                    {summary.args ? <details className="mt-2 text-caption text-ink-muted"><summary>{t('agentCards.details')}</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words">{JSON.stringify(summary.args, null, 2)}</pre></details> : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                         <button
                             type="button"

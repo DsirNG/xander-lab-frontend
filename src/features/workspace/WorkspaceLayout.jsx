@@ -55,6 +55,7 @@ const WorkspaceLayoutInner = () => {
         ? requestedView
         : null;
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [settingsTab, setSettingsTab] = useState("account");
     const [themeMode, setThemeMode] = useState(readThemePreference);
     const [systemPrefersDark, setSystemPrefersDark] = useState(
         () =>
@@ -212,9 +213,10 @@ const WorkspaceLayoutInner = () => {
                         onNewConversation={handleNewConversation}
                         onSelectConversation={handleSelectConversation}
                         onTogglePin={handleTogglePin}
+                        onRenameConversation={agent.renameConversation}
                         onLoadSessions={agent.loadSessions}
                         onLoadMoreSessions={agent.loadMoreSessions}
-                        onOpenSettings={() => setSettingsOpen(true)}
+                        onOpenSettings={(tab = "account") => { setSettingsTab(tab); setSettingsOpen(true); }}
                         activeView={
                             activeView === "publish" ? "articles" : activeView
                         }
@@ -248,7 +250,7 @@ const WorkspaceLayoutInner = () => {
             <ProfileModal
                 open={settingsOpen}
                 onClose={() => setSettingsOpen(false)}
-                initialTab={hasMcpOAuthRequest ? "mcp" : "account"}
+                initialTab={hasMcpOAuthRequest ? "mcp" : settingsTab}
                 themeMode={themeMode}
                 resolvedTheme={resolvedTheme}
                 onThemeModeChange={setThemeMode}

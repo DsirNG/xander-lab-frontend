@@ -175,10 +175,10 @@ export const ThinkingIndicator = ({ label, startedAt }) => (
     </div>
 );
 
-export const QuizMessage = ({ message, onSubmit }) => {
+export const QuizMessage = ({ message, onSubmit, disabled, answered, submission }) => {
     const payload = parseQuizPayload(message);
     return payload ? (
-        <QuizCardStack payload={payload} onSubmit={onSubmit} />
+        <QuizCardStack payload={payload} onSubmit={onSubmit} disabled={disabled} answered={answered} submission={submission} />
     ) : null;
 };
 

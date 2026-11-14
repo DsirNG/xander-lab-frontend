@@ -1,0 +1,217 @@
+import { useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import Button from "@shared/ui/primitives/Button";
+import Modal from "@shared/ui/overlays/Modal";
+import { resultCardModel, cardFieldValue } from "./resultCardModel";
+import { getKnowledgeMaterial } from "@features/knowledge";
+import { getBlogAgentTask } from "@features/blog";
+import AgentMarkdown from "./AgentMarkdown";
+import WebResearchResultCard from "./WebResearchResultCard";
+import { isWebResearchTool } from "./webResearch";
+
+/** Business result cards share the same projection and action keys with the Mini Program. */
+export default function AgentResultCard({
+    tool,
+    result,
+    onPrompt,
+    disabled = false,
+}) {
+    const { t } = useTranslation();
+    const navigate = useNavigate();
+    const [busy, setBusy] = useState(null);
+    const [error, setError] = useState(false);
+    const [detail, setDetail] = useState(null);
+    const lock = useRef(false);
+    const card = resultCardModel(tool, result);
+    const label = (key) => t(`agentCards.${key}`);
+    if (isWebResearchTool(tool)) return <WebResearchResultCard tool={tool} result={result} />;
+    if (
+        ["image", "quiz", "files", "steps"].includes(card.family) &&
+        !card.failed
+    )
+        return null;
+    const perform = async (action) => {
+        if (lock.current || disabled) return;
+        if (action.kind === "external") {
+            window.open(action.id, "_blank", "noopener,noreferrer");
+            return;
+        }
+        if (
+            action.kind === "navigate" &&
+            !["openKnowledge", "openArticle"].includes(action.key)
+        ) {
+            if (action.key === "openPost") {
+                navigate(`/app?view=publish&id=${action.id}`);
+            }
+            if (action.key === "openPlan")
+                navigate(`/app?view=plans&planId=${action.id}`);
+            return;
+        }
+        lock.current = true;
+        setBusy(`${action.key}:${action.id}`);
+        setError(false);
+        try {
+            if (action.key === "openKnowledge")
+                setDetail({
+                    kind: "knowledge",
+                    ...(await getKnowledgeMaterial(action.id)),
+                });
+            else if (action.key === "openArticle") {
+                const response = await getBlogAgentTask(action.id);
+                setDetail({
+                    kind: "article",
+                    title: response.task?.title || "",
+                    content:
+                        response.task?.content ||
+                        response.versions?.[0]?.content ||
+                        "",
+                });
+            } else if (
+                !onPrompt ||
+                (await onPrompt(
+                    t(`agentCards.prompts.${action.key}`, { id: action.id }),
+                )) === false
+            )
+                setError(true);
+        } catch {
+            setError(true);
+        } finally {
+            lock.current = false;
+            setBusy(null);
+        }
+    };
+    return (
+        <section className="min-w-0 rounded-card border border-border bg-canvas p-4 text-body text-ink">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-title">{label(card.family)}</span>
+                <span
+                    className={card.failed ? "text-danger" : "text-ink-muted"}
+                >
+                    {label(
+                        card.statusLabel || (card.failed
+                            ? "failed"
+                            : card.partial
+                              ? "partial"
+                              : "completed"),
+                    )}
+                </span>
+            </div>
+            {card.notice ? (
+                <div className="mt-2 text-caption text-ink-muted">{label(card.notice)}</div>
+            ) : null}
+            {card.error ? (
+                <div role="alert" className="mt-2 break-words text-danger">
+                    {card.error}
+                </div>
+            ) : null}
+            {card.empty ? (
+                <div className="mt-2 text-ink-muted">{label("empty")}</div>
+            ) : null}
+            {card.summary.map((field) => (
+                <span
+                    key={field.key}
+                    className="mr-3 text-caption text-ink-muted"
+                >
+                    {label(`fields.${field.key}`)}: {cardFieldValue(field, t)}
+                </span>
+            ))}
+            <div className="max-h-96 overflow-y-auto">
+                {card.rows.map((row, index) => (
+                    <div
+                        key={`${row.id}:${index}`}
+                        className="mt-3 min-w-0 border-t border-border pt-3"
+                    >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                            <span className="min-w-0 break-words font-semibold">
+                                {row.title ||
+                                    (row.id
+                                        ? `#${row.id}`
+                                        : label(card.family))}
+                            </span>
+                            {row.status ? (
+                                <span className="text-caption text-ink-muted">
+                                    {t(`agentCards.statuses.${row.status}`, {
+                                        defaultValue: row.status,
+                                    })}
+                                </span>
+                            ) : null}
+                        </div>
+                        {row.description ? (
+                            <div className="mt-1 whitespace-pre-wrap break-words text-ink-secondary">
+                                {row.description}
+                            </div>
+                        ) : null}
+                        {row.fields.map((field) => (
+                            <div
+                                key={field.key}
+                                className="mt-1 break-words text-caption text-ink-muted"
+                            >
+                                {label(`fields.${field.key}`)}: {cardFieldValue(field, t)}
+                            </div>
+                        ))}
+                        {row.topics.length ? (
+                            <ol className="mt-2 list-inside list-decimal space-y-1 break-words">
+                                {row.topics.map((topic, i) => (
+                                    <li key={i}>{topic}</li>
+                                ))}
+                            </ol>
+                        ) : null}
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {row.actions.map((action) => (
+                                <Button
+                                    key={action.key}
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                        disabled ||
+                                        busy !== null ||
+                                        (action.kind === "prompt" && !onPrompt)
+                                    }
+                                    loading={
+                                        busy === `${action.key}:${action.id}`
+                                    }
+                                    onClick={() => perform(action)}
+                                >
+                                    {label(`actions.${action.key}`)}
+                                </Button>
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </div>
+            {error ? (
+                <div role="alert" className="mt-2 text-danger">
+                    {label("decisionFailed")}
+                </div>
+            ) : null}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted">
+                <span />
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDetail(result)}
+                >
+                    {label("details")}
+                </Button>
+            </div>
+            <Modal
+                isOpen={detail !== null}
+                onClose={() => setDetail(null)}
+                title={label(card.family)}
+                width={640}
+            >
+                {["knowledge", "article"].includes(detail?.kind) ? (
+                    <>
+                        <div className="text-title">{detail.title}</div>
+                        <AgentMarkdown content={detail.content || ""} />
+                    </>
+                ) : (
+                    <pre className="whitespace-pre-wrap break-words text-caption text-ink-secondary">
+                        {JSON.stringify(detail, null, 2)}
+                    </pre>
+                )}
+            </Modal>
+        </section>
+    );
+}

@@ -144,4 +144,23 @@ describe("AgentComposer 回车发送", () => {
         fireEvent.click(stopButton);
         expect(onCancel).not.toHaveBeenCalled();
     });
+
+    it("does not open plugin mentions inside email addresses", () => {
+        renderComposer({ input: "Send to alice", plugins: [{ id: 1, name: "Example plugin" }] });
+        const input = screen.getByRole("textbox");
+        input.setSelectionRange(input.value.length, input.value.length);
+        fireEvent.keyDown(input, { key: "@" });
+        expect(screen.queryByText("Example plugin")).not.toBeInTheDocument();
+    });
+
+    it("opens plugin mentions at a word boundary", () => {
+        renderComposer({ input: "", plugins: [{ id: 1, name: "Example plugin", key: "example" }] });
+        fireEvent.keyDown(screen.getByRole("textbox"), { key: "@" });
+        expect(screen.getByText("Example plugin")).toBeInTheDocument();
+    });
+    it("does not open an empty plugin menu", () => {
+        renderComposer({ input: "", plugins: [] });
+        fireEvent.keyDown(screen.getByRole("textbox"), { key: "@" });
+        expect(screen.queryByText("选择后会插入到当前消息")).not.toBeInTheDocument();
+    });
 });

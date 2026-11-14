@@ -16,6 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Brain, FileText, PanelRightOpen } from "lucide-react";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { workspaceOutputs } from "../utils/workspaceOutputs";
+import { restoreResultMessages } from "../components/resultCardModel";
 import useAgentArtifact from "../hooks/useAgentArtifact";
 import AgentApprovalCard from "../components/AgentApprovalCard";
 import AgentArtifactPanel from "../components/AgentArtifactPanel";
@@ -241,15 +242,8 @@ const WorkspaceAgentChat = () => {
 
     /** 持久化消息同样先归并 tool_call / tool_result，刷新后细节不丢。 */
     const timeline = useMemo(
-        () => mergeToolTraces([
-            ...visibleMessages,
-            ...visibleWorkspaceResults.map((entry) => {
-                let payload = {};
-                try { payload = JSON.parse(entry.dataContent || "{}"); } catch { /* malformed workspace rows remain hidden */ }
-                return { id: `workspace-${entry.id}`, kind: "tool_result", toolName: payload.tool, invocationId: payload.invocationId, content: entry.dataContent };
-            }),
-        ]),
-        [visibleMessages, visibleWorkspaceResults],
+        () => mergeToolTraces(restoreResultMessages(visibleMessages, visibleWorkspaceResults, conversation?.id)),
+        [visibleMessages, visibleWorkspaceResults, conversation?.id],
     );
 
     const streamingAnswer = useMemo(() => hasStreamingAnswer(steps), [steps]);
@@ -612,6 +606,8 @@ const WorkspaceAgentChat = () => {
                     /* Active Chat Stream State */
                     <>
                         <AgentConversationTimeline
+                            onCardPrompt={text => locked ? false : sendMessage(text)}
+                            cardsDisabled={locked}
                             chatScrollRef={chatScrollRef}
                             stickToBottomRef={stickToBottomRef}
                             chatEndRef={chatEndRef}

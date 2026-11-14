@@ -13,6 +13,7 @@ import {
 } from "../utils/conversationState";
 import { useAgentConversationLive } from "./useAgentConversationLive";
 import { useAgentSessions } from "./useAgentSessions";
+import { restoreResultMessages } from "../components/resultCardModel";
 
 const MAX_RECONNECT_DELAY_MS = 5000;
 /**
@@ -50,6 +51,7 @@ export const useAgentConversation = ({ conversationId }) => {
     const [cancelling, setCancelling] = useState(false);
     const [approvals, setApprovals] = useState([]);
     const [decidingApprovalId, setDecidingApprovalId] = useState(null);
+    const approvalLockRef = useRef(false);
     const [liveSteps, setLiveSteps] = useState([]);
     const [reconnecting, setReconnecting] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
@@ -145,6 +147,9 @@ export const useAgentConversation = ({ conversationId }) => {
             }
 
             setConversation(snapshot);
+            if (snapshot?.status === "awaiting_approval") {
+                setLiveSteps(current => current.filter(step => step.type !== "user" && step.type !== "tool" && step.type !== "tool_delta"));
+            }
             setWorkspaceResults(
                 Array.isArray(detail.workspaceResults)
                     ? detail.workspaceResults
@@ -152,7 +157,7 @@ export const useAgentConversation = ({ conversationId }) => {
             );
             setMessages(
                 collapsePlanUpdates(
-                    restorePlanMessage(detail.messages, snapshot),
+                    restorePlanMessage(restoreResultMessages(detail.messages, detail.workspaceResults, snapshot?.id), snapshot),
                 ),
             );
             const status = snapshot?.status;
@@ -568,7 +573,8 @@ export const useAgentConversation = ({ conversationId }) => {
     const decideApproval = useCallback(
         async (approvalId, approved, reason = "", location = null) => {
             const id = activeIdRef.current;
-            if (!id || !approvalId || decidingApprovalId != null) return null;
+            if (!id || !approvalId || approvalLockRef.current) return null;
+            approvalLockRef.current = true;
             setDecidingApprovalId(approvalId);
             try {
                 const decision = await agentConversationService.decideApproval(
@@ -600,12 +606,12 @@ export const useAgentConversation = ({ conversationId }) => {
                 }
                 return decision;
             } finally {
+                approvalLockRef.current = false;
                 setDecidingApprovalId(null);
             }
         },
         [
             applySnapshot,
-            decidingApprovalId,
             loadSessions,
             recoverConversation,
             updateRunning,
@@ -791,7 +797,15 @@ export const useAgentConversation = ({ conversationId }) => {
         [streamEpochRef],
     );
 
+    const renameConversation = useCallback(async (id, title) => {
+        const updated = await agentConversationService.rename(id, title, { _silent: true, dedupe: false });
+        setConversation(current => String(current?.id) === String(id) ? { ...current, ...updated } : current);
+        await loadSessions({ quiet: true });
+        return updated;
+    }, [loadSessions]);
+
     return {
+        renameConversation,
         sessions,
         sessionsLoading,
         sessionsHasMore,

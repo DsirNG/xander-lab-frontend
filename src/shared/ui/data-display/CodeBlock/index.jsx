@@ -226,6 +226,7 @@ const CodeBlock = memo(
                         }`}
                     >
                         <SyntaxHighlighter
+                            codeTagProps={{ style: { background: "transparent", padding: 0 } }}
                             language={
                                 normalizedLanguage === "htm"
                                     ? "html"

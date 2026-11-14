@@ -192,6 +192,12 @@ const WorkspaceAccountMenu = ({
                     </div>
 
                     <div className="border-t border-border pt-1">
+                        {["subscription", "orders"].map(tab => (
+                            <button key={tab} type="button" role="menuitem" onClick={() => { setMenuOpen(false); onOpenSettings(tab); }} className="flex min-h-10 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-caption text-ink-secondary hover:bg-surface-muted">
+                                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                                {t(tab === "subscription" ? "webAccount.subscription" : "webAccount.orders")}
+                            </button>
+                        ))}
                         <button
                             type="button"
                             role="menuitem"

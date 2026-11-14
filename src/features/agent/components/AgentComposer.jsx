@@ -262,7 +262,11 @@ const AgentComposer = ({
                                     event.keyCode === 229
                                 )
                                     return;
-                                if (event.key === "@") setMentionMenuOpen(true);
+                                if (event.key === "@") {
+                                    const before = event.currentTarget.value.slice(0, event.currentTarget.selectionStart);
+                                    setMentionMenuOpen(plugins.length > 0 && (!before || /\s$/.test(before)));
+                                }
+                                if (event.key === "Escape" || /[.\s]/.test(event.key) && event.key.length === 1) setMentionMenuOpen(false);
                                 if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
                                     if (!locked && canSend) onSubmit();

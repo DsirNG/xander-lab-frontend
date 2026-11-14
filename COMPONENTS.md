@@ -1,5 +1,22 @@
 # 组件能力目录
 
+## 账户与对话管理
+
+- `MiniSubscriptionPanel` / `MiniOrdersPanel`：从 `@features/account` 懒加载，提供与小程序一致的套餐、积分包、订单与退款能力；按当前账号隔离请求生命周期。
+- `MiniPaymentQrModal`（account 内部）：生成绑定当前账号的短期小程序码，仅通过服务端订单核实到账，关闭或过期清理轮询。
+- `RenameConversationModal`：位于 `features/workspace/components`，接收 `session`、`onSave(id, title)`、`onClose`；标题最多 100 字，保存时阻止重复提交和关闭，失败保留草稿。
+
+
+## Agent 交互卡片
+
+- `WebResearchResultCard`（`src/features/agent/components/WebResearchResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `search_web` / `read_webpage`；展示安全来源链接、发布时间与获取时间、可展开的纯文本正文摘录，以及空态、失败与截断提示。实时结果与历史恢复共用此组件。`AgentTraceCard` 为搜索和读取显示本地化进度。
+- 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、FormField 和 LoadingSpinner；保存联网开关与只写 API Key，测试仅针对已保存配置，密钥留空保留、显式勾选清除。
+
+- `AgentResultCard`（`src/features/agent/components/AgentResultCard.jsx`）：接收 `tool`、`result`、`onPrompt(text): Promise<boolean>`、`disabled`；统一呈现文章、系列、定时计划、邮件、知识、测验结果、记忆、子任务、发布结果及未知 MCP 结果。查看操作读取真实资源；写操作发送明确工具请求，服务端审批规则保持有效。异步按钮有同步锁、loading 和失败恢复。
+- `QuizMessage` / `QuizCardStack` 支持 `disabled`、`answered`，分别锁定执行/审批中的卡片和已提交的历史卡片；`onSubmit` 返回 `false` 时保留答案供重试。
+- `AgentConversationTimeline` 支持 `onCardPrompt`、`cardsDisabled`，对实时和恢复后的工具结果使用相同展示。`resultCardModel.js` 的工具覆盖、动作键和历史事件投影与小程序保持一致，契约回归测试检查两端覆盖。
+- 图片、文件、步骤和审批继续复用 `ImageToolResult`、`ArtifactCard`、`PlanCard`、`AgentApprovalCard`；文件内容和审批参数可展开检查，未知工具有可查看详情的兜底结果卡。
+
 - 个人设置中的语言与回复偏好复用 `src/features/profile/components/LanguagePreferencesPanel.jsx`；个人设置与工作台设置共用该面板。界面语言为中文 / English，Agent 回复偏好为自动 / 中文 / English；切换不重建对话或改变历史消息。
 
 页面开发、重构或评审前先阅读本目录；优先复用已登记组件。新增通用组件或调整其公开 API 时，必须同步更新本文件。
@@ -152,3 +169,5 @@ AgentComposer 支持可选 `quickActions`（`key` / `icon` / `iconClassName`）�
 Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` 的 `ImageToolProgressPanel`，接收 `message` 与 `progress`（0–100）展示预估进度；实时事件沿用 `tool_start` / `tool_progress` / `tool_result` / `tool_error`。
 
 `ImageToolResult`（`src/features/agent/components/ImageToolResult.jsx`）接收 `url`、`title`、可选 `storageStatus`（`saving` / `failed`）；支持受限光栅 Data URL 临时预览和正式素材地址，复用 Modal 放大。临时 `image_preview` 在 `tool_result` 到达时被替换；上传失败时保留当前页面预览。
+
+答题卡 `QuizCardStack` 支持 `submission`（原始 `submit_quiz` 结构），历史恢复时展示已提交答案与真实完成数量；`answered` 控制提交锁定。业务卡片字段统一通过 `cardFieldValue(field, t)` 本地化掌握度与布尔值，空字段不展示。

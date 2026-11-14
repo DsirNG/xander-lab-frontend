@@ -539,6 +539,8 @@ const AgentChat = () => {
                             ) : (
                                 <>
                                     <AgentConversationTimeline
+                            onCardPrompt={text => locked ? false : sendMessage(text)}
+                            cardsDisabled={locked}
                                         chatScrollRef={chatScrollRef}
                                         stickToBottomRef={stickToBottomRef}
                                         chatEndRef={chatEndRef}

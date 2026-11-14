@@ -46,6 +46,9 @@ const AdminWechatCredentialPage = React.lazy(
 const AdminMcpServersPage = React.lazy(
     () => import("@features/admin/pages/AdminMcpServersPage"),
 );
+const AdminAgentWebSearchPage = React.lazy(
+    () => import("@features/admin/pages/AdminAgentWebSearchPage"),
+);
 
 export const createRouter = () =>
     createBrowserRouter([
@@ -88,6 +91,7 @@ export const createRouter = () =>
                     ),
                     children: [
                         { index: true, element: <Navigate to="users" replace /> },
+                        { path: "agent-web-search", element: <LazyPage><AdminAgentWebSearchPage /></LazyPage> },
                         {
                             path: "users",
                             element: <AdminUsersPage />,

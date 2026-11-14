@@ -15,6 +15,9 @@ export const FEATURE_KEYS = [
 ];
 
 export const adminService = {
+    getAgentWebSearch: (config) => get("/api/admin/agent-web-search", undefined, config),
+    saveAgentWebSearch: (payload, config) => put("/api/admin/agent-web-search", payload, config),
+    testAgentWebSearch: (config) => post("/api/admin/agent-web-search/test", {}, config),
     /* ---------- 用户封禁/解封 ---------- */
     listUsers: ({ keyword, page = 1, size = 10 } = {}, config) =>
         get("/api/admin/users", { keyword, page, size }, config),

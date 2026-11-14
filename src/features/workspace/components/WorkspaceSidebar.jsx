@@ -20,6 +20,7 @@ import {
 import { useTranslation } from "react-i18next";
 import WorkspaceConversationSearchModal from "./WorkspaceConversationSearchModal";
 import WorkspaceAccountMenu from "./WorkspaceAccountMenu";
+import RenameConversationModal from "./RenameConversationModal";
 
 const parseSessionTime = (value) => {
     if (!value) return 0;
@@ -43,7 +44,7 @@ const formatSessionTime = (value) => {
     return `${date.getMonth() + 1}/${date.getDate()}`;
 };
 
-const SessionRow = ({ session, active, onSelect, onTogglePin, t }) => {
+const SessionRow = ({ session, active, onSelect, onTogglePin, onRename, t }) => {
     const pinned = Number(session.isPinned) === 1;
     const running = session.status === "running";
     const unread = !running && !active && Boolean(session.unread);
@@ -97,6 +98,9 @@ const SessionRow = ({ session, active, onSelect, onTogglePin, t }) => {
                     <Pin className="h-3 w-3" aria-hidden="true" />
                 )}
             </button>
+            <button type="button" onClick={() => onRename(session)} aria-label={t("webAccount.rename")} title={t("webAccount.rename")} className="grid h-7 w-7 shrink-0 place-items-center rounded-control text-ink-muted hover:bg-border hover:text-ink">
+                <PenLine className="h-3 w-3" aria-hidden="true" />
+            </button>
         </div>
     );
 };
@@ -115,6 +119,7 @@ SessionRow.propTypes = {
     active: PropTypes.bool.isRequired,
     onSelect: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
+    onRename: PropTypes.func,
     t: PropTypes.func.isRequired,
 };
 
@@ -135,11 +140,13 @@ const WorkspaceSidebar = ({
     onOpenSettings,
     activeView,
     onSelectView,
+    onRenameConversation,
 }) => {
     const { t } = useTranslation();
     const sidebarInstanceId = useId();
     const [historyOpen, setHistoryOpen] = useState(true);
     const [searchOpen, setSearchOpen] = useState(false);
+    const [renaming, setRenaming] = useState(null);
     const [collapsed, setCollapsed] = useState(false);
     const sessionListRef = useRef(null);
     const loadMoreSentinelRef = useRef(null);
@@ -411,6 +418,7 @@ const WorkspaceSidebar = ({
                                     }
                                     onSelect={onSelectConversation}
                                     onTogglePin={onTogglePin}
+                                    onRename={setRenaming}
                                     t={t}
                                 />
                             ))
@@ -439,6 +447,7 @@ const WorkspaceSidebar = ({
                                     }
                                     onSelect={onSelectConversation}
                                     onTogglePin={onTogglePin}
+                                    onRename={setRenaming}
                                     t={t}
                                 />
                             ))
@@ -522,6 +531,7 @@ const WorkspaceSidebar = ({
                     collapsed={collapsed}
                 />
             </div>
+            {renaming ? <RenameConversationModal key={renaming.id} session={renaming} onClose={() => setRenaming(null)} onSave={onRenameConversation} /> : null}
             <WorkspaceConversationSearchModal
                 open={searchOpen}
                 onClose={() => setSearchOpen(false)}
@@ -565,6 +575,7 @@ const WorkspaceSidebar = ({
 };
 
 WorkspaceSidebar.propTypes = {
+    onRenameConversation: PropTypes.func,
     userInfo: PropTypes.shape({
         avatar: PropTypes.string,
         email: PropTypes.string,
@@ -586,6 +597,7 @@ WorkspaceSidebar.propTypes = {
     onNewConversation: PropTypes.func.isRequired,
     onSelectConversation: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
+    onRename: PropTypes.func,
     onLoadSessions: PropTypes.func,
     onLoadMoreSessions: PropTypes.func,
     onOpenSettings: PropTypes.func.isRequired,

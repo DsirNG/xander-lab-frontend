@@ -231,6 +231,7 @@ export function useAgentConversationLive({
                     tool,
                     invocationId: data?.invocationId,
                     phase: event === "tool_error" ? "error" : "end",
+                    eventId: id,
                     result: data?.result,
                     error: data?.error,
                     cancelled: data?.cancelled,
@@ -270,7 +271,7 @@ export function useAgentConversationLive({
                     ].slice(-LIVE_STEP_LIMIT),
                 );
             } else if (event === "plan") {
-                const items = Array.isArray(data?.items) ? data.items : [];
+                const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
                 // 计划是会话状态而不是流水日志：整体替换已渲染的那一条，避免每次改写都堆一份旧计划。
                 setLiveSteps((current) => {
                     const step = { type: "plan", items };

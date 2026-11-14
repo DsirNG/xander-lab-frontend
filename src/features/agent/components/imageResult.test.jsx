@@ -186,4 +186,9 @@ describe("cleanImageMarkdown", () => {
         expect(cleaned).not.toContain(URL);
         expect(cleaned).toContain(OTHER_URL);
     });
+
+    it("keeps commentary but removes an image already rendered by its card", () => {
+        expect(cleanImageMarkdown(`Here is the original.\n\n![Cover](${URL})`, new Set([URL]), true))
+            .toBe("Here is the original.");
+    });
 });

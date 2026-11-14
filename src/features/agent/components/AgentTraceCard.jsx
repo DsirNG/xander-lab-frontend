@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import AgentActivityDuration from "./AgentActivityDuration";
 import { formatTracePayload } from "./agentTrace";
+import { CARD_TOOLS } from "./resultCardModel";
+import { isWebResearchTool } from "./webResearch";
 
 const STATUS_META = {
     running: {
@@ -89,8 +91,12 @@ export const AgentTraceCard = ({ trace }) => {
     const status = STATUS_META[trace.status] || STATUS_META.running;
     const { Icon } = status;
     const active = trace.status === "running";
-    const tool = trace.tool || t("blog.agentChat.unknownTool");
-    const progress = active ? trace.message : "";
+    const web = isWebResearchTool(trace.tool);
+    const tool = web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
+        : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
+    const progress = active ? web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
+        value: trace.args?.query || trace.args?.url || "",
+    }) : trace.message : "";
     const toolLabel = active
         ? t("blog.agentChat.toolUsing", { tool })
         : trace.status === "done"

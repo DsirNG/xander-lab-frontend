@@ -8,9 +8,11 @@ import {
     Server,
     SlidersHorizontal,
     Users,
+    Globe,
 } from "lucide-react";
 
 const ADMIN_TABS = [
+    { to: "agent-web-search", label: "webResearchAdmin.title", icon: Globe },
     { to: "model-playground", label: "admin.playground.title", icon: MessagesSquare },
     { to: "users", label: "admin.users.title", icon: Users },
     {

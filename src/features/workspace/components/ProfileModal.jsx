@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
     Bell,
+    CreditCard,
+    Receipt,
     FileText,
     KeyRound,
     Mail,
@@ -24,7 +26,12 @@ import {
 } from "@features/profile";
 import { PlatformConnectionsPanel } from "@features/platformIntegrations";
 
+import { MiniSubscriptionPanel, MiniOrdersPanel } from "@features/account";
+import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+
 const TABS = [
+    { id: "subscription", icon: CreditCard },
+    { id: "orders", icon: Receipt },
     { id: "account", icon: UserRound },
     { id: "security", icon: Shield },
     { id: "notifications", icon: Bell },
@@ -38,6 +45,8 @@ const TABS = [
 ];
 
 const ENABLED_TABS = [
+    "subscription",
+    "orders",
     "account",
     "security",
     "mcp",
@@ -112,7 +121,11 @@ const ProfileModal = ({
 
                 {/* 设置内容 */}
                 <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain rounded-panel border border-border bg-canvas p-4 custom-scrollbar sm:p-6">
-                    {activeTab === "account" ? (
+                    {activeTab === "subscription" ? (
+                        <Suspense fallback={<LoadingSpinner fullScreen />}><MiniSubscriptionPanel /></Suspense>
+                    ) : activeTab === "orders" ? (
+                        <Suspense fallback={<LoadingSpinner fullScreen />}><MiniOrdersPanel /></Suspense>
+                    ) : activeTab === "account" ? (
                         <AccountInfoPanel />
                     ) : activeTab === "security" ? (
                         <PasswordSettingsPanel />

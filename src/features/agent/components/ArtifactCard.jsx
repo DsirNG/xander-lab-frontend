@@ -3,7 +3,7 @@ import { CheckCircle2, Download, FileCode2, FileText, Play } from "lucide-react"
 import { useTranslation } from "react-i18next";
 import CodeBlock from "@shared/ui/data-display/CodeBlock";
 import { HtmlSandboxPreview } from "@features/htmlPreview";
-import { artifactBytes } from "./fileArtifact";
+import { artifactBytes, artifactFilename, isDocumentArtifact } from "./fileArtifact";
 
 /**
  * 代码交付卡：文件树 + 完整源码，可逐个文件复制、下载，HTML 还能直接预览。
@@ -12,8 +12,6 @@ import { artifactBytes } from "./fileArtifact";
  * 找不到任何代码；多文件交付挤在一段 Markdown 里也既看不清也拿不走。</p>
  */
 const PREVIEWABLE = new Set(["html", "htm", "svg"]);
-
-const fileLabel = (path) => path.slice(path.lastIndexOf("/") + 1) || path;
 
 /** 用文件后缀兜底高亮语言：后端认不出的扩展名会给空串。 */
 const languageOf = (file) => {
@@ -33,6 +31,7 @@ export const ArtifactCard = ({ payload }) => {
         return (requested || files[0])?.path;
     }, [files, payload?.entry]);
     const [selected, setSelected] = useState(entry);
+    const [downloadError, setDownloadError] = useState(null);
 
     if (!files.length) return null;
 
@@ -40,37 +39,48 @@ export const ArtifactCard = ({ payload }) => {
     const active = files.find((file) => file.path === selected) || files[0];
     const language = languageOf(active);
     const title = payload?.name?.trim() || t("blog.agentChat.artifactTitle");
-    const documentArtifact = payload?.kind === "document" || payload?.format === "document" || (files.length === 1 && /\.(docx|pdf)$/i.test(String(files[0]?.path || "")));
+    const downloadFormat = files.length === 1 ? payload?.format : undefined;
+    const documentArtifact = files.length === 1 && isDocumentArtifact(files[0], payload);
+    const errorNotice = downloadError ? (
+        <div role="alert" className="mt-2 text-caption text-danger-fg">
+            {t(downloadError)}
+        </div>
+    ) : null;
 
-    const download = async (file) => {
+    const download = (file) => {
+        setDownloadError(null);
+        const remoteUrl = typeof file.url === "string" ? file.url.trim() : "";
+        if (!remoteUrl && isDocumentArtifact(file, payload)) {
+            setDownloadError("blog.agentChat.artifactDocumentUnavailable");
+            return;
+        }
+        let objectUrl;
+        let anchor;
         try {
-            const generated = file.url ? null : artifactBytes({ ...file, format: payload?.format });
-            const blob = generated ? new Blob([generated.bytes], { type: generated.type }) : null;
-            if (file.url) {
-                const anchor = document.createElement("a");
-                anchor.href = file.url;
-                anchor.download = fileLabel(file.path);
+            if (!remoteUrl) {
+                const generated = artifactBytes(file);
+                objectUrl = URL.createObjectURL(new Blob([generated.bytes], { type: generated.type }));
+            }
+            anchor = document.createElement("a");
+            anchor.href = remoteUrl || objectUrl;
+            anchor.download = artifactFilename(file, downloadFormat);
+            if (remoteUrl) {
                 anchor.target = "_blank";
                 anchor.rel = "noopener noreferrer";
-                document.body.appendChild(anchor);
-                anchor.click();
-                anchor.remove();
-                return;
             }
-            const url = URL.createObjectURL(blob);
-            const anchor = document.createElement("a");
-            anchor.href = url;
-            anchor.download = fileLabel(file.path);
+            document.body.appendChild(anchor);
             anchor.click();
-            URL.revokeObjectURL(url);
         } catch {
-            // 浏览器禁用了 Blob 下载时，用户仍可用复制按钮把源码拿走。
+            setDownloadError("blog.agentChat.artifactDownloadFailed");
+        } finally {
+            anchor?.remove();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
         }
     };
 
     if (documentArtifact && files.length === 1) {
         const file = files[0];
-        const filename = fileLabel(file.path);
+        const filename = artifactFilename(file, downloadFormat);
         const summary = payload?.summary?.trim();
         return (
             <section className="my-3 w-full max-w-2xl rounded-panel border border-border bg-surface p-3" aria-label={title}>
@@ -85,7 +95,7 @@ export const ArtifactCard = ({ payload }) => {
                     <div className="min-w-0 flex-1">
                         <div className="truncate text-body font-medium text-ink">{filename}</div>
                         <div className="mt-0.5 text-caption text-ink-muted">
-                            {file.contentType || file.language || t("blog.agentChat.artifactDocument")}
+                            {/\.(docx|pdf)$/i.test(filename) ? filename.split(".").pop().toUpperCase() : t("blog.agentChat.artifactDocument")}
                         </div>
                     </div>
                     <button
@@ -98,6 +108,7 @@ export const ArtifactCard = ({ payload }) => {
                         {t("blog.agentChat.artifactDownload")}
                     </button>
                 </div>
+                {errorNotice}
                 {summary ? <p className="mt-2 text-caption leading-5 text-ink-muted">{summary}</p> : null}
             </section>
         );
@@ -137,7 +148,7 @@ export const ArtifactCard = ({ payload }) => {
                     type="button"
                     onClick={() => download(active)}
                     aria-label={t("blog.agentChat.artifactDownloadFile", {
-                        name: fileLabel(active.path),
+                        name: artifactFilename(active, downloadFormat),
                     })}
                     className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-caption font-semibold text-ink-secondary hover:border-border-strong hover:bg-surface-muted"
                 >
@@ -146,6 +157,7 @@ export const ArtifactCard = ({ payload }) => {
                 </button>
             </div>
 
+            {errorNotice}
             <div
                 role="tablist"
                 aria-label={t("blog.agentChat.artifactFiles")}
