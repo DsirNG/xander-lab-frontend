@@ -4,6 +4,51 @@
  */
 
 export default {
+    presentation: {
+        "editable": "PowerPoint · 可编辑",
+        "hidePages": "收起缩略图",
+        "showPages": "显示缩略图",
+        "fullscreen": "全屏预览",
+        "exitFullscreen": "退出全屏",
+        "fullscreenFailed": "无法进入全屏，请在当前窗口继续预览。",
+        "close": "关闭预览",
+        "previous": "上一页",
+        "next": "下一页",
+        "fit": "适应窗口",
+        "previewPending": "页面预览尚未就绪，当前显示已保存的内容。",
+        "title": "演示文稿",
+        "open": "打开预览与编辑",
+        "saved": "已保存 {{count}} 页 · 第 {{version}} 版",
+        "failed": "操作未能完成。请查看下面的失败原因，修改后再试。",
+        "refresh": "刷新",
+        "loading": "正在加载演示文稿…",
+        "version": "第 {{version}} 版",
+        "cancel": "取消生成",
+        "retry": "重新生成",
+        "download": "下载可编辑 PPTX",
+        "ready": "PPT 已制作完成，可直接下载，或打开预览继续修改。",
+        "syncFailed": "暂时无法同步最新进度，请刷新确认任务状态。",
+        "pages": "演示文稿页面",
+        "page": "第 {{page}} 页",
+        "preview": "第 {{page}} 页预览",
+        "edit": "修改此页",
+        "slideTitle": "页面标题",
+        "bullets": "内容块（每行一条）",
+        "capacity": "当前布局最多 {{count}} 条内容，每条不超过 120 字；文字过多时需进一步精简。",
+        "notes": "演讲备注",
+        "save": "保存并生成新版本",
+        "discard": "放弃修改",
+        "sources": "此页来源",
+        "history": "已保存 {{count}} 个版本，可通过 Agent 查询早期版本。",
+        "status": {
+                "queued": "等待生成",
+                "rendering": "校验与渲染中",
+                "uploading": "正在保存文件",
+                "completed": "已完成",
+                "failed": "生成失败",
+                "cancelled": "已取消"
+        }
+},
     webResearchAdmin: {
         "title": "联网搜索配置",
         "description": "为所有 Agent 配置公开网页搜索与正文读取。无需额外配置模型；现有 Agent 模型负责组织查询和回答。",
@@ -3230,6 +3275,11 @@ export default {
             emptyHint: "新增后按模型精确匹配计费；未配置的模型使用服务端默认价",
         },
         wechatCredential: {
+            envVersion: "二维码目标版本",
+            envVersionHint: "扫码登录和支付共用此设置。默认体验版；对应版本须包含扫码页面。AppSecret 留空保留原凭据，修改 AppID 时须重新填写。",
+            envtrial: "体验版（trial）",
+            envdevelop: "开发版（develop）",
+            envrelease: "正式版（release）",
             title: "微信登录凭据",
             subtitle:
                 "维护微信小程序登录用的 AppID / AppSecret。密钥加密落库，保存后不再回显。",

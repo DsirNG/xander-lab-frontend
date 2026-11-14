@@ -4,6 +4,51 @@
  */
 
 export default {
+    presentation: {
+        "editable": "PowerPoint · Editable",
+        "hidePages": "Hide thumbnails",
+        "showPages": "Show thumbnails",
+        "fullscreen": "Full screen",
+        "exitFullscreen": "Exit full screen",
+        "fullscreenFailed": "Full screen is unavailable. Continue previewing in this window.",
+        "close": "Close preview",
+        "previous": "Previous slide",
+        "next": "Next slide",
+        "fit": "Fit to window",
+        "previewPending": "The preview is not ready yet. Showing the saved content.",
+        "title": "Presentation",
+        "open": "Open preview and editor",
+        "saved": "{{count}} slides saved · Version {{version}}",
+        "failed": "Could not complete the request. Check the reason below, revise the slide, and retry.",
+        "refresh": "Refresh",
+        "loading": "Loading presentation…",
+        "version": "Version {{version}}",
+        "cancel": "Cancel generation",
+        "retry": "Retry generation",
+        "download": "Download editable PPTX",
+        "ready": "Your presentation is ready. Download it or open the preview to keep editing.",
+        "syncFailed": "Could not sync the latest progress. Refresh to confirm the task status.",
+        "pages": "Presentation pages",
+        "page": "Page {{page}}",
+        "preview": "Preview of page {{page}}",
+        "edit": "Edit this page",
+        "slideTitle": "Slide title",
+        "bullets": "Text blocks (one per line)",
+        "capacity": "This layout accepts up to {{count}} blocks, each no more than 120 characters. Long text may need to be shortened.",
+        "notes": "Speaker notes",
+        "save": "Save as a new version",
+        "discard": "Discard edits",
+        "sources": "Sources for this page",
+        "history": "{{count}} saved versions. Earlier versions remain available through the Agent.",
+        "status": {
+                "queued": "Queued",
+                "rendering": "Validating and rendering",
+                "uploading": "Saving files",
+                "completed": "Ready",
+                "failed": "Generation failed",
+                "cancelled": "Cancelled"
+        }
+},
     webResearchAdmin: {
         "title": "Web search settings",
         "description": "Configure public web search and page reading for all Agents. No additional model is required; the existing Agent model organizes queries and answers.",
@@ -3335,6 +3380,11 @@ export default {
                 "Once added, billing matches by exact model name; others use the server default",
         },
         wechatCredential: {
+            envVersion: "QR code target version",
+            envVersionHint: "Shared by login and payment QR codes. Defaults to trial; the selected version must include the scan pages. Leave AppSecret blank to keep it; changing AppID requires a new secret.",
+            envtrial: "Trial (trial)",
+            envdevelop: "Development (develop)",
+            envrelease: "Release (release)",
             title: "WeChat Login Credential",
             subtitle:
                 "Manage the WeChat Mini Program AppID / AppSecret used for login. The secret is encrypted at rest and never shown again.",

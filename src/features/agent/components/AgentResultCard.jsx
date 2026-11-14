@@ -9,6 +9,8 @@ import { getBlogAgentTask } from "@features/blog";
 import AgentMarkdown from "./AgentMarkdown";
 import WebResearchResultCard from "./WebResearchResultCard";
 import { isWebResearchTool } from "./webResearch";
+import PresentationResultCard from "./PresentationResultCard";
+import { presentationTools } from "./presentation";
 
 /** Business result cards share the same projection and action keys with the Mini Program. */
 export default function AgentResultCard({
@@ -25,6 +27,7 @@ export default function AgentResultCard({
     const lock = useRef(false);
     const card = resultCardModel(tool, result);
     const label = (key) => t(`agentCards.${key}`);
+    if (presentationTools.has(tool)) return <PresentationResultCard result={result} />;
     if (isWebResearchTool(tool)) return <WebResearchResultCard tool={tool} result={result} />;
     if (
         ["image", "quiz", "files", "steps"].includes(card.family) &&

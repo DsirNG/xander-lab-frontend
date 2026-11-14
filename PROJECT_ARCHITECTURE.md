@@ -191,3 +191,7 @@ lint / tests / build
 文档和代码必须同步维护。当前开发服务器端口以 `vite.config.js` 为准：`3000`。
 
 最后更新：2026-09-22
+
+## Agent PPT
+
+Agent presentation cards restore owner-scoped durable tasks from the `presentation` URL parameter. The existing Agent model plans structured slide content; an independent pinned ppt-master renderer exports native editable PPTX and PNG previews. The Web side panel keeps chat available while providing thumbnails, fit-to-window preview, fullscreen, progress, cancellation, retry, downloads and single-page revision. See `docs/agent-presentations.md`.

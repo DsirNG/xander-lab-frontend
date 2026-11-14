@@ -33,6 +33,7 @@ import WorkspaceAgentConversationMessage, {
 } from "../components/WorkspaceAgentConversationMessage";
 import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
+import AgentPresentationDialog from "../components/AgentPresentationDialog";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
     imageUrlsFromMessages,
@@ -173,13 +174,15 @@ const WorkspaceAgentChat = () => {
             if (
                 !current.has("blogTaskId") &&
                 !current.has("closedTaskId") &&
-                !current.has("draftPostId")
+                !current.has("draftPostId") &&
+                !current.has("presentation")
             )
                 return current;
             const next = new URLSearchParams(current);
             next.delete("blogTaskId");
             next.delete("closedTaskId");
             next.delete("draftPostId");
+            next.delete("presentation");
             return next;
         }, { replace: true });
     }, [conversationId, setSearchParams]);
@@ -220,6 +223,7 @@ const WorkspaceAgentChat = () => {
     const reopenArticle = () => {
         if (!outputs.article?.taskId) return;
         const next = new URLSearchParams(searchParams);
+        next.delete("presentation");
         next.set("blogTaskId", outputs.article.taskId);
         next.delete("closedTaskId");
         setSearchParams(next, { replace: true });
@@ -682,8 +686,9 @@ const WorkspaceAgentChat = () => {
                     </>
                 )}
             </main>
+            <AgentPresentationDialog />
             <AnimatePresence>
-                {blogTaskId ? (
+                {blogTaskId && !searchParams.has("presentation") ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}

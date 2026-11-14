@@ -9,6 +9,7 @@
 
 ## Agent 交互卡片
 
+- `PresentationResultCard`：聊天消息内读取 PPT 任务的最新状态，等待、渲染和保存时自动更新；完成后显示交付提示及可编辑 PPTX 下载。封面与标题整块点击打开聊天右侧非模态预览，独立下载入口；与预览面板的修改、取消和重试同步，返回窗口时刷新状态和签名链接，卸载时取消请求与定时器。历史工具结果只作任务定位，不作为当前完成状态。
 - `WebResearchResultCard`（`src/features/agent/components/WebResearchResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `search_web` / `read_webpage`；展示安全来源链接、发布时间与获取时间、可展开的纯文本正文摘录，以及空态、失败与截断提示。实时结果与历史恢复共用此组件。`AgentTraceCard` 为搜索和读取显示本地化进度。
 - 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、FormField 和 LoadingSpinner；保存联网开关与只写 API Key，测试仅针对已保存配置，密钥留空保留、显式勾选清除。
 
