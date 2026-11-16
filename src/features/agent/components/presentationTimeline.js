@@ -33,9 +33,22 @@ export function arrangePresentationTimeline(entries, active = false) {
         if(index===entries.length-1)flush(!active);
     });
     flush(!active);
-    // A later turn may revise the same resource. Keep its final delivery at the
-    // latest answer, rather than letting the older card suppress the new one.
-    const latest = new Map();
-    out.forEach(entry=>{if(entry.presentationDelivery)latest.set(presentationEntry(entry).presentation.id,entry);});
-    return out.filter(entry=>!entry.presentationDelivery || latest.get(presentationEntry(entry).presentation.id)===entry);
+    // Deliveries are content of this turn's last assistant reply, not timeline rows.
+    const messages = [];
+    let answerIndex = -1;
+    for (const entry of out) {
+        if (entry.role === "user" || entry.type === "user") answerIndex = -1;
+        if (entry.presentationDelivery) {
+            if (answerIndex < 0) {
+                answerIndex = messages.length;
+                messages.push({ id: `presentation-reply-${entry.id}`, role: "assistant", kind: "answer", type: "answer", content: "", createdAt: entry.createdAt });
+            }
+            const answer = messages[answerIndex];
+            messages[answerIndex] = { ...answer, presentationDeliveries: [...(answer.presentationDeliveries || []), entry] };
+        } else {
+            messages.push(entry);
+            if (entry.kind === "answer" || entry.kind === "message" || entry.type === "answer" || entry.type === "answer_delta" || (entry.role === "assistant" && !entry.kind && !entry.type)) answerIndex = messages.length - 1;
+        }
+    }
+    return messages;
 }

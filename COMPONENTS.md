@@ -16,6 +16,7 @@
 
 - `AgentResultCard`（`src/features/agent/components/AgentResultCard.jsx`）：接收 `tool`、`result`、`onPrompt(text): Promise<boolean>`、`disabled`；统一呈现文章、系列、定时计划、邮件、知识、测验结果、记忆、子任务、发布结果及未知 MCP 结果。查看操作读取真实资源；写操作发送明确工具请求，服务端审批规则保持有效。异步按钮有同步锁、loading 和失败恢复。
 - `QuizMessage` / `QuizCardStack` 支持 `disabled`、`answered`，分别锁定执行/审批中的卡片和已提交的历史卡片；`onSubmit` 返回 `false` 时保留答案供重试。
+- `AgentConversationMessage` / `WorkspaceAgentConversationMessage` 支持 `children` 作为助手回复的交付内容，放在正文之后、操作栏与时间之前；PPT 卡片按轮次归属对应回复，实时完成与历史恢复使用相同规则。
 - `AgentConversationTimeline` 支持 `onCardPrompt`、`cardsDisabled`，对实时和恢复后的工具结果使用相同展示。`resultCardModel.js` 的工具覆盖、动作键和历史事件投影与小程序保持一致，契约回归测试检查两端覆盖。
 - 图片、文件、步骤和审批继续复用 `ImageToolResult`、`ArtifactCard`、`PlanCard`、`AgentApprovalCard`；文件内容和审批参数可展开检查，未知工具有可查看详情的兜底结果卡。
 

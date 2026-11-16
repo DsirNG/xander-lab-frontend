@@ -59,6 +59,7 @@ const WorkspaceAgentConversationMessage = ({
     createdAt,
     onEdit,
     onRegenerate,
+    children,
 }) => (
     <div
         className={`flex w-full ${role === "user" ? "justify-end" : "justify-start"}`}
@@ -101,7 +102,8 @@ const WorkspaceAgentConversationMessage = ({
                     content={cleanImageMarkdown(content, imageUrls)}
                 />
             )}
-            <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />
+            {role === "assistant" && children ? <div className="mt-4 flex min-w-0 flex-col gap-4">{children}</div> : null}
+                <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />
             {formatMessageTime(createdAt) ? (
                 <div className={`mt-1 text-micro text-ink-faint ${role === "user" ? "text-right" : "text-left"}`}>
                     {formatMessageTime(createdAt)}

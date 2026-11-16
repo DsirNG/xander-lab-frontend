@@ -214,7 +214,7 @@ const AgentConversationTimeline = memo(
                             message.kind === "message"
                         ) {
                             if (
-                                containsResultUrl(
+                                !message.presentationDeliveries?.length && containsResultUrl(
                                     message.content,
                                     historicalImageUrls,
                                 )
@@ -228,7 +228,11 @@ const AgentConversationTimeline = memo(
                                     imageUrls={historicalImageUrls}
                                     createdAt={message.createdAt}
                                     onRegenerate={onRegenerateMessage}
-                                />
+                                >
+                                    {message.presentationDeliveries?.map(delivery => (
+                                        <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
+                                    ))}
+                                </MessageComponent>
                             );
                         }
                         return null;
@@ -335,7 +339,7 @@ const AgentConversationTimeline = memo(
                             step.type === "answer" ||
                             step.type === "answer_delta"
                         ) {
-                            if (containsResultUrl(step.content, liveImageUrls))
+                            if (!step.presentationDeliveries?.length && containsResultUrl(step.content, liveImageUrls))
                                 return null;
                             return (
                                 <MessageComponent
@@ -345,7 +349,11 @@ const AgentConversationTimeline = memo(
                                     imageUrls={liveImageUrls}
                                     isStreaming={step.type === "answer_delta"}
                                     onRegenerate={onRegenerateMessage}
-                                />
+                                >
+                                    {step.presentationDeliveries?.filter(delivery => !isReplayedCard(messages, delivery)).map(delivery => (
+                                        <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
+                                    ))}
+                                </MessageComponent>
                             );
                         }
                         if (step.type === "error") {

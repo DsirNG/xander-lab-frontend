@@ -106,7 +106,7 @@ const MessageAttachments = ({ attachments = [] }) =>
  * historical Markdown message to be parsed again on each render.
  */
 export const AgentConversationMessage = memo(
-    ({ role, content, attachments, imageUrls, isStreaming, createdAt, onEdit, onRegenerate, editing = false, editValue = "", onEditChange, onEditCancel, onEditSubmit }) => (
+    ({ role, children, content, attachments, imageUrls, isStreaming, createdAt, onEdit, onRegenerate, editing = false, editValue = "", onEditChange, onEditCancel, onEditSubmit }) => (
         <div
             className={`flex w-full ${role === "user" ? "justify-end" : "justify-start"}`}
         >
@@ -167,6 +167,7 @@ export const AgentConversationMessage = memo(
                         content={cleanImageMarkdown(content, imageUrls, true)}
                     />
                 )}
+                {role === "assistant" && children ? <div className="mt-4 flex min-w-0 flex-col gap-4">{children}</div> : null}
                 <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />
                 {formatMessageTime(createdAt) ? (
                     <div className={`mt-1 text-micro text-ink-faint ${role === "user" ? "text-right" : "text-left"}`}>
