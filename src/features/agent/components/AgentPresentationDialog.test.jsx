@@ -195,6 +195,7 @@ it("edits canvas text without discarding its image, SVG, geometry or color", asy
     agentPresentationService.action.mockResolvedValue({...canvas,version:2,currentVersion:2,status:"queued",files:undefined});
     open();
     fireEvent.click(await screen.findByRole("button",{name:"修改此页"}));
+    fireEvent.focus(await screen.findByRole("button",{name:"元素 2"}));
     fireEvent.change(screen.getByRole("textbox",{name:"页面文字 2"}),{target:{value:"A more useful statement"}});
     fireEvent.click(screen.getByRole("button",{name:"保存并生成新版本"}));
     await waitFor(()=>expect(agentPresentationService.action).toHaveBeenCalled());

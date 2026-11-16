@@ -5,6 +5,74 @@
 
 export default {
     presentation: {
+        "canvas": "幻灯片画布",
+        "editor": "编辑幻灯片",
+        "assetMissing": "素材暂不可用，请刷新或替换",
+        "resize": "调整大小",
+        "element": "元素 {{index}}",
+        "properties": "元素属性",
+        "canvasHelp": "点击选择，拖动移动，双击编辑文字；支持方向键微调和撤销。",
+        "newText": "输入文字",
+        "undo": "撤销",
+        "redo": "重做",
+        "addText": "添加文字",
+        "addShape": "添加形状",
+        "addImage": "添加图片",
+        "replaceImage": "替换图片",
+        "uploadFailed": "图片上传失败，请重试",
+        "emptyText": "请填写标题与文字内容后再保存",
+        "background": "页面背景",
+        "fontFamily": "字体",
+        "fontSize": "字号",
+        "color": "颜色",
+        "bold": "粗体",
+        "duplicate": "复制元素",
+        "toFront": "置于顶层",
+        "toBack": "置于底层",
+        "deleteElement": "删除元素",
+        "selectElement": "选择画布上的元素以编辑属性",
+        "fonts": {
+                "sans": "思源黑体 · 简洁现代",
+                "serif": "思源宋体 · 人文出版",
+                "mono": "思源等宽 · 代码数据"
+        },
+        "align": {
+                "left": "左对齐",
+                "center": "居中",
+                "right": "右对齐"
+        },
+        "geometry": {
+                "x": "横向位置",
+                "y": "纵向位置",
+                "width": "宽度",
+                "height": "高度"
+        },
+        "types": {
+                "text": "文字",
+                "shape": "形状",
+                "image": "图片",
+                "svg": "矢量图"
+        },
+        "tools": {
+                "create_presentation": "制作演示文稿",
+                "get_presentation": "检查页面与文件",
+                "revise_presentation_slide": "修改幻灯片",
+                "retry_presentation": "重新生成演示文稿",
+                "prepare_presentation_image": "制作插画素材",
+                "search_presentation_images": "搜索真实图片",
+                "import_presentation_image": "导入图片素材",
+                "report_presentation_progress": "制作进度"
+        },
+        "progress": {
+                "create_presentation": "正在制作演示文稿",
+                "get_presentation": "正在检查页面与文件",
+                "revise_presentation_slide": "正在修改幻灯片",
+                "retry_presentation": "正在重新生成演示文稿",
+                "prepare_presentation_image": "正在制作插画素材",
+                "search_presentation_images": "正在搜索真实图片",
+                "import_presentation_image": "正在导入图片素材",
+                "report_presentation_progress": "正在制作进度"
+        },
         "textLayer": "页面文字 {{index}}",
         "previewFailed": "预览图片加载失败，请刷新重试。",
         "editable": "PowerPoint · 可编辑",

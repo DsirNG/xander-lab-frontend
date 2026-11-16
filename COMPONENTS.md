@@ -173,3 +173,6 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 `ImageToolResult`（`src/features/agent/components/ImageToolResult.jsx`）接收 `url`、`title`、可选 `storageStatus`（`saving` / `failed`）；支持受限光栅 Data URL 临时预览和正式素材地址，复用 Modal 放大。临时 `image_preview` 在 `tool_result` 到达时被替换；上传失败时保留当前页面预览。
 
 答题卡 `QuizCardStack` 支持 `submission`（原始 `submit_quiz` 结构），历史恢复时展示已提交答案与真实完成数量；`answered` 控制提交锁定。业务卡片字段统一通过 `cardFieldValue(field, t)` 本地化掌握度与布尔值，空字段不展示。
+
+- `PresentationCanvas` / `PresentationCanvasEditor`（agent 内部）：按页面元素直接显示文字、形状、SVG 与图片。支持选择、拖动、缩放、文字/字体/颜色编辑、图层、上传替换、撤销重做；只有保存才调用原版本修订接口。字体和图片加载完成后显示画布；历史非 canvas 页面继续兼容原预览。
+- PPT 聊天交付由 `presentationTimeline` 按轮次归并：制作期间保留自然进度与活动状态，最终回复后显示唯一交付卡，重连结果按任务去重。

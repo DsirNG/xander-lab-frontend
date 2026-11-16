@@ -13,6 +13,8 @@ import AgentActivityDuration from "./AgentActivityDuration";
 import { formatTracePayload } from "./agentTrace";
 import { CARD_TOOLS } from "./resultCardModel";
 import { isWebResearchTool } from "./webResearch";
+import { presentationTools } from "./presentation";
+import { presentationSupportTools } from "./presentationTimeline";
 
 const STATUS_META = {
     running: {
@@ -92,9 +94,10 @@ export const AgentTraceCard = ({ trace }) => {
     const { Icon } = status;
     const active = trace.status === "running";
     const web = isWebResearchTool(trace.tool);
-    const tool = web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
+    const presentation = presentationTools.has(trace.tool) || presentationSupportTools.has(trace.tool);
+    const tool = presentation ? t(`presentation.tools.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
         : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
-    const progress = active ? web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
+    const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
         value: trace.args?.query || trace.args?.url || "",
     }) : trace.message : "";
     const toolLabel = active

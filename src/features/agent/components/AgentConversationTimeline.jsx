@@ -25,6 +25,7 @@ import { parseQuizPayload } from "./quizPayload";
 import AgentResultCard from "./AgentResultCard";
 import { objectPayload, isReplayedCard } from "./resultCardModel";
 import { presentationResult, presentationTools } from "./presentation";
+import { arrangePresentationTimeline } from "./presentationTimeline";
 
 const quizSubmission = (messages, message) => {
     const quiz = parseQuizPayload(message);
@@ -107,7 +108,14 @@ const AgentConversationTimeline = memo(
                 <div className="mx-auto flex max-w-3xl flex-col gap-5">
                     {(() => {
                         const presentationIds = new Set();
-                        return timeline.map((message) => {
+                        return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {
+                        if (message.presentationProgress) return <p key={message.id} className="text-body leading-6 text-ink-secondary">{message.presentationProgress}</p>;
+                        if (message.presentationDelivery) {
+                            const value=presentationResult(message.result || objectPayload(message.content));
+                            if (!value || presentationIds.has(value.id)) return null;
+                            presentationIds.add(value.id);
+                            return <AgentResultCard key={message.id} tool={message.tool || message.toolName || objectPayload(message.content).tool} result={message.result || objectPayload(message.content)} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
+                        }
                         if (message.kind === "trace") {
                             if (message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
@@ -234,7 +242,12 @@ const AgentConversationTimeline = memo(
                             onDecision={handleApprovalDecision}
                         />
                     ))}
-                    {steps.map((step, index) => {
+                    {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
+                        if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
+                        if (step.presentationDelivery) {
+                            if(isReplayedCard(messages,step))return null;
+                            return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
+                        }
                         if (isReplayedCard(messages, step)) return null;
                         if (step.type === "user")
                             return (

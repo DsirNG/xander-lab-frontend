@@ -5,6 +5,74 @@
 
 export default {
     presentation: {
+        "canvas": "Slide canvas",
+        "editor": "Slide editor",
+        "assetMissing": "Asset unavailable. Refresh or replace it.",
+        "resize": "Resize",
+        "element": "Element {{index}}",
+        "properties": "Element properties",
+        "canvasHelp": "Select and drag elements; double-click text to edit. Use arrow keys to adjust or undo changes.",
+        "newText": "Enter text",
+        "undo": "Undo",
+        "redo": "Redo",
+        "addText": "Add text",
+        "addShape": "Add shape",
+        "addImage": "Add image",
+        "replaceImage": "Replace image",
+        "uploadFailed": "Image upload failed. Please retry.",
+        "emptyText": "Enter the title and text before saving.",
+        "background": "Background",
+        "fontFamily": "Font",
+        "fontSize": "Font size",
+        "color": "Color",
+        "bold": "Bold",
+        "duplicate": "Duplicate",
+        "toFront": "Bring to front",
+        "toBack": "Send to back",
+        "deleteElement": "Delete element",
+        "selectElement": "Select a canvas element to edit its properties.",
+        "fonts": {
+                "sans": "Noto Sans · Modern",
+                "serif": "Noto Serif · Editorial",
+                "mono": "Noto Mono · Code and data"
+        },
+        "align": {
+                "left": "Left",
+                "center": "Center",
+                "right": "Right"
+        },
+        "geometry": {
+                "x": "X position",
+                "y": "Y position",
+                "width": "Width",
+                "height": "Height"
+        },
+        "types": {
+                "text": "Text",
+                "shape": "Shape",
+                "image": "Image",
+                "svg": "Vector"
+        },
+        "tools": {
+                "create_presentation": "Create presentation",
+                "get_presentation": "Check slides and files",
+                "revise_presentation_slide": "Revise slide",
+                "retry_presentation": "Regenerate presentation",
+                "prepare_presentation_image": "Prepare illustration",
+                "search_presentation_images": "Search source images",
+                "import_presentation_image": "Import source image",
+                "report_presentation_progress": "Presentation progress"
+        },
+        "progress": {
+                "create_presentation": "Create presentation…",
+                "get_presentation": "Check slides and files…",
+                "revise_presentation_slide": "Revise slide…",
+                "retry_presentation": "Regenerate presentation…",
+                "prepare_presentation_image": "Prepare illustration…",
+                "search_presentation_images": "Search source images…",
+                "import_presentation_image": "Import source image…",
+                "report_presentation_progress": "Presentation progress…"
+        },
         "textLayer": "Page text {{index}}",
         "previewFailed": "The preview image could not be loaded. Refresh to retry.",
         "editable": "PowerPoint · Editable",

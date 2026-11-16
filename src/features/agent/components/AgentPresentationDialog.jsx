@@ -9,6 +9,8 @@ import useAgentPresentation from "../hooks/useAgentPresentation";
 import { normalizePresentationId, presentationActive, safePresentationUrl } from "./presentation";
 import styles from "./AgentPresentationPanel.module.css";
 import PresentationPreview from "./PresentationPreview";
+import PresentationCanvas from "./PresentationCanvas";
+import PresentationCanvasEditor from "./PresentationCanvasEditor";
 
 function SlideEditor({ slide, busy, onSave, onCancel }) {
     const { t } = useTranslation();
@@ -109,8 +111,8 @@ function PresentationBody({ data, busy, error, mutate, reload, page, setPage, ed
         </nav> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!editing ? <div className={`${styles.stage} bg-surface-muted`}>
-            <PresentationPreview src={preview || undefined} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} />
-        </div> : <div className="min-h-0 flex-1 overflow-y-auto p-4"><SlideEditor key={`${data.version}-${page}`} slide={slide} busy={busy} onCancel={() => setEditing(false)} onSave={async revised => {
+            {slide.layout === "canvas" && data.status === "completed" ? <PresentationCanvas key={`${data.version}-${page}`} slide={slide} palette={data.deck.palette} assets={data.assets} /> : <PresentationPreview src={preview || undefined} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} />}
+        </div> : slide.layout === "canvas" ? <PresentationCanvasEditor key={`${data.version}-${page}`} slide={slide} palette={data.deck.palette} assets={data.assets} busy={busy} onCancel={()=>setEditing(false)} onSave={async revised=>{if(await mutate("revise",{expectedVersion:data.currentVersion,slideIndex:page,slide:revised}))setEditing(false);}}/> : <div className="min-h-0 flex-1 overflow-y-auto p-4"><SlideEditor key={`${data.version}-${page}`} slide={slide} busy={busy} onCancel={() => setEditing(false)} onSave={async revised => {
             if (await mutate("revise", { expectedVersion: data.currentVersion, slideIndex: page, slide: revised })) setEditing(false);
         }} /></div>}
         <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2">

@@ -1,0 +1,28 @@
+import {describe,it,expect} from 'vitest';
+import {arrangePresentationTimeline} from './presentationTimeline';
+const deck={id:'a'.repeat(32),deck:{slides:[{title:'One'}]},status:'completed'};
+const user={id:1,role:'user',content:'Create'};
+const result=(id,tool='get_presentation')=>({id,kind:'tool_result',content:JSON.stringify({tool,result:deck})});
+describe('presentation delivery order',()=>{
+ it('keeps pending delivery hidden during generation, with progress visible',()=>{
+  const progress={id:3,kind:'tool_result',tool:'report_presentation_progress',result:{ok:true,data:{message:'Checking sources'}}};
+  const items=arrangePresentationTimeline([user,result(2),progress],true);
+  expect(items.some(item=>item.presentationDelivery)).toBe(false);
+  expect(items.at(-1).presentationProgress).toBe('Checking sources');
+ });
+ it('puts exactly one latest card after the final answer',()=>{
+  const answer={id:6,role:'assistant',content:'Done'};
+  const items=arrangePresentationTimeline([user,result(2,'create_presentation'),result(4),result(5),answer]);
+  expect(items.map(item=>item.id)).toEqual([1,6,5]);
+  expect(items.at(-1).presentationDelivery).toBe(true);
+ });
+ it('keeps earlier turn delivery visible while the next turn runs',()=>{
+  const next={id:8,role:'user',content:'Revise'};
+  expect(arrangePresentationTimeline([user,result(2),{id:3,role:'assistant',content:'Done'},next,result(9)],true).map(item=>item.id)).toEqual([1,3,2,8]);
+ });
+});
+
+it('unwraps merged persistent progress payloads',()=>{
+ const entry={id:4,kind:'trace',type:'trace',tool:'report_presentation_progress',result:{tool:'report_presentation_progress',result:{ok:true,data:{message:'Checking the preview'}}}};
+ expect(arrangePresentationTimeline([entry],true)[0].presentationProgress).toBe('Checking the preview');
+});
