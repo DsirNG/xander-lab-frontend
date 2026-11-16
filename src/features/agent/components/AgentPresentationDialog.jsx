@@ -106,7 +106,7 @@ function PresentationBody({ data, busy, error, mutate, reload, page, setPage, ed
         </nav> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!editing ? <div className={`${styles.stage} bg-surface-muted`}>
-            {preview ? <img key={preview} src={preview} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} /> : <div className="max-h-full overflow-y-auto rounded-card border border-border bg-canvas p-5"><div className="text-heading">{slide.title}</div><ul className="mt-3 list-disc space-y-2 pl-5">{slide.bullets.map((bullet, index) => <li key={index} className="break-words">{bullet}</li>)}</ul><div className="mt-4 text-caption text-ink-muted">{t("presentation.previewPending")}</div></div>}
+            {preview ? <img key={preview} src={preview} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} /> : <div className="flex aspect-video w-full max-w-5xl flex-col items-center justify-center rounded-card border border-border bg-surface-muted text-caption text-ink-muted"><div className="mb-3 h-8 w-8 animate-pulse rounded-full bg-border" /><div>{t("presentation.previewPending")}</div></div>}
         </div> : <div className="min-h-0 flex-1 overflow-y-auto p-4"><SlideEditor key={`${data.version}-${page}`} slide={slide} busy={busy} onCancel={() => setEditing(false)} onSave={async revised => {
             if (await mutate("revise", { expectedVersion: data.currentVersion, slideIndex: page, slide: revised })) setEditing(false);
         }} /></div>}
