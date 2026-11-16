@@ -24,6 +24,7 @@ import {
 import { parseQuizPayload } from "./quizPayload";
 import AgentResultCard from "./AgentResultCard";
 import { objectPayload, isReplayedCard } from "./resultCardModel";
+import { presentationResult, presentationTools } from "./presentation";
 
 const quizSubmission = (messages, message) => {
     const quiz = parseQuizPayload(message);
@@ -104,7 +105,9 @@ const AgentConversationTimeline = memo(
                 )
             ) : (
                 <div className="mx-auto flex max-w-3xl flex-col gap-5">
-                    {timeline.map((message) => {
+                    {(() => {
+                        const presentationIds = new Set();
+                        return timeline.map((message) => {
                         if (message.kind === "trace") {
                             if (message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
@@ -172,6 +175,16 @@ const AgentConversationTimeline = memo(
                             );
                         }
                         if (message.kind === "tool_result") {
+                            const payload = objectPayload(message.content);
+                            const toolName = message.toolName || payload.tool || '';
+                            if (presentationTools.has(toolName)) {
+                                const presentation = presentationResult(payload);
+                                if (presentation) {
+                                    if (presentationIds.has(presentation.id)) return null;
+                                    presentationIds.add(presentation.id);
+                                    return <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
+                                }
+                            }
                             const result = imageToolResult(message);
                             return result ? (
                                 <ImageToolResult
@@ -179,7 +192,7 @@ const AgentConversationTimeline = memo(
                                     url={result.url}
                                     title={result.title}
                                 />
-                            ) : <AgentResultCard key={message.id} tool={message.toolName || objectPayload(message.content).tool || ''} result={objectPayload(message.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
+                            ) : <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                         }
                         if (message.kind === "plan")
                             return (
@@ -211,7 +224,8 @@ const AgentConversationTimeline = memo(
                             );
                         }
                         return null;
-                    })}
+                        });
+                    })()}
                     {approvals.map((approval) => (
                         <AgentApprovalCard
                             key={`approval-${approval.id}`}
