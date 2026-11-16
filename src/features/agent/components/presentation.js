@@ -2,8 +2,10 @@ export const presentationTools = new Set(["create_presentation", "get_presentati
 export const presentationActive = (status) => ["queued", "rendering", "uploading"].includes(status);
 export function normalizePresentationId(value) {
     if (typeof value !== "string") return null;
-    const normalized = value.trim().toLowerCase().replaceAll("-", "");
-    return /^[a-f0-9]{32}$/.test(normalized) ? normalized : null;
+    const raw = value.trim().toLowerCase();
+    const normalized = raw.replaceAll("-", "");
+    if (/^[a-f0-9]{32}$/.test(normalized)) return normalized;
+    return raw.match(/([a-f0-9]{32})/)?.[1] || null;
 }
 export function presentationResult(raw) {
     let value = raw;
