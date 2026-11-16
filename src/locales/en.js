@@ -1620,6 +1620,7 @@ export default {
             systemStatus: "System Status:",
             systemSecure: "Secure",
             identityGateway: "DinQorAI workspace",
+            brandTagline: "Give your ideas room to grow.",
             register: "Sign Up",
             welcomeBack: "Welcome back",
             registerTitle: "Create your account",

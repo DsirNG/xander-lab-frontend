@@ -7,6 +7,41 @@
 
 .artwork {
     @apply relative hidden min-w-0 overflow-hidden border-r border-border bg-surface;
+    isolation: isolate;
+}
+
+.artworkBackdrop {
+    @apply pointer-events-none absolute inset-0;
+    z-index: -1;
+    background: radial-gradient(ellipse at 25% 15%, var(--color-canvas), transparent 70%);
+}
+
+.artworkMesh {
+    position: absolute;
+    inset: auto -12% -8%;
+    width: 124%;
+    height: 76%;
+    stroke: var(--color-ink-muted);
+    stroke-width: 0.65;
+    opacity: 0.28;
+    mask-image: linear-gradient(to bottom, transparent, black 24%, black 72%, transparent);
+}
+
+.artworkCopy {
+    @apply relative mx-auto w-full max-w-xl px-12 xl:px-16;
+    padding-top: clamp(96px, 20vh, 200px);
+    padding-bottom: 96px;
+}
+
+.artworkEyebrow {
+    @apply mb-6 text-caption font-medium tracking-wide text-ink-muted;
+}
+
+.artworkTitle {
+    @apply max-w-80 text-display font-medium text-ink-secondary;
+    line-height: 1.65;
+    letter-spacing: 0.04em;
+    text-wrap: balance;
 }
 
 .formSection {

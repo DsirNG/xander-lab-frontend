@@ -16,6 +16,27 @@ import { formInputCls } from "@shared/ui/forms/formStyles";
 import { twMerge } from "tailwind-merge";
 import styles from "./LoginPage.module.css";
 
+// Sample a curved surface once; the projected wireframe needs no WebGL runtime.
+const meshPoint = (x, z) => {
+    const height =
+        1.5 * Math.exp(-((x + 0.8) ** 2 + (z - 0.3) ** 2) / 1.6) -
+        0.8 * Math.exp(-((x - 1.1) ** 2 + (z + 0.5) ** 2) / 1.2) +
+        0.18 * Math.sin(x * 2 + z);
+    const depth = 1 + z * 0.12;
+    return `${(450 + (x * 190 + z * 65) * depth).toFixed(2)},${(390 + z * 100 - height * 120).toFixed(2)}`;
+};
+
+const meshPaths = Array.from({ length: 58 }, (_, index) => {
+    const fixed = -2.5 + (index % 29) * (5 / 28);
+    return Array.from({ length: 101 }, (_, step) => {
+        const variable = -2.5 + step * 0.05;
+        const point = index < 29
+            ? meshPoint(variable, fixed)
+            : meshPoint(fixed, variable);
+        return `${step === 0 ? "M" : "L"}${point}`;
+    }).join(" ");
+});
+
 const GoogleMark = () => (
     <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
         <path
@@ -276,58 +297,26 @@ const LoginPage = () => {
     return (
         <main className={styles.page}>
             <section className={styles.artwork}>
-                <svg
-                    aria-hidden="true"
-                    viewBox="0 0 900 1200"
-                    preserveAspectRatio="xMidYMid slice"
-                    className="absolute inset-0 h-full w-full"
-                >
-                    <defs>
-                        <linearGradient
-                            id="login-flow"
-                            x1="0"
-                            y1="0"
-                            x2="1"
-                            y2="1"
-                        >
-                            <stop
-                                offset="0%"
-                                stopColor="var(--color-accent-100)"
-                            />
-                            <stop
-                                offset="52%"
-                                stopColor="var(--color-accent-200)"
-                            />
-                            <stop
-                                offset="100%"
-                                stopColor="var(--color-canvas)"
-                            />
-                        </linearGradient>
-                    </defs>
-                    <path
-                        d="M-110 165C150 255 145 520 380 655S640 450 1010 535"
+                <div className={styles.artworkBackdrop} aria-hidden="true">
+                    <svg
+                        viewBox="0 0 900 800"
                         fill="none"
-                        stroke="url(#login-flow)"
-                        strokeWidth="190"
-                        strokeLinecap="round"
-                        opacity="0.72"
-                    />
-                    <path
-                        d="M-110 165C150 255 145 520 380 655S640 450 1010 535"
-                        fill="none"
-                        stroke="var(--color-canvas)"
-                        strokeWidth="1.5"
-                        opacity="0.9"
-                    />
-                    <path
-                        d="M-90 790C150 650 270 980 490 1005S760 815 1020 870"
-                        fill="none"
-                        stroke="var(--color-accent-100)"
-                        strokeWidth="116"
-                        strokeLinecap="round"
-                        opacity="0.7"
-                    />
-                </svg>
+                        className={styles.artworkMesh}
+                        preserveAspectRatio="xMidYMid slice"
+                    >
+                        {meshPaths.map((path, index) => (
+                            <path key={index} d={path} vectorEffect="non-scaling-stroke" />
+                        ))}
+                    </svg>
+                </div>
+                <div className={styles.artworkCopy}>
+                    <p className={styles.artworkEyebrow}>
+                        {t("auth.login.identityGateway")}
+                    </p>
+                    <h2 className={styles.artworkTitle}>
+                        {t("auth.login.brandTagline")}
+                    </h2>
+                </div>
             </section>
 
             <section className={styles.formSection}>

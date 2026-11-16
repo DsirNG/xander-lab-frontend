@@ -4,6 +4,7 @@ import { KeyRound, Loader2, Trash2 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { pointsCardSlots, pointsCardsPayload } from "../utils/pointsProducts";
+import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import { formInputCls } from "@shared/ui/forms/formStyles";
@@ -25,6 +26,9 @@ const AdminWechatCredentialPage = () => {
     const [loading, setLoading] = useState(true);
     const [dataReady, setDataReady] = useState(false);
     const virtualPaySaveLock = useRef(false);
+    const credentialSaveLock = useRef(false);
+    const [envVersion, setEnvVersion] = useState("trial");
+    const [savedAppId, setSavedAppId] = useState("");
     const [appId, setAppId] = useState("");
     const [appSecret, setAppSecret] = useState("");
     const [configured, setConfigured] = useState(false);
@@ -54,6 +58,8 @@ const AdminWechatCredentialPage = () => {
                     adminService.getVirtualPaySettings({ _silent: true }),
                 ]);
                 setAppId(data?.appId || "");
+                setSavedAppId(data?.appId || "");
+                setEnvVersion(data?.envVersion || "trial");
                 setConfigured(Boolean(data?.secretConfigured));
                 setVirtualPay((current) => ({
                     ...current,
@@ -85,17 +91,20 @@ const AdminWechatCredentialPage = () => {
     }, [load]);
 
     const handleSave = async () => {
+        if (credentialSaveLock.current || !dataReady) return;
         const trimmedId = appId.trim();
         const trimmedSecret = appSecret.trim();
-        if (!trimmedId || !trimmedSecret) {
+        if (!trimmedId || (!trimmedSecret && (!configured || trimmedId !== savedAppId))) {
             setFormError(t("admin.wechatCredential.formRequired"));
             return;
         }
+        credentialSaveLock.current = true;
         try {
             setSaving(true);
             await adminService.saveWechatCredential({
                 appId: trimmedId,
                 appSecret: trimmedSecret,
+                envVersion,
             });
             toast.success(t("admin.wechatCredential.saved"));
             setAppSecret("");
@@ -107,6 +116,7 @@ const AdminWechatCredentialPage = () => {
                     t("admin.wechatCredential.saveFailed"),
             );
         } finally {
+            credentialSaveLock.current = false;
             setSaving(false);
         }
     };
@@ -547,6 +557,21 @@ const AdminWechatCredentialPage = () => {
                                 )}
                                 className={formInputCls}
                                 autoComplete="new-password"
+                            />
+                        </FormField>
+
+                        <FormField
+                            label={t("admin.wechatCredential.envVersion")}
+                            hint={t("admin.wechatCredential.envVersionHint")}
+                        >
+                            <CustomSelect
+                                placeholder={t("admin.wechatCredential.envVersion")}
+                                value={envVersion}
+                                onChange={(value) => { if (!saving) setEnvVersion(value); }}
+                                options={["trial", "develop", "release"].map((value) => ({
+                                    value,
+                                    label: t(`admin.wechatCredential.env${value}`),
+                                }))}
                             />
                         </FormField>
 

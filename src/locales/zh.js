@@ -1575,6 +1575,7 @@ export default {
             systemStatus: "系统状态:",
             systemSecure: "安全",
             identityGateway: "DinQorAI 工作空间",
+            brandTagline: "让灵感，自然成篇。",
             register: "注册",
             welcomeBack: "欢迎回来",
             registerTitle: "创建账号",

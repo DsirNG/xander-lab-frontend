@@ -19,6 +19,7 @@ vi.mock("@api", () => ({ isRequestCancelled: () => false }));
 vi.mock("../services/adminService", () => ({
     adminService: {
         getWechatCredential: vi.fn(),
+        saveWechatCredential: vi.fn(),
         getVirtualPaySettings: vi.fn(),
         saveVirtualPaySettings: vi.fn(),
     },
@@ -171,4 +172,17 @@ it("blocks empty-form saves when loading fails and allows retry", async () => {
     fireEvent.click(screen.getByRole("button", { name: "admin.wechatCredential.pointsCardsRetry" }));
     await ready();
     expect(save()).toBeEnabled();
+});
+
+it("saves the managed QR environment without requiring the stored AppSecret again", async () => {
+    adminService.getWechatCredential.mockResolvedValue({ appId: "wx-test", secretConfigured: true, envVersion: "trial" });
+    adminService.saveWechatCredential.mockResolvedValue({});
+    render(<AdminWechatCredentialPage />);
+    await ready();
+    fireEvent.click(screen.getByRole("combobox", { name: "admin.wechatCredential.envVersion" }));
+    fireEvent.click(screen.getByText("admin.wechatCredential.envrelease"));
+    fireEvent.click(screen.getAllByRole("button", { name: "common.save" })[1]);
+    await waitFor(() => expect(adminService.saveWechatCredential).toHaveBeenCalledWith({
+        appId: "wx-test", appSecret: "", envVersion: "release",
+    }));
 });
