@@ -33,5 +33,9 @@ export function arrangePresentationTimeline(entries, active = false) {
         if(index===entries.length-1)flush(!active);
     });
     flush(!active);
-    return out;
+    // A later turn may revise the same resource. Keep its final delivery at the
+    // latest answer, rather than letting the older card suppress the new one.
+    const latest = new Map();
+    out.forEach(entry=>{if(entry.presentationDelivery)latest.set(presentationEntry(entry).presentation.id,entry);});
+    return out.filter(entry=>!entry.presentationDelivery || latest.get(presentationEntry(entry).presentation.id)===entry);
 }

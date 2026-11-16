@@ -27,6 +27,11 @@ describe('presentation delivery order',()=>{
   const answer={id:5,role:'assistant',content:'Done'};
   expect(arrangePresentationTimeline([user,draft,replacement,other,answer]).map(item=>item.id)).toEqual([1,5,3,4]);
  });
+ it('moves a revised resource delivery after the latest turn answer',()=>{
+  const items=arrangePresentationTimeline([user,result(2),{id:3,role:'assistant',content:'Saved'},
+   {id:8,role:'user',content:'Finish it'},result(9),{id:10,role:'assistant',content:'Done'}]);
+  expect(items.map(item=>item.id)).toEqual([1,3,8,10,9]);
+ });
 });
 
 it('unwraps merged persistent progress payloads',()=>{
