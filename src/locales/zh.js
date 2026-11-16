@@ -5,6 +5,8 @@
 
 export default {
     presentation: {
+        "textLayer": "页面文字 {{index}}",
+        "previewFailed": "预览图片加载失败，请刷新重试。",
         "editable": "PowerPoint · 可编辑",
         "hidePages": "收起缩略图",
         "showPages": "显示缩略图",
@@ -15,7 +17,7 @@ export default {
         "previous": "上一页",
         "next": "下一页",
         "fit": "适应窗口",
-        "previewPending": "页面预览尚未就绪，当前显示已保存的内容。",
+        "previewPending": "正在准备完整预览…",
         "title": "演示文稿",
         "open": "打开预览与编辑",
         "saved": "已保存 {{count}} 页 · 第 {{version}} 版",
@@ -34,7 +36,7 @@ export default {
         "edit": "修改此页",
         "slideTitle": "页面标题",
         "bullets": "内容块（每行一条）",
-        "capacity": "当前布局最多 {{count}} 条内容，每条不超过 120 字；文字过多时需进一步精简。",
+        "capacity": "文字会保留原有位置与样式。内容较长时，可让 Agent 调整构图或拆分页面。",
         "notes": "演讲备注",
         "save": "保存并生成新版本",
         "discard": "放弃修改",

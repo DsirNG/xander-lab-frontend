@@ -183,3 +183,21 @@ describe("live presentation delivery in chat", () => {
         expect(agentPresentationService.get).toHaveBeenCalledTimes(1);
     });
 });
+
+it("edits canvas text without discarding its image, SVG, geometry or color", async () => {
+    const elements = [
+        {type:"image",assetId:7,x:720,y:0,width:560,height:720,fit:"cover"},
+        {type:"text",text:"Original statement",x:64,y:120,width:600,height:180,fontSize:56,color:"#102034"},
+        {type:"svg",svg:'<svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg>',x:64,y:400,width:100,height:100},
+    ];
+    const canvas={...base,deck:{...base.deck,slides:[{...base.deck.slides[0],layout:"canvas",elements}]}};
+    agentPresentationService.get.mockResolvedValue(canvas);
+    agentPresentationService.action.mockResolvedValue({...canvas,version:2,currentVersion:2,status:"queued",files:undefined});
+    open();
+    fireEvent.click(await screen.findByRole("button",{name:"修改此页"}));
+    fireEvent.change(screen.getByRole("textbox",{name:"页面文字 2"}),{target:{value:"A more useful statement"}});
+    fireEvent.click(screen.getByRole("button",{name:"保存并生成新版本"}));
+    await waitFor(()=>expect(agentPresentationService.action).toHaveBeenCalled());
+    const edited=agentPresentationService.action.mock.calls[0][2].slide.elements;
+    expect(edited).toEqual([elements[0],{...elements[1],text:"A more useful statement"},elements[2]]);
+});

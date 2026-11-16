@@ -4,6 +4,7 @@ import Button from "@shared/ui/primitives/Button";
 import { ArrowUpRight, Download, Presentation } from "lucide-react";
 import useAgentPresentation from "../hooks/useAgentPresentation";
 import { presentationResult, safePresentationUrl } from "./presentation";
+import PresentationPreview from "./PresentationPreview";
 
 function LivePresentationCard({ initial }) {
     const { t } = useTranslation();
@@ -19,7 +20,7 @@ function LivePresentationCard({ initial }) {
     });
     return <section className="min-w-0 max-w-xl overflow-hidden rounded-card border border-border bg-canvas text-ink">
         <button type="button" aria-label={t("presentation.open")} onClick={open} className="group block w-full text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
-            {cover ? <img src={cover} alt="" loading="lazy" className="aspect-video w-full object-contain" /> : null}
+            {cover ? <PresentationPreview src={cover} alt="" compact className="aspect-video w-full" /> : null}
             <div className="flex items-center gap-3 p-4">
                 <Presentation size={24} className="shrink-0 text-ink-muted" />
                 <div className="min-w-0 flex-1"><div className="break-words text-title">{current.deck.title}</div><div className="mt-1 text-caption text-ink-muted">{t("presentation.editable")}</div></div>

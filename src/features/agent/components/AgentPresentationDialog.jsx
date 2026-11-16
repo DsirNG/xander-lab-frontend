@@ -8,19 +8,22 @@ import { formInputCls, formLabelCls } from "@shared/ui/forms/formStyles";
 import useAgentPresentation from "../hooks/useAgentPresentation";
 import { normalizePresentationId, presentationActive, safePresentationUrl } from "./presentation";
 import styles from "./AgentPresentationPanel.module.css";
+import PresentationPreview from "./PresentationPreview";
 
 function SlideEditor({ slide, busy, onSave, onCancel }) {
     const { t } = useTranslation();
     const [title, setTitle] = useState(slide.title);
     const [bullets, setBullets] = useState(slide.bullets.join("\n"));
     const [notes, setNotes] = useState(slide.notes);
+    const [elements, setElements] = useState(slide.elements || []);
+    const canvas = slide.layout === "canvas";
     return <form className="space-y-3" onSubmit={event => {
         event.preventDefault();
-        onSave({ ...slide, title, bullets: bullets.split("\n").map(value => value.trim()).filter(Boolean), notes });
+        onSave({ ...slide, title, bullets: bullets.split("\n").map(value => value.trim()).filter(Boolean), notes, ...(slide.elements ? { elements } : {}) });
     }}>
         <label className={formLabelCls}>{t("presentation.slideTitle")}<input className={formInputCls} value={title} required maxLength={70} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
-        <label className={formLabelCls}>{t("presentation.bullets")}<textarea className={formInputCls} rows={6} value={bullets} disabled={busy} maxLength={605} onChange={event => setBullets(event.target.value)} /></label>
-        <p className="text-caption text-ink-muted">{t("presentation.capacity", { count: slide.layout === "cover" ? 2 : slide.layout === "columns" ? 4 : 5 })}</p>
+        {canvas ? elements.map((element, index) => element.type === "text" ? <label key={index} className={formLabelCls}>{t("presentation.textLayer", { index: index + 1 })}<textarea className={formInputCls} rows={3} value={element.text} disabled={busy} maxLength={4000} onChange={event => setElements(previous => previous.map((item, at) => at === index ? { ...item, text: event.target.value } : item))} /></label> : null) : <label className={formLabelCls}>{t("presentation.bullets")}<textarea className={formInputCls} rows={6} value={bullets} disabled={busy} onChange={event => setBullets(event.target.value)} /></label>}
+        <p className="text-caption text-ink-muted">{t("presentation.capacity")}</p>
         <label className={formLabelCls}>{t("presentation.notes")}<textarea className={formInputCls} rows={4} value={notes} maxLength={2000} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
         <div className="flex flex-wrap gap-2"><Button type="submit" loading={busy}>{t("presentation.save")}</Button><Button variant="ghost" onClick={onCancel} disabled={busy}>{t("presentation.discard")}</Button></div>
     </form>;
@@ -83,7 +86,7 @@ function PresentationBody({ data, busy, error, mutate, reload, page, setPage, ed
     if (!data) return error ? <div role="alert" className="p-4"><div>{t("presentation.failed")}</div><Button onClick={reload}>{t("presentation.refresh")}</Button></div> : <div className={styles.loading}><LoadingSpinner fullScreen text={t("presentation.loading")} /></div>;
     const active = presentationActive(data.status);
     const slide = data.deck.slides[page];
-    const preview = safePresentationUrl(data.files?.previews?.[page]?.url);
+    const preview = data.status === "completed" && safePresentationUrl(data.files?.previews?.[page]?.url);
     const download = data.status === "completed" && safePresentationUrl(data.files?.pptx?.url);
     return <>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2">
@@ -97,16 +100,16 @@ function PresentationBody({ data, busy, error, mutate, reload, page, setPage, ed
         <div className={styles.workspace}>
         {thumbnails ? <nav aria-label={t("presentation.pages")} className={`${styles.thumbnails} border-border bg-surface`}>
             {data.deck.slides.map((item, index) => {
-                const thumbnail = safePresentationUrl(data.files?.previews?.[index]?.url);
+                const thumbnail = data.status === "completed" && safePresentationUrl(data.files?.previews?.[index]?.url);
                 return <button type="button" key={index} disabled={editing} onClick={() => setPage(index)} aria-current={page === index ? "page" : undefined} aria-label={t("presentation.page", { page: index + 1 })} className={`${styles.thumbnail} ${page === index ? "border-ink bg-canvas" : "border-transparent hover:bg-surface-muted"}`}>
-                    {thumbnail ? <img src={thumbnail} alt="" loading="lazy" className="aspect-video w-full object-contain" /> : <div className="flex aspect-video items-center justify-center bg-surface-muted p-2 text-caption">{item.title}</div>}
+                    <PresentationPreview src={thumbnail || undefined} alt="" compact className="aspect-video w-full" />
                     <span className="mt-1 flex gap-2 text-micro"><span className="text-ink-muted">{index + 1}</span><span className="truncate">{item.title}</span></span>
                 </button>;
             })}
         </nav> : null}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!editing ? <div className={`${styles.stage} bg-surface-muted`}>
-            {preview ? <img key={preview} src={preview} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} /> : <div className="flex aspect-video w-full max-w-5xl flex-col items-center justify-center rounded-card border border-border bg-surface-muted text-caption text-ink-muted"><div className="mb-3 h-8 w-8 animate-pulse rounded-full bg-border" /><div>{t("presentation.previewPending")}</div></div>}
+            <PresentationPreview src={preview || undefined} alt={t("presentation.preview", { page: page + 1 })} className={styles.slide} />
         </div> : <div className="min-h-0 flex-1 overflow-y-auto p-4"><SlideEditor key={`${data.version}-${page}`} slide={slide} busy={busy} onCancel={() => setEditing(false)} onSave={async revised => {
             if (await mutate("revise", { expectedVersion: data.currentVersion, slideIndex: page, slide: revised })) setEditing(false);
         }} /></div>}

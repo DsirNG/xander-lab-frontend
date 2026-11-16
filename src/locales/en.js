@@ -5,6 +5,8 @@
 
 export default {
     presentation: {
+        "textLayer": "Page text {{index}}",
+        "previewFailed": "The preview image could not be loaded. Refresh to retry.",
         "editable": "PowerPoint · Editable",
         "hidePages": "Hide thumbnails",
         "showPages": "Show thumbnails",
@@ -15,7 +17,7 @@ export default {
         "previous": "Previous slide",
         "next": "Next slide",
         "fit": "Fit to window",
-        "previewPending": "The preview is not ready yet. Showing the saved content.",
+        "previewPending": "Preparing the complete preview…",
         "title": "Presentation",
         "open": "Open preview and editor",
         "saved": "{{count}} slides saved · Version {{version}}",
@@ -34,7 +36,7 @@ export default {
         "edit": "Edit this page",
         "slideTitle": "Slide title",
         "bullets": "Text blocks (one per line)",
-        "capacity": "This layout accepts up to {{count}} blocks, each no more than 120 characters. Long text may need to be shortened.",
+        "capacity": "Text keeps its position and styling. For longer content, ask the Agent to adjust the composition or split the page.",
         "notes": "Speaker notes",
         "save": "Save as a new version",
         "discard": "Discard edits",

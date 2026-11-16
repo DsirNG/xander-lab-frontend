@@ -1,4 +1,4 @@
-export const presentationTools = new Set(["create_presentation", "get_presentation", "revise_presentation_slide"]);
+export const presentationTools = new Set(["create_presentation", "get_presentation", "revise_presentation_slide", "retry_presentation"]);
 export const presentationActive = (status) => ["queued", "rendering", "uploading"].includes(status);
 export function normalizePresentationId(value) {
     if (typeof value !== "string") return null;
