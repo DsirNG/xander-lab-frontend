@@ -23,7 +23,10 @@ export function arrangePresentationTimeline(entries, active = false) {
             return;
         }
         if(presentationTools.has(tool) && presentation) {
-            deliveries.set(presentation.id,{...entry,presentationDelivery:true});
+            // A replacement deck with the same title supersedes the draft from this turn.
+            // Distinct deliverables keep their own cards; resource IDs remain on each entry.
+            const key = presentation.deck?.title?.trim() || presentation.id;
+            deliveries.set(key,{...entry,presentationDelivery:true});
             return;
         }
         out.push(entry);

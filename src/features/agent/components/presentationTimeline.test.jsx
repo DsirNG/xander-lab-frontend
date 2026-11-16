@@ -20,6 +20,13 @@ describe('presentation delivery order',()=>{
   const next={id:8,role:'user',content:'Revise'};
   expect(arrangePresentationTimeline([user,result(2),{id:3,role:'assistant',content:'Done'},next,result(9)],true).map(item=>item.id)).toEqual([1,3,2,8]);
  });
+ it('replaces abandoned drafts of the same deck while retaining distinct deliverables',()=>{
+  const draft={...result(2),result:{...deck,id:'b'.repeat(32),deck:{title:'Product',slides:[{}]}}};
+  const replacement={...result(3),result:{...deck,deck:{title:'Product',slides:Array(6).fill({})}}};
+  const other={...result(4),result:{...deck,id:'c'.repeat(32),deck:{title:'Another deck',slides:[{}]}}};
+  const answer={id:5,role:'assistant',content:'Done'};
+  expect(arrangePresentationTimeline([user,draft,replacement,other,answer]).map(item=>item.id)).toEqual([1,5,3,4]);
+ });
 });
 
 it('unwraps merged persistent progress payloads',()=>{
