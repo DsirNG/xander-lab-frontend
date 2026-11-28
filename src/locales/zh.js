@@ -2055,6 +2055,16 @@ export default {
             system: "跟随系统",
             systemStatus: "当前跟随系统使用 {{mode}} 外观。",
             savedHint: "外观选择已保存在此设备上。",
+            accentTitle: "主题色",
+            accentDescription: "默认使用极简黑白，也可以按喜好切换全局强调色。",
+            accents: {
+                mono: "极简黑白",
+                blue: "经典蓝",
+                emerald: "森绿",
+                violet: "靛紫",
+                amber: "暖琥珀",
+                rose: "绯红",
+            },
         },
         blogManage: {
             updatedAt: "更新时间",
@@ -3818,6 +3828,9 @@ export default {
             experienceQrInput: "固定体验版二维码图片",
             experienceQrHint:
                 "在微信公众平台下载一次体验版二维码上传保存，后续用同一 CI 机器人覆盖体验版时可直接在此扫码。",
+            autoGenerateQr: "自动获取体验版码",
+            qrGenerated: "已通过微信接口自动生成并保存体验版小程序码",
+            qrGenerateFailed: "自动获取体验版码失败，请确认已配置微信登录凭据",
             uploadQrImage: "选择二维码图片",
             clearQr: "清除体验码",
             secretsTitle: "加密凭据（脱敏摘要回显）",

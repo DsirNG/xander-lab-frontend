@@ -9,6 +9,7 @@ import {
     Trash2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import Button from "@shared/ui/primitives/Button";
 
 const WorkspaceAgentLibraryView = ({
     view,
@@ -48,29 +49,31 @@ const WorkspaceAgentLibraryView = ({
         ];
 
         return (
-            <section className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-6 py-10 sm:px-10">
-                <div className="mb-3 flex items-center gap-2 text-caption text-ink-muted">
-                    <Sparkles className="h-4 w-4" />
+            <section className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-6 py-10 text-center sm:px-10">
+                <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1 text-micro font-medium text-ink-muted">
+                    <Sparkles className="h-3.5 w-3.5 text-brand" />
                     {t("workspace.agent.nav.writingEyebrow")}
                 </div>
                 <div className="max-w-2xl text-display font-semibold tracking-tight text-ink sm:text-[32px]">
                     {t("workspace.agent.nav.writingTitle")}
                 </div>
-                <div className="mt-3 max-w-xl text-body leading-6 text-ink-muted">
+                <div className="mt-3 max-w-xl text-body leading-relaxed text-ink-muted">
                     {t("workspace.agent.nav.writingHint")}
                 </div>
-                <div className="mt-8 grid gap-3 sm:grid-cols-3">
+                <div className="mt-9 grid w-full gap-3.5 sm:grid-cols-3">
                     {starters.map(({ key, icon: Icon, title, prompt }) => (
                         <button
                             key={key}
                             type="button"
                             onClick={() => onChoosePrompt(prompt)}
-                            className="group flex min-h-28 flex-col items-start justify-between rounded-2xl border border-border bg-canvas p-4 text-left transition-colors hover:border-border-strong hover:bg-surface"
+                            className="group flex min-h-32 flex-col items-start justify-between rounded-card border border-border bg-surface-elevated p-5 text-left shadow-subtle transition-all duration-150 hover:-translate-y-0.5 hover:border-border-strong hover:bg-surface-hover/50 active:scale-[0.99]"
                         >
-                            <Icon className="h-5 w-5 text-ink-muted transition-colors group-hover:text-ink" />
-                            <span className="flex w-full items-center justify-between gap-2 text-body font-medium text-ink">
-                                {title}
-                                <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-faint transition-colors group-hover:text-ink" />
+                            <span className="grid h-9 w-9 place-items-center rounded-xl bg-surface-muted text-ink-secondary transition-colors group-hover:bg-brand group-hover:text-brand-contrast">
+                                <Icon className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <span className="mt-4 flex w-full items-center justify-between gap-2 text-body font-semibold text-ink">
+                                <span>{title}</span>
+                                <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-faint transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
                             </span>
                         </button>
                     ))}
@@ -81,64 +84,77 @@ const WorkspaceAgentLibraryView = ({
 
     if (view === "documents") {
         return (
-            <section className="mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-y-auto px-6 py-8 sm:px-10">
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <div className="mb-2 text-caption text-ink-muted">
+            <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-y-auto px-5 pb-8 pt-2 sm:px-8">
+                <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
+                    <div className="min-w-0">
+                        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-micro font-medium text-ink-muted">
+                            <FileText className="h-3 w-3" />
                             {t("workspace.agent.nav.documentsEyebrow")}
                         </div>
-                        <div className="text-heading text-ink">
-                            {t("workspace.agent.nav.documentsTitle")}
+                        <div className="flex items-center gap-2.5">
+                            <div className="text-display font-semibold tracking-tight text-ink">
+                                {t("workspace.agent.nav.documentsTitle")}
+                            </div>
+                            {files.length > 0 ? (
+                                <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                                    {files.length}
+                                </span>
+                            ) : null}
                         </div>
-                        <div className="mt-2 max-w-xl text-caption leading-6 text-ink-muted">
+                        <div className="mt-1 max-w-xl text-caption text-ink-muted">
                             {t("workspace.agent.nav.documentsHint")}
                         </div>
                     </div>
-                    <button
-                        type="button"
+                    <Button
+                        variant="ink"
+                        size="sm"
+                        icon={FilePlus2}
                         disabled={locked}
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex h-10 items-center gap-2 rounded-xl bg-ink px-4 text-caption font-semibold text-white transition-colors hover:bg-ink-secondary disabled:opacity-50"
+                        className="rounded-full px-4"
                     >
-                        <FilePlus2 className="h-4 w-4" />
                         {t("workspace.agent.nav.addDocument")}
-                    </button>
+                    </Button>
                 </div>
+
                 {files.length ? (
-                    <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                    <div className="grid gap-3.5 sm:grid-cols-2">
                         {files.map((file) => (
                             <article
                                 key={file.url}
-                                className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-canvas p-4"
+                                className="group flex min-w-0 items-center gap-3.5 rounded-card border border-border bg-surface-elevated p-4 shadow-subtle transition-colors hover:border-border-strong"
                             >
                                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink-secondary">
                                     <FileText className="h-5 w-5" />
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-caption font-semibold text-ink">
+                                    <span className="block truncate text-body font-medium text-ink">
                                         {file.name}
                                     </span>
-                                    <span className="mt-1 block truncate text-micro text-ink-muted">
+                                    <span className="mt-0.5 block truncate text-micro text-ink-muted">
                                         {file.contentType ||
                                             t("workspace.agent.nav.conversationFile")}
                                     </span>
                                 </span>
-                                <button
-                                    type="button"
-                                    onClick={() => onOpenFile(file)}
-                                    aria-label={`${t("workspace.agent.openFile")}: ${file.name}`}
-                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-surface-muted hover:text-ink"
-                                >
-                                    <ArrowUpRight className="h-4 w-4" />
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={locked}
-                                    onClick={() => onAskFile(file)}
-                                    className="shrink-0 rounded-lg border border-border px-3 py-2 text-micro font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
-                                >
-                                    {t("workspace.agent.askFile")}
-                                </button>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => onOpenFile(file)}
+                                        aria-label={`${t("workspace.agent.openFile")}: ${file.name}`}
+                                        className="grid h-8 w-8 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                                    >
+                                        <ArrowUpRight className="h-4 w-4" />
+                                    </button>
+                                    <Button
+                                        variant="outline"
+                                        size="xs"
+                                        disabled={locked}
+                                        onClick={() => onAskFile(file)}
+                                        className="rounded-full px-3"
+                                    >
+                                        {t("workspace.agent.askFile")}
+                                    </Button>
+                                </div>
                             </article>
                         ))}
                     </div>
@@ -147,13 +163,15 @@ const WorkspaceAgentLibraryView = ({
                         type="button"
                         disabled={locked}
                         onClick={() => fileInputRef.current?.click()}
-                        className="mt-7 flex min-h-52 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface-muted/40 px-6 text-center transition-colors hover:bg-surface-muted"
+                        className="flex min-h-60 flex-col items-center justify-center rounded-panel border border-dashed border-border-strong bg-surface/40 px-6 text-center transition-colors hover:bg-surface-hover/50 disabled:opacity-50"
                     >
-                        <FilePlus2 className="h-6 w-6 text-ink-muted" />
-                        <span className="mt-3 text-body font-medium text-ink">
+                        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-surface-muted text-ink-secondary">
+                            <FilePlus2 className="h-5 w-5" />
+                        </span>
+                        <span className="mt-4 text-body font-semibold text-ink">
                             {t("workspace.agent.nav.emptyDocuments")}
                         </span>
-                        <span className="mt-1 max-w-sm text-caption leading-5 text-ink-muted">
+                        <span className="mt-1.5 max-w-sm text-caption leading-5 text-ink-muted">
                             {t("workspace.agent.nav.documentsHint")}
                         </span>
                     </button>
@@ -163,78 +181,108 @@ const WorkspaceAgentLibraryView = ({
     }
 
     return (
-        <section className="mx-auto flex w-full max-w-4xl flex-1 flex-col overflow-y-auto px-6 py-8 sm:px-10">
-            <div className="mb-2 flex items-center gap-2 text-caption text-ink-muted">
-                <Brain className="h-4 w-4" />
-                {t("workspace.agent.nav.memoryEyebrow")}
+        <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-y-auto px-5 pb-8 pt-2 sm:px-8">
+            <div className="flex flex-wrap items-end justify-between gap-4 pb-6">
+                <div className="min-w-0">
+                    <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-micro font-medium text-ink-muted">
+                        <Brain className="h-3 w-3" />
+                        {t("workspace.agent.nav.memoryEyebrow")}
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                        <div className="text-display font-semibold tracking-tight text-ink">
+                            {t("workspace.agent.nav.memoryTitle")}
+                        </div>
+                        {memories.length > 0 ? (
+                            <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                                {memories.length}
+                            </span>
+                        ) : null}
+                    </div>
+                    <div className="mt-1 max-w-xl text-caption text-ink-muted">
+                        {t("workspace.agent.memorySourceHint")}
+                    </div>
+                </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    icon={Brain}
+                    disabled={locked}
+                    onClick={onRecallMemory}
+                    className="rounded-full px-4"
+                >
+                    {t("workspace.agent.nav.recallMemory")}
+                </Button>
             </div>
-            <div className="text-heading text-ink">
-                {t("workspace.agent.nav.memoryTitle")}
-            </div>
-            <div className="mt-2 max-w-xl text-caption leading-6 text-ink-muted">
-                {t("workspace.agent.memorySourceHint")}
-            </div>
+
             {memories.length ? (
-                <div className="mt-7 space-y-3">
+                <div className="grid gap-3.5 sm:grid-cols-2">
                     {memories.map((memory) => (
                         <article
                             key={memory.memoryKey}
-                            className="rounded-2xl border border-border bg-canvas p-5"
+                            className="flex flex-col justify-between gap-4 rounded-card border border-border bg-surface-elevated p-5 shadow-subtle transition-colors hover:border-border-strong"
                         >
-                            <div className="flex items-start justify-between gap-4">
-                                <div className="min-w-0">
-                                    <div className="text-caption font-semibold text-ink">
+                            <div className="min-w-0">
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="inline-flex rounded-md bg-surface-muted px-2 py-0.5 font-mono text-micro font-medium text-ink-secondary">
                                         {memory.memoryKey}
+                                    </span>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="xs"
+                                            disabled={locked}
+                                            onClick={() =>
+                                                onCorrectMemory(memory)
+                                            }
+                                            className="rounded-full"
+                                        >
+                                            {t("blog.edit")}
+                                        </Button>
+                                        <button
+                                            type="button"
+                                            disabled={locked}
+                                            onClick={() =>
+                                                onDeleteMemory(memory)
+                                            }
+                                            aria-label={`${t("common.delete")}: ${memory.memoryKey}`}
+                                            className="grid h-7 w-7 place-items-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50"
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
                                     </div>
-                                    <div className="mt-2 whitespace-pre-wrap text-body leading-6 text-ink-secondary">
-                                        {memory.content}
-                                    </div>
-                                    {memory.updatedAt ? (
-                                        <div className="mt-3 text-micro text-ink-muted">
-                                            {memory.updatedAt}
-                                        </div>
-                                    ) : null}
                                 </div>
-                                <div className="flex shrink-0 items-center gap-1">
-                                    <button
-                                        type="button"
-                                        disabled={locked}
-                                        onClick={() => onCorrectMemory(memory)}
-                                        className="rounded-lg px-3 py-2 text-caption text-ink hover:bg-surface-muted disabled:opacity-50"
-                                    >
-                                        {t("blog.edit")}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        disabled={locked}
-                                        onClick={() => onDeleteMemory(memory)}
-                                        aria-label={`${t("common.delete")}: ${memory.memoryKey}`}
-                                        className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted hover:bg-surface-muted hover:text-ink disabled:opacity-50"
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </button>
+                                <div className="mt-3 whitespace-pre-wrap text-body leading-relaxed text-ink">
+                                    {memory.content}
                                 </div>
                             </div>
+                            {memory.updatedAt ? (
+                                <div className="text-micro tabular-nums text-ink-faint">
+                                    {memory.updatedAt}
+                                </div>
+                            ) : null}
                         </article>
                     ))}
                 </div>
             ) : (
-                <div className="mt-7 flex min-h-52 flex-col items-start justify-center rounded-2xl border border-dashed border-border-strong bg-surface-muted/40 px-6">
-                    <Brain className="h-6 w-6 text-ink-muted" />
-                    <div className="mt-3 text-body font-medium text-ink">
+                <div className="flex min-h-60 flex-col items-center justify-center rounded-panel border border-dashed border-border-strong bg-surface/40 px-6 text-center">
+                    <span className="grid h-12 w-12 place-items-center rounded-2xl bg-surface-muted text-ink-secondary">
+                        <Brain className="h-5 w-5" />
+                    </span>
+                    <div className="mt-4 text-body font-semibold text-ink">
                         {t("workspace.agent.nav.emptyMemory")}
                     </div>
-                    <div className="mt-1 max-w-md text-caption leading-5 text-ink-muted">
+                    <div className="mt-1.5 max-w-md text-caption leading-5 text-ink-muted">
                         {t("workspace.agent.nav.memoryHint")}
                     </div>
-                    <button
-                        type="button"
+                    <Button
+                        variant="ink"
+                        size="sm"
                         disabled={locked}
                         onClick={onRecallMemory}
-                        className="mt-4 rounded-xl bg-ink px-4 py-2.5 text-caption font-semibold text-white hover:bg-ink-secondary disabled:opacity-50"
+                        className="mt-5 rounded-full px-5"
                     >
                         {t("workspace.agent.nav.recallMemory")}
-                    </button>
+                    </Button>
                 </div>
             )}
         </section>

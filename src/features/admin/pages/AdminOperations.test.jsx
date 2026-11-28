@@ -145,6 +145,9 @@ it("mail configuration keeps keys write-only, clears explicitly, and prevents du
             }),
     );
     await mount(<AdminMailPage />);
+    fireEvent.click(
+        await screen.findByRole("button", { name: "Mail configuration" }),
+    );
     const key = await screen.findByLabelText("API key");
     expect(key).toHaveValue("");
     fireEvent.click(screen.getByLabelText("Remove key and disable channel"));
@@ -152,7 +155,7 @@ it("mail configuration keeps keys write-only, clears explicitly, and prevents du
     expect(key).toBeDisabled();
     const button = screen.getByRole("button", { name: "Save" });
     fireEvent.click(button);
-    fireEvent.submit(button.closest("form"));
+    fireEvent.submit(document.getElementById("admin-mail-config-form"));
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0][0]).toEqual({
         enabled: false,

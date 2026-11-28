@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import { formInputCls } from "@shared/ui/forms/formStyles";
@@ -166,7 +166,7 @@ const PricingFormModal = ({ isOpen, price, onClose, onSaved }) => {
     );
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={close}
             title={
@@ -175,7 +175,6 @@ const PricingFormModal = ({ isOpen, price, onClose, onSaved }) => {
                     : t("admin.pricing.createTitle")
             }
             width="max-w-xl"
-            className="rounded-dialog shadow-float!"
             footer={footer}
         >
             <div className="space-y-4">
@@ -190,7 +189,7 @@ const PricingFormModal = ({ isOpen, price, onClose, onSaved }) => {
                         onChange={(e) => setModel(e.target.value)}
                         disabled={editing}
                         placeholder={t("admin.pricing.modelPlaceholder")}
-                        className={`${formInputCls} disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint`}
+                        className={`${formInputCls} font-mono disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-faint`}
                     />
                 </FormField>
 
@@ -201,42 +200,43 @@ const PricingFormModal = ({ isOpen, price, onClose, onSaved }) => {
                     ]} />
                 </FormField>
                 {billingMode === "REQUEST" ? (
-                    <>
+                    <div className="space-y-3 rounded-card border border-border-subtle bg-surface p-4">
                         <div className="text-micro text-ink-faint">{t("admin.pricing.requestHint")}</div>
                         {priceField("admin-pricing-request", t("admin.pricing.requestPrice"), requestPrice, setRequestPrice)}
-                    </>
-                ) : (<>
-                <p className="text-micro font-medium text-ink-faint">
-                    {t("admin.pricing.priceUnit")}
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {priceField(
-                        "admin-pricing-input",
-                        t("admin.pricing.inputPrice"),
-                        inputPrice,
-                        setInputPrice,
-                    )}
-                    {priceField(
-                        "admin-pricing-output",
-                        t("admin.pricing.outputPrice"),
-                        outputPrice,
-                        setOutputPrice,
-                    )}
-                    {priceField(
-                        "admin-pricing-cached-read",
-                        t("admin.pricing.cachedReadPrice"),
-                        cachedReadPrice,
-                        setCachedReadPrice,
-                    )}
-                    {priceField(
-                        "admin-pricing-cached-write",
-                        t("admin.pricing.cachedWritePrice"),
-                        cachedWritePrice,
-                        setCachedWritePrice,
-                    )}
-                </div>
-
-                </>)}
+                    </div>
+                ) : (
+                    <div className="space-y-3 rounded-card border border-border-subtle bg-surface p-4">
+                        <p className="text-micro font-medium text-ink-faint">
+                            {t("admin.pricing.priceUnit")}
+                        </p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {priceField(
+                                "admin-pricing-input",
+                                t("admin.pricing.inputPrice"),
+                                inputPrice,
+                                setInputPrice,
+                            )}
+                            {priceField(
+                                "admin-pricing-output",
+                                t("admin.pricing.outputPrice"),
+                                outputPrice,
+                                setOutputPrice,
+                            )}
+                            {priceField(
+                                "admin-pricing-cached-read",
+                                t("admin.pricing.cachedReadPrice"),
+                                cachedReadPrice,
+                                setCachedReadPrice,
+                            )}
+                            {priceField(
+                                "admin-pricing-cached-write",
+                                t("admin.pricing.cachedWritePrice"),
+                                cachedWritePrice,
+                                setCachedWritePrice,
+                            )}
+                        </div>
+                    </div>
+                )}
 
                 <FormField
                     label={t("admin.pricing.remark")}
@@ -252,7 +252,7 @@ const PricingFormModal = ({ isOpen, price, onClose, onSaved }) => {
                     />
                 </FormField>
 
-                <label className="flex cursor-pointer items-center gap-2 text-caption font-medium text-ink-muted">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-border-subtle bg-surface px-3.5 py-2.5 text-caption font-medium text-ink">
                     <input
                         type="checkbox"
                         checked={enabled}
@@ -263,12 +263,12 @@ const PricingFormModal = ({ isOpen, price, onClose, onSaved }) => {
                 </label>
 
                 {formError && (
-                    <p className="text-caption font-medium text-danger">
+                    <p className="text-caption font-medium text-danger-fg">
                         {formError}
                     </p>
                 )}
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

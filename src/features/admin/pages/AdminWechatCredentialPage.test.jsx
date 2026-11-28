@@ -40,9 +40,16 @@ const settings = {
     pro: { productId: "PRO", priceCents: 400, durationDays: 30 },
     ultra: { productId: "ULTRA", priceCents: 1000, durationDays: 30 },
 };
-const save = () => screen.getAllByRole("button", { name: "common.save" })[0];
-const ready = () =>
-    screen.findByLabelText("admin.wechatCredential.pointsCardEnabled 1");
+const save = () => screen.getByRole("button", { name: "common.save" });
+const openPointsTab = async () => {
+    fireEvent.click(
+        await screen.findByRole("tab", {
+            name: "admin.wechatCredential.pointsCardsTitle",
+        }),
+    );
+    return screen.findByLabelText("admin.wechatCredential.pointsCardEnabled 1");
+};
+const ready = () => openPointsTab();
 const inputs = (key) =>
     screen.getAllByLabelText(`admin.wechatCredential.${key}`);
 beforeEach(() => {
@@ -178,10 +185,13 @@ it("saves the managed QR environment without requiring the stored AppSecret agai
     adminService.getWechatCredential.mockResolvedValue({ appId: "wx-test", secretConfigured: true, envVersion: "trial" });
     adminService.saveWechatCredential.mockResolvedValue({});
     render(<AdminWechatCredentialPage />);
-    await ready();
-    fireEvent.click(screen.getByRole("combobox", { name: "admin.wechatCredential.envVersion" }));
+    fireEvent.click(
+        await screen.findByRole("combobox", {
+            name: "admin.wechatCredential.envVersion",
+        }),
+    );
     fireEvent.click(screen.getByText("admin.wechatCredential.envrelease"));
-    fireEvent.click(screen.getAllByRole("button", { name: "common.save" })[1]);
+    fireEvent.click(save());
     await waitFor(() => expect(adminService.saveWechatCredential).toHaveBeenCalledWith({
         appId: "wx-test", appSecret: "", envVersion: "release",
     }));

@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
-import Modal from "@shared/ui/overlays/Modal";
+import { CloudUpload, FilePenLine } from "lucide-react";
+import Drawer from "@shared/ui/overlays/Drawer";
+import Button from "@shared/ui/primitives/Button";
 import { useTranslation } from "react-i18next";
 import { blogService } from "../../services/blogService";
 import BlogMarkdown from "../BlogMarkdown";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 
-const BlogPreviewModal = ({ postId, onClose }) => {
+const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
     const { t } = useTranslation();
     const [post, setPost] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+
     useEffect(() => {
         if (!postId) return undefined;
         const controller = new AbortController();
@@ -29,29 +32,63 @@ const BlogPreviewModal = ({ postId, onClose }) => {
             });
         return () => controller.abort();
     }, [postId]);
+
     if (!postId) return null;
+
     return (
-        <Modal
+        <Drawer
             isOpen
             onClose={onClose}
             title={post?.title || t("profile.blogManage.preview")}
-            width="max-w-5xl"
+            description={post?.categoryName || undefined}
+            width="max-w-3xl"
+            footer={
+                <>
+                    <Button variant="ghost" size="sm" onClick={onClose}>
+                        {t("common.close")}
+                    </Button>
+                    {onSync ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            icon={CloudUpload}
+                            onClick={onSync}
+                        >
+                            {t("articleSync.title")}
+                        </Button>
+                    ) : null}
+                    {onEdit ? (
+                        <Button
+                            variant="ink"
+                            size="sm"
+                            icon={FilePenLine}
+                            onClick={onEdit}
+                        >
+                            {t("profile.blogManage.actions.edit")}
+                        </Button>
+                    ) : null}
+                </>
+            }
         >
-            <div className="max-h-[70dvh] overflow-y-auto">
+            <div className="min-h-[240px]">
                 {loading ? (
-                    <LoadingSpinner
-                        fullScreen={false}
-                        text={t("common.loading")}
-                    />
+                    <div className="py-12">
+                        <LoadingSpinner
+                            fullScreen={false}
+                            text={t("common.loading")}
+                        />
+                    </div>
                 ) : error ? (
-                    <p className="py-10 text-center text-danger">
+                    <div className="py-12 text-center text-body text-danger-fg">
                         {t("profile.blogManage.loadError")}
-                    </p>
+                    </div>
                 ) : post ? (
-                    <BlogMarkdown content={post.content || ""} />
+                    <article className="prose max-w-none">
+                        <BlogMarkdown content={post.content || ""} />
+                    </article>
                 ) : null}
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

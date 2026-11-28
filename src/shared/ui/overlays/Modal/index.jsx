@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
@@ -8,8 +9,20 @@ import Button from "@shared/ui/primitives/Button";
 const openDialogs = [];
 let originalBodyStyles;
 
+const MODAL_SPRING = {
+    type: "spring",
+    stiffness: 460,
+    damping: 35,
+    mass: 0.78,
+};
+
+const MODAL_EXIT = {
+    duration: 0.16,
+    ease: [0.32, 0.72, 0, 1],
+};
+
 /**
- * 通用弹窗组件
+ * 通用空间弹窗组件（支持弹簧入场 / 退场过渡、嵌套锁滚动、焦点陷阱与无框自定义模式）
  */
 const Modal = ({
     isOpen,
@@ -23,11 +36,16 @@ const Modal = ({
     closeOnOutsideClick = true,
     hideCloseButton = false,
     showBackdrop = true,
+    chromeless = false,
+    ariaLabel,
     className = "",
 }) => {
     const modalRef = useRef(null);
     const previousFocusRef = useRef(null);
     const { t } = useTranslation();
+    const reduceMotion = useReducedMotion();
+    const skipMotion =
+        Boolean(reduceMotion) || import.meta.env.MODE === "test";
 
     const instanceId = useId();
     useEffect(() => {
@@ -64,18 +82,17 @@ const Modal = ({
     useEffect(() => {
         if (isOpen) {
             previousFocusRef.current = document.activeElement;
-            // 延迟聚焦，等待动画开始后再聚焦
             requestAnimationFrame(() => {
                 if (modalRef.current) {
                     const focusable = modalRef.current.querySelector(
-                        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+                        '[autofocus], button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
                     );
                     if (focusable) focusable.focus();
                     else modalRef.current.focus();
                 }
             });
         } else if (previousFocusRef.current) {
-            previousFocusRef.current.focus();
+            previousFocusRef.current.focus?.();
             previousFocusRef.current = null;
         }
     }, [isOpen]);
@@ -88,10 +105,9 @@ const Modal = ({
                 onClose();
                 return;
             }
-            // 焦点陷阱：Tab 键在弹窗内循环
             if (e.key === "Tab" && modalRef.current) {
                 const focusableElements = modalRef.current.querySelectorAll(
-                    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+                    'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
                 );
                 if (focusableElements.length === 0) return;
                 const first = focusableElements[0];
@@ -101,11 +117,9 @@ const Modal = ({
                         e.preventDefault();
                         last.focus();
                     }
-                } else {
-                    if (document.activeElement === last) {
-                        e.preventDefault();
-                        first.focus();
-                    }
+                } else if (document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
                 }
             }
         };
@@ -115,83 +129,147 @@ const Modal = ({
 
     if (typeof document === "undefined") return null;
 
-    const titleId = title ? `modal-title-${instanceId}` : undefined;
+    const titleId = !chromeless && title ? `modal-title-${instanceId}` : undefined;
+
+    const renderInnerContent = () =>
+        chromeless ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {children}
+            </div>
+        ) : (
+            <>
+                {(title || !hideCloseButton) && (
+                    <div className="flex shrink-0 items-center justify-between border-b border-border-subtle px-6 py-4">
+                        {typeof title === "string" ? (
+                            <div
+                                id={titleId}
+                                className="min-w-0 flex-1 break-words text-title font-semibold tracking-tight text-ink"
+                            >
+                                {title}
+                            </div>
+                        ) : (
+                            <div id={titleId} className="min-w-0 flex-1">
+                                {title}
+                            </div>
+                        )}
+
+                        {!hideCloseButton && (
+                            <Button
+                                onClick={onClose}
+                                aria-label={t("common.aria.close", "Close")}
+                                variant="ghost"
+                                size="md"
+                                icon={X}
+                                className="-mr-2 rounded-full"
+                            />
+                        )}
+                    </div>
+                )}
+
+                <div
+                    className={`min-h-0 flex-1 ${
+                        bodyScrollable
+                            ? "overflow-y-auto overscroll-contain"
+                            : "overflow-hidden"
+                    } overflow-x-hidden custom-scrollbar px-6 py-5 text-ink-secondary`}
+                >
+                    {children}
+                </div>
+
+                {footer && (
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-surface/60 px-6 py-4">
+                        {footer}
+                    </div>
+                )}
+            </>
+        );
+
+    const dialogStyle = {
+        height,
+        maxHeight: "calc(100dvh - 2.5rem)",
+        WebkitFontSmoothing: "antialiased",
+    };
+
+    const dialogCls = `relative flex w-full ${width} flex-col overflow-hidden rounded-dialog border border-border bg-surface-elevated shadow-dialog antialiased outline-none ${className}`;
+
+    if (skipMotion) {
+        return createPortal(
+            isOpen ? (
+                <div
+                    className="fixed inset-0 z-[var(--z-modal,1000)] flex items-center justify-center p-4 sm:p-6"
+                    onClick={closeOnOutsideClick ? onClose : undefined}
+                >
+                    {showBackdrop ? (
+                        <div
+                            aria-hidden="true"
+                            data-modal-backdrop
+                            className="absolute inset-0 bg-scrim backdrop-blur-[4px]"
+                        />
+                    ) : null}
+                    <div
+                        ref={modalRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={titleId}
+                        aria-label={!titleId ? ariaLabel : undefined}
+                        tabIndex={-1}
+                        className={dialogCls}
+                        style={dialogStyle}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {renderInnerContent()}
+                    </div>
+                </div>
+            ) : null,
+            document.body,
+        );
+    }
 
     return createPortal(
-        isOpen ? (
-            <div
-                className="fixed inset-0 z-[1000] flex items-center justify-center p-4 sm:p-6"
-                onClick={closeOnOutsideClick ? onClose : undefined}
-            >
-                {/* 弹层保持静态渲染，避免透明度动画造成残影。 */}
-                {showBackdrop ? (
-                    <div
-                        aria-hidden="true"
-                        data-modal-backdrop
-                        className="absolute inset-0 bg-ink/60"
-                    />
-                ) : null}
-
-                {/* 弹窗内容 */}
-                <div
-                    ref={modalRef}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby={titleId}
-                    tabIndex={-1}
-                    className={`relative w-full ${width} rounded-3xl border border-border bg-canvas shadow-dialog flex flex-col overflow-hidden antialiased outline-none ${className}`}
-                    style={{
-                        height,
-                        maxHeight: "calc(100dvh - 3rem)",
-                        WebkitFontSmoothing: "antialiased",
-                    }}
-                    onClick={(e) => e.stopPropagation()}
+        <AnimatePresence>
+            {isOpen ? (
+                <motion.div
+                    key={`modal-${instanceId}`}
+                    className="fixed inset-0 z-[var(--z-modal,1000)] flex items-center justify-center p-4 sm:p-6"
+                    onClick={closeOnOutsideClick ? onClose : undefined}
                 >
-                    {/* 头部标题与关闭按钮 */}
-                    {(title || !hideCloseButton) && (
-                        <div className="flex-shrink-0 flex items-center justify-between px-6 py-5">
-                            {typeof title === "string" ? (
-                                <div
-                                    id={titleId}
-                                    className="min-w-0 flex-1 break-words text-title font-semibold text-ink tracking-tight"
-                                >
-                                    {title}
-                                </div>
-                            ) : (
-                                <div id={titleId} className="min-w-0 flex-1">
-                                    {title}
-                                </div>
-                            )}
+                    {showBackdrop ? (
+                        <motion.div
+                            aria-hidden="true"
+                            data-modal-backdrop
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0, transition: MODAL_EXIT }}
+                            transition={{ duration: 0.2, ease: "easeOut" }}
+                            className="absolute inset-0 bg-scrim backdrop-blur-[4px]"
+                        />
+                    ) : null}
 
-                            {!hideCloseButton && (
-                                <Button
-                                    onClick={onClose}
-                                    aria-label={t("common.aria.close", "Close")}
-                                    variant="ghost"
-                                    size="md"
-                                    icon={X}
-                                    className="-mr-2"
-                                />
-                            )}
-                        </div>
-                    )}
-
-                    {/* 主体自适应滚动区域 */}
-                    <div
-                        className={`min-h-0 flex-1 ${bodyScrollable ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} overflow-x-hidden custom-scrollbar px-6 pb-6 text-ink-muted`}
+                    <motion.div
+                        ref={modalRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={titleId}
+                        aria-label={!titleId ? ariaLabel : undefined}
+                        tabIndex={-1}
+                        initial={{ opacity: 0, scale: 0.94, y: 14 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{
+                            opacity: 0,
+                            scale: 0.965,
+                            y: 8,
+                            transition: MODAL_EXIT,
+                        }}
+                        transition={MODAL_SPRING}
+                        className={dialogCls}
+                        style={dialogStyle}
+                        onClick={(e) => e.stopPropagation()}
                     >
-                        {children}
-                    </div>
-
-                    {/* 底部按钮栏（若提供） */}
-                    {footer && (
-                        <div className="flex-shrink-0 border-t border-border px-6 py-4 bg-surface flex items-center justify-end gap-2 flex-wrap">
-                            {footer}
-                        </div>
-                    )}
-                </div>
-            </div>
-        ) : null,
+                        {renderInnerContent()}
+                    </motion.div>
+                </motion.div>
+            ) : null}
+        </AnimatePresence>,
         document.body,
     );
 };

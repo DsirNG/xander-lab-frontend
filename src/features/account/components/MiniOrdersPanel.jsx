@@ -125,20 +125,20 @@ function OrdersContent({ refresh }) {
     if (!records && !error) return <LoadingSpinner fullScreen />;
     return (
         <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div className="text-title text-ink">{t("webAccount.orders")}</div><Button variant="ghost" loading={loading} disabled={Boolean(busy)} onClick={() => load()}>{t("webAccount.refresh")}</Button></div>
-            {error ? <div role="alert" className="space-y-2 text-caption text-danger-fg"><div>{["loadFailed", "checkFailed", "actionFailed"].includes(error) ? t(`webAccount.${error}`) : error}</div><Button variant="ghost" loading={loading} onClick={() => load()}>{t("webAccount.retry")}</Button></div> : null}
-            {notice ? <div role="status" className="rounded-card bg-surface-muted p-3 text-caption text-ink-secondary">{t(`webAccount.refundReason.${notice}`)}</div> : null}
-            {records?.length === 0 ? <div className="py-8 text-center text-body text-ink-muted">{t("webAccount.noOrders")}</div> : null}
+            <div className="flex flex-wrap items-center justify-between gap-3"><div className="text-title text-ink">{t("webAccount.orders")}</div><Button variant="ghost" size="sm" loading={loading} disabled={Boolean(busy)} onClick={() => load()} className="rounded-full">{t("webAccount.refresh")}</Button></div>
+            {error ? <div role="alert" className="space-y-2 text-caption text-danger-fg"><div>{["loadFailed", "checkFailed", "actionFailed"].includes(error) ? t(`webAccount.${error}`) : error}</div><Button variant="ghost" size="sm" loading={loading} onClick={() => load()}>{t("webAccount.retry")}</Button></div> : null}
+            {notice ? <div role="status" className="rounded-control bg-surface-muted p-3 text-caption text-ink-secondary">{t(`webAccount.refundReason.${notice}`)}</div> : null}
+            {records?.length === 0 ? <div className="rounded-card border border-dashed border-border bg-surface/40 py-10 text-center text-caption text-ink-muted">{t("webAccount.noOrders")}</div> : null}
             {records?.map(order => {
                 const status = orderState(order, now);
-                return <article key={order.outTradeNo} className="space-y-3 rounded-card border border-border p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2"><div className="text-title text-ink">{order.kind === "points" ? t("webAccount.pointsQuantity", { points: order.points }) : t("webAccount.planName", { tier: order.tier })}</div><div className="rounded-control bg-surface-muted px-2 py-1 text-caption text-ink-secondary">{t(`webAccount.orderStatus.${status}`, { defaultValue: status })}</div></div>
-                    <dl className="space-y-2 text-caption">
-                        {[["amount", money(order.amount, i18n.language)], ["orderNo", order.outTradeNo], ["createdAt", date(order.createdAt)], ...(order.paidAt ? [["paidAt", date(order.paidAt)]] : []), ...(order.refund ? [["refundAmount", money(order.refund.refundFee, i18n.language)]] : [])].map(([key, value]) => <div key={key} className="flex flex-wrap justify-between gap-2"><dt className="text-ink-muted">{t(`webAccount.${key}`)}</dt><dd className="min-w-0 break-all text-ink">{value}</dd></div>)}
+                return <article key={order.outTradeNo} className="space-y-3 rounded-card border border-border bg-surface-elevated p-4 shadow-subtle">
+                    <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-body font-semibold text-ink">{order.kind === "points" ? t("webAccount.pointsQuantity", { points: order.points }) : t("webAccount.planName", { tier: order.tier })}</div><div className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium text-ink-secondary">{t(`webAccount.orderStatus.${status}`, { defaultValue: status })}</div></div>
+                    <dl className="divide-y divide-border-subtle text-caption">
+                        {[["amount", money(order.amount, i18n.language)], ["orderNo", order.outTradeNo], ["createdAt", date(order.createdAt)], ...(order.paidAt ? [["paidAt", date(order.paidAt)]] : []), ...(order.refund ? [["refundAmount", money(order.refund.refundFee, i18n.language)]] : [])].map(([key, value]) => <div key={key} className="flex flex-wrap justify-between gap-2 py-1.5 first:pt-0 last:pb-0"><dt className="text-ink-muted">{t(`webAccount.${key}`)}</dt><dd className="min-w-0 break-all font-mono text-micro tabular-nums text-ink">{value}</dd></div>)}
                     </dl>
-                    <div className="flex flex-wrap items-center justify-end gap-3">
-                        {status === "PENDING" ? <><span className="text-caption text-ink-muted">{t("webAccount.timeLeft", { time: countdown(order, now) })}</span><Button disabled={Boolean(busy)} onClick={() => setTarget({ productId: order.productId, quantity: order.quantity, outTradeNo: order.outTradeNo })}>{t("webAccount.scanPay")}</Button></> : null}
-                        {order.status === "DELIVERED" && !order.refund ? <Button variant="outline" loading={busy === order.outTradeNo} disabled={Boolean(busy)} onClick={() => askRefund(order)}>{t("webAccount.refund")}</Button> : null}
+                    <div className="flex flex-wrap items-center justify-end gap-2.5">
+                        {status === "PENDING" ? <><span className="text-micro tabular-nums text-ink-muted">{t("webAccount.timeLeft", { time: countdown(order, now) })}</span><Button variant="ink" size="sm" disabled={Boolean(busy)} onClick={() => setTarget({ productId: order.productId, quantity: order.quantity, outTradeNo: order.outTradeNo })} className="rounded-full">{t("webAccount.scanPay")}</Button></> : null}
+                        {order.status === "DELIVERED" && !order.refund ? <Button variant="outline" size="sm" loading={busy === order.outTradeNo} disabled={Boolean(busy)} onClick={() => askRefund(order)} className="rounded-full">{t("webAccount.refund")}</Button> : null}
                     </div>
                 </article>;
             })}

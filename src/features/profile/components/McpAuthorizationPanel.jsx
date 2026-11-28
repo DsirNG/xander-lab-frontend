@@ -38,6 +38,17 @@ const McpAuthorizationPanel = () => {
         },
     ];
 
+    // Preselect scopes granted previously; a fresh client defaults to everything it requested.
+    const preselectScopes = (requested, previouslyGranted) => {
+        const requestedScopes = Array.isArray(requested) ? [...requested] : [];
+        if (!requestedScopes.length) return [];
+        const prior = Array.isArray(previouslyGranted) ? previouslyGranted : [];
+        const inherited = prior.length
+            ? requestedScopes.filter((scope) => prior.includes(scope))
+            : [];
+        return inherited.length ? inherited : requestedScopes;
+    };
+
     useEffect(() => {
         const requestId = new URLSearchParams(window.location.search).get(
             "mcpOAuthRequest",
@@ -80,17 +91,6 @@ const McpAuthorizationPanel = () => {
             active = false;
         };
     }, []);
-
-    // Preselect scopes granted previously; a fresh client defaults to everything it requested.
-    const preselectScopes = (requested, previouslyGranted) => {
-        const requestedScopes = Array.isArray(requested) ? [...requested] : [];
-        if (!requestedScopes.length) return [];
-        const prior = Array.isArray(previouslyGranted) ? previouslyGranted : [];
-        const inherited = prior.length
-            ? requestedScopes.filter((scope) => prior.includes(scope))
-            : [];
-        return inherited.length ? inherited : requestedScopes;
-    };
 
     const toggleScope = (scope) => {
         setSelectedScopes((current) =>
@@ -153,183 +153,166 @@ const McpAuthorizationPanel = () => {
     };
 
     return (
-        <section className="min-w-0 p-5 px-ultra-tight sm:p-8">
-            <div className="mx-auto w-full max-w-3xl">
-                <div className="mb-6 flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                        <div className="mb-1 text-micro font-bold uppercase tracking-[0.2em] text-ink-secondary">
-                            MCP
-                        </div>
-                        <div className="text-title font-semibold text-ink">
-                            {t("profile.mcp.title")}
-                        </div>
-                        <div className="mt-2 max-w-xl text-body text-ink-muted">
-                            {t("profile.mcp.description")}
-                        </div>
+        <section className="min-w-0 space-y-5">
+            <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                    <div className="text-title font-semibold text-ink">
+                        {t("profile.mcp.title")}
                     </div>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink">
-                        <Plug className="h-5 w-5" />
-                    </span>
+                    <div className="mt-1.5 max-w-xl text-caption leading-5 text-ink-muted">
+                        {t("profile.mcp.description")}
+                    </div>
                 </div>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-muted text-ink-secondary">
+                    <Plug className="h-4 w-4" />
+                </span>
+            </div>
 
-                {oauthRequest && (
-                    <div className="mb-4 rounded-xl border border-accent/30 bg-accent-soft/40 p-5">
-                        <div className="flex items-start gap-3">
-                            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ink-secondary" />
-                            <div className="min-w-0 flex-1">
-                                <div className="text-body font-bold text-ink">
-                                    {t("profile.mcp.consentTitle")}
-                                </div>
-                                <div className="mt-1 text-caption text-ink-muted">
-                                    {t("profile.mcp.consentDescription", {
-                                        client: oauthRequest.clientName,
-                                    })}
-                                </div>
-                                <div className="mt-3 space-y-2">
-                                    {[...oauthRequest.scopes].map((scope) => (
-                                        <label
-                                            key={scope}
-                                            className="flex items-center gap-2 rounded-md bg-surface px-2 py-1.5 text-caption font-bold text-ink-secondary"
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedScopes.includes(
-                                                    scope,
-                                                )}
-                                                onChange={() =>
-                                                    toggleScope(scope)
-                                                }
-                                                className="h-4 w-4 rounded border-border accent-ink outline-none"
-                                            />
-                                            <span className="font-mono text-micro">
-                                                {scope}
-                                            </span>
-                                        </label>
-                                    ))}
-                                </div>
-                                <div className="mt-2 text-micro text-ink-muted">
-                                    {t("profile.mcp.consentScopeHint")}
-                                </div>
-                                <div className="mt-4 flex flex-wrap gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            completeOAuthRequest(true)
-                                        }
-                                        disabled={
-                                            oauthBusy || !selectedScopes.length
-                                        }
-                                        className="inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-caption font-bold text-white hover:bg-accent/90 disabled:opacity-50"
+            {oauthRequest && (
+                <div className="rounded-card border border-border-strong bg-surface p-5 shadow-subtle">
+                    <div className="flex items-start gap-3">
+                        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
+                        <div className="min-w-0 flex-1">
+                            <div className="text-body font-semibold text-ink">
+                                {t("profile.mcp.consentTitle")}
+                            </div>
+                            <div className="mt-1 text-caption text-ink-muted">
+                                {t("profile.mcp.consentDescription", {
+                                    client: oauthRequest.clientName,
+                                })}
+                            </div>
+                            <div className="mt-3 space-y-2">
+                                {[...oauthRequest.scopes].map((scope) => (
+                                    <label
+                                        key={scope}
+                                        className="flex cursor-pointer items-center gap-2 rounded-control border border-border-subtle bg-canvas px-3 py-2 text-caption font-medium text-ink"
                                     >
-                                        <Check className="h-4 w-4" />
-                                        {t("profile.mcp.consentApprove")}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            completeOAuthRequest(false)
-                                        }
-                                        disabled={oauthBusy}
-                                        className="inline-flex items-center gap-2 rounded-lg border border-border px-3.5 py-2 text-caption font-bold text-ink-muted hover:bg-surface disabled:opacity-50"
-                                    >
-                                        <X className="h-4 w-4" />
-                                        {t("profile.mcp.consentDeny")}
-                                    </button>
-                                </div>
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedScopes.includes(
+                                                scope,
+                                            )}
+                                            onChange={() => toggleScope(scope)}
+                                            className="h-4 w-4 rounded border-border accent-ink outline-none"
+                                        />
+                                        <span className="font-mono text-micro">
+                                            {scope}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            <div className="mt-2 text-micro text-ink-muted">
+                                {t("profile.mcp.consentScopeHint")}
+                            </div>
+                            <div className="mt-4 flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => completeOAuthRequest(true)}
+                                    disabled={
+                                        oauthBusy || !selectedScopes.length
+                                    }
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-caption font-medium text-canvas transition-colors hover:bg-ink-secondary disabled:opacity-50"
+                                >
+                                    <Check className="h-4 w-4" />
+                                    {t("profile.mcp.consentApprove")}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => completeOAuthRequest(false)}
+                                    disabled={oauthBusy}
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+                                >
+                                    <X className="h-4 w-4" />
+                                    {t("profile.mcp.consentDeny")}
+                                </button>
                             </div>
                         </div>
                     </div>
-                )}
+                </div>
+            )}
 
-                <div className="border-y border-border py-4">
-                    <div className="text-body font-bold text-ink">
-                        {t("profile.mcp.endpointsTitle")}
-                    </div>
-                    <div className="mt-3 space-y-2">
-                        {endpoints.map((endpoint) => {
-                            const copied = copiedEndpoint === endpoint.id;
-
-                            return (
-                                <div
-                                    key={endpoint.id}
-                                    className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2.5"
+            <div className="space-y-3">
+                <div className="text-body font-semibold text-ink">
+                    {t("profile.mcp.endpointsTitle")}
+                </div>
+                <div className="overflow-hidden rounded-card border border-border-subtle bg-surface/50 divide-y divide-border-subtle">
+                    {endpoints.map((endpoint) => {
+                        const copied = copiedEndpoint === endpoint.id;
+                        return (
+                            <div
+                                key={endpoint.id}
+                                className="flex items-center gap-3 px-4 py-3"
+                            >
+                                <span className="shrink-0 text-caption font-medium text-ink">
+                                    {endpoint.name}
+                                </span>
+                                <code
+                                    className="min-w-0 flex-1 truncate font-mono text-micro text-ink-muted"
+                                    title={endpoint.url}
                                 >
-                                    <span className="shrink-0 text-caption font-bold text-ink-secondary">
-                                        {endpoint.name}
-                                    </span>
-                                    <code
-                                        className="min-w-0 flex-1 truncate font-mono text-caption text-ink-muted"
-                                        title={endpoint.url}
-                                    >
-                                        {endpoint.url}
-                                    </code>
-                                    <button
-                                        type="button"
-                                        onClick={() => copyEndpoint(endpoint)}
-                                        className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-canvas hover:text-ink-secondary"
-                                        aria-label={t(
-                                            "profile.mcp.copyEndpoint",
-                                        )}
-                                        title={t("profile.mcp.copyEndpoint")}
-                                    >
-                                        {copied ? (
-                                            <Check className="h-4 w-4 text-success" />
-                                        ) : (
-                                            <Copy className="h-4 w-4" />
-                                        )}
-                                    </button>
+                                    {endpoint.url}
+                                </code>
+                                <button
+                                    type="button"
+                                    onClick={() => copyEndpoint(endpoint)}
+                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                                    aria-label={t("profile.mcp.copyEndpoint")}
+                                    title={t("profile.mcp.copyEndpoint")}
+                                >
+                                    {copied ? (
+                                        <Check className="h-4 w-4 text-success" />
+                                    ) : (
+                                        <Copy className="h-4 w-4" />
+                                    )}
+                                </button>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {clients.length > 0 && (
+                <div className="space-y-3 border-t border-border-subtle pt-4">
+                    <div className="text-body font-semibold text-ink">
+                        {t("profile.mcp.clientsTitle")}
+                    </div>
+                    <div className="overflow-hidden rounded-card border border-border-subtle bg-surface/50 divide-y divide-border-subtle">
+                        {clients.map((client) => (
+                            <div
+                                key={client.clientId}
+                                className="flex items-center gap-3 px-4 py-3"
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <div className="truncate text-caption font-semibold text-ink">
+                                        {client.clientName}
+                                    </div>
+                                    <div className="mt-0.5 truncate font-mono text-micro text-ink-faint">
+                                        {client.scopes?.join(" ")}
+                                    </div>
                                 </div>
-                            );
-                        })}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        revokeClient(client.clientId)
+                                    }
+                                    disabled={
+                                        revokingClient === client.clientId
+                                    }
+                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50"
+                                    aria-label={t("profile.mcp.revokeClient")}
+                                    title={t("profile.mcp.revokeClient")}
+                                >
+                                    {revokingClient === client.clientId ? (
+                                        <Unplug className="h-4 w-4 animate-pulse" />
+                                    ) : (
+                                        <X className="h-4 w-4" />
+                                    )}
+                                </button>
+                            </div>
+                        ))}
                     </div>
                 </div>
-
-                {clients.length > 0 && (
-                    <div className="border-b border-border py-4">
-                        <div className="text-body font-bold text-ink">
-                            {t("profile.mcp.clientsTitle")}
-                        </div>
-                        <div className="mt-3 space-y-2">
-                            {clients.map((client) => (
-                                <div
-                                    key={client.clientId}
-                                    className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2.5"
-                                >
-                                    <div className="min-w-0 flex-1">
-                                        <div className="truncate text-caption font-bold text-ink">
-                                            {client.clientName}
-                                        </div>
-                                        <div className="mt-0.5 truncate font-mono text-micro text-ink-faint">
-                                            {client.scopes?.join(" ")}
-                                        </div>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            revokeClient(client.clientId)
-                                        }
-                                        disabled={
-                                            revokingClient === client.clientId
-                                        }
-                                        className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-                                        aria-label={t(
-                                            "profile.mcp.revokeClient",
-                                        )}
-                                        title={t("profile.mcp.revokeClient")}
-                                    >
-                                        {revokingClient === client.clientId ? (
-                                            <Unplug className="h-4 w-4 animate-pulse" />
-                                        ) : (
-                                            <X className="h-4 w-4" />
-                                        )}
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-            </div>
+            )}
         </section>
     );
 };

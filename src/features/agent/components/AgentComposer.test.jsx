@@ -145,6 +145,20 @@ describe("AgentComposer 回车发送", () => {
         expect(onCancel).not.toHaveBeenCalled();
     });
 
+    it("renders the deep thinking toggle with pressed state and invokes onToggleDeepThinking", () => {
+        const onToggleDeepThinking = vi.fn();
+        renderComposer({
+            deepThinking: true,
+            onToggleDeepThinking,
+        });
+        const toggle = screen.getByRole("button", {
+            name: "blog.agentChat.deepThinking",
+        });
+        expect(toggle).toHaveAttribute("aria-pressed", "true");
+        fireEvent.click(toggle);
+        expect(onToggleDeepThinking).toHaveBeenCalledTimes(1);
+    });
+
     it("does not open plugin mentions inside email addresses", () => {
         renderComposer({ input: "Send to alice", plugins: [{ id: 1, name: "Example plugin" }] });
         const input = screen.getByRole("textbox");

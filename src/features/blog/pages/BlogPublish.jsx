@@ -13,7 +13,7 @@ import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 
 /**
- * 博客发布 / 编辑页面
+ * 博客发布 / 编辑页面：空间化沉浸式写作工作室（支持专注编辑 / 双栏对照 / 阅读预览）
  */
 const BlogPublish = () => {
     const { t } = useTranslation();
@@ -23,8 +23,8 @@ const BlogPublish = () => {
     const editId = searchParams.get("id");
     const isEditMode = Boolean(editId);
 
-    const [isPreview, setIsPreview] = useState(false);
     const isMobile = useIsMobile();
+    const [editorMode, setEditorMode] = useState("split");
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
     const toggleSettings = () => setIsSettingsOpen((prev) => !prev);
@@ -75,8 +75,10 @@ const BlogPublish = () => {
     });
 
     useEffect(() => {
-        if (!isMobile) setIsSettingsOpen(false);
-    }, [isMobile]);
+        if (isMobile && editorMode === "split") {
+            setEditorMode("write");
+        }
+    }, [editorMode, isMobile]);
 
     const markDirty = useCallback(
         (field, value) => {
@@ -86,7 +88,6 @@ const BlogPublish = () => {
         [isEditMode, setField],
     );
 
-    // 编辑模式：未保存的修改在刷新/关闭时提醒，返回前二次确认
     useEffect(() => {
         if (!isEditMode) return undefined;
         const warnBeforeUnload = (event) => {
@@ -122,10 +123,18 @@ const BlogPublish = () => {
     }
 
     return (
-        <div className="h-full min-h-0 bg-canvas flex flex-col overflow-hidden font-sans">
+        <div className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas font-sans">
             <PublishHeader
                 t={t}
                 isEditMode={isEditMode}
+                isMobile={isMobile}
+                editorMode={editorMode}
+                onEditorModeChange={(nextMode) => {
+                    setEditorMode(nextMode);
+                    if (nextMode !== "preview") {
+                        setTimeout(() => editorRef.current?.focus(), 10);
+                    }
+                }}
                 loading={loading}
                 isSettingsOpen={isSettingsOpen}
                 draftStatus={draftStatus}
@@ -136,16 +145,15 @@ const BlogPublish = () => {
                 onPublish={handlePublish}
             />
 
-            <div className="flex-1 min-h-0 relative">
+            <div className="relative min-h-0 flex-1 overflow-hidden">
                 <main className="h-full min-w-0 overflow-hidden">
                     <PublishEditor
                         ref={editorRef}
-                        isPreview={isPreview}
-                        onEditMode={() => {
-                            setIsPreview(false);
-                            setTimeout(() => editorRef.current?.focus(), 10);
-                        }}
-                        onPreviewMode={() => setIsPreview(true)}
+                        editorMode={
+                            isMobile && editorMode === "split"
+                                ? "write"
+                                : editorMode
+                        }
                         title={formData.title}
                         onTitleChange={(title) => markDirty("title", title)}
                         content={formData.content}

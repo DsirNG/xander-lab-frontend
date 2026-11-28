@@ -83,7 +83,7 @@ describe("AdminMiniprogramReleasePage", () => {
         );
 
         expect(
-            await screen.findByDisplayValue("wx63b2e6732ff75cc8"),
+            await screen.findByText("wx63b2e6732ff75cc8"),
         ).toBeInTheDocument();
         expect(screen.getByAltText("开发预览二维码")).toBeInTheDocument();
 
@@ -128,6 +128,9 @@ describe("AdminMiniprogramReleasePage", () => {
             </I18nextProvider>,
         );
 
+        fireEvent.click(
+            await screen.findByRole("tab", { name: "仓库与构建配置" }),
+        );
         const callbackInput = await screen.findByDisplayValue(
             "https://api.dinqor.com",
         );
@@ -153,5 +156,74 @@ describe("AdminMiniprogramReleasePage", () => {
             adminService.saveMiniprogramReleaseSettings.mock.calls[0][0];
         expect(payload.privateKey).toBeUndefined();
         expect(payload.githubToken).toBeUndefined();
+    });
+
+    it("shows normalized HttpError message and reloads job history when trigger fails", async () => {
+        const httpError = Object.assign(
+            new Error("GitHub Token 无效或缺少 Actions 触发权限"),
+            {
+                name: "HttpError",
+                status: 400,
+                code: 400,
+                data: {
+                    code: 400,
+                    message: "GitHub Token 无效或缺少 Actions 触发权限",
+                    data: null,
+                },
+            },
+        );
+        adminService.triggerMiniprogramReleaseJob.mockRejectedValueOnce(
+            httpError,
+        );
+
+        render(
+            <I18nextProvider i18n={createTestI18n()}>
+                <AdminMiniprogramReleasePage />
+            </I18nextProvider>,
+        );
+
+        await screen.findByText("wx63b2e6732ff75cc8");
+        expect(adminService.listMiniprogramReleaseJobs).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "生成开发预览二维码" }),
+        );
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "GitHub Token 无效或缺少 Actions 触发权限",
+        );
+        await waitFor(() =>
+            expect(
+                adminService.listMiniprogramReleaseJobs,
+            ).toHaveBeenCalledTimes(2),
+        );
+    });
+
+    it("auto-fetches and saves the permanent trial QR code via WeChat credentials", async () => {
+        render(
+            <I18nextProvider i18n={createTestI18n()}>
+                <AdminMiniprogramReleasePage />
+            </I18nextProvider>,
+        );
+
+        fireEvent.click(
+            await screen.findByRole("tab", { name: "仓库与构建配置" }),
+        );
+        await screen.findByDisplayValue("wx63b2e6732ff75cc8");
+        fireEvent.click(
+            screen.getByRole("button", { name: "自动获取体验版码" }),
+        );
+
+        await waitFor(() =>
+            expect(
+                adminService.saveMiniprogramReleaseSettings,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    appid: "wx63b2e6732ff75cc8",
+                    generateExperienceQrcode: true,
+                }),
+                expect.any(Object),
+            ),
+        );
     });
 });

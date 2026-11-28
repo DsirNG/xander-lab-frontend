@@ -60,7 +60,7 @@ const AttachmentPreview = ({ attachment, onRemove }) => (
         <button
             type="button"
             onClick={() => onRemove(attachment.url)}
-            className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-ink text-canvas"
+            className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors hover:bg-accent-700"
         >
             <X className="h-3 w-3" />
         </button>
@@ -79,13 +79,13 @@ const AgentComposer = ({
     textareaRef,
     alwaysExpanded = false,
     showQuickActions = false,
-    deepThinking: _deepThinking = false,
+    deepThinking = false,
     onInputChange,
     onFilesSelected,
     onRemoveAttachment,
     onSubmit,
     onCancel,
-    onToggleDeepThinking: _onToggleDeepThinking,
+    onToggleDeepThinking,
     plugins = [],
     onPluginPreview,
     quickActions = QUICK_ACTIONS,
@@ -294,7 +294,7 @@ const AgentComposer = ({
                                 setMentionMenuOpen(false);
                             }}
                             disabled={uploadingAttachments}
-                            className={`agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink disabled:opacity-50 ${
+                            className={`agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50 ${
                                 multiline ? "" : "order-1"
                             }`}
                             title={t("blog.agentChat.addAttachment", "添加")}
@@ -307,8 +307,8 @@ const AgentComposer = ({
                         </button>
 
                         {addMenuOpen ? (
-                            <div className="absolute bottom-12 left-0 z-30 w-72 overflow-hidden rounded-menu border border-border bg-canvas p-1 text-left shadow-float">
-                                <div className="px-2 py-1.5 text-micro font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                            <div className="absolute bottom-12 left-0 z-30 w-72 overflow-hidden rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
+                                <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                     {t("workspace.agent.addSection", "添加")}
                                 </div>
                                 <button
@@ -317,11 +317,11 @@ const AgentComposer = ({
                                         fileInputRef.current?.click();
                                         setAddMenuOpen(false);
                                     }}
-                                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-caption text-ink hover:bg-surface-muted"
+                                    className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption font-medium text-ink transition-colors duration-150 hover:bg-surface-hover"
                                 >
-                                    <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-muted text-ink">
+                                    <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-muted text-ink-secondary">
                                         <Plus
-                                            className="h-4 w-4"
+                                            className="h-3.5 w-3.5"
                                             aria-hidden="true"
                                         />
                                     </span>
@@ -332,68 +332,8 @@ const AgentComposer = ({
                                         )}
                                     </span>
                                 </button>
-                                <button
-                                    type="button"
-                                    disabled
-                                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-caption text-ink-faint"
-                                >
-                                    <Target
-                                        className="h-4 w-4"
-                                        aria-hidden="true"
-                                    />
-                                    <span>
-                                        {t("workspace.agent.addGoal", "目标")}
-                                    </span>
-                                    <span className="text-micro">
-                                        {t(
-                                            "workspace.agent.comingSoon",
-                                            "即将推出",
-                                        )}
-                                    </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled
-                                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-caption text-ink-faint"
-                                >
-                                    <PenLine
-                                        className="h-4 w-4"
-                                        aria-hidden="true"
-                                    />
-                                    <span>
-                                        {t(
-                                            "workspace.agent.planMode",
-                                            "计划模式",
-                                        )}
-                                    </span>
-                                    <span className="text-micro">
-                                        {t(
-                                            "workspace.agent.comingSoon",
-                                            "即将推出",
-                                        )}
-                                    </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled
-                                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-caption text-ink-faint"
-                                >
-                                    <PenLine
-                                        className="h-4 w-4"
-                                        aria-hidden="true"
-                                    />
-                                    <span>
-                                        {t("workspace.agent.draw", "绘图")}
-                                    </span>
-                                    <span className="text-micro">
-                                        {t(
-                                            "workspace.agent.comingSoon",
-                                            "即将推出",
-                                        )}
-                                    </span>
-                                </button>
-                                <div className="mt-1 border-t border-border pt-1">
-                                    <div className="px-2 py-1.5 text-micro font-semibold uppercase tracking-[0.12em] text-ink-muted">
+                                <div className="mt-1.5 border-t border-border-subtle pt-1.5">
+                                    <div className="px-2 py-1 text-micro font-medium uppercase tracking-[0.1em] text-ink-faint">
                                         {t("workspace.menu.plugins", "插件")}
                                     </div>
                                     {orderedPlugins.length ? (
@@ -404,13 +344,13 @@ const AgentComposer = ({
                                                 onClick={() =>
                                                     previewPlugin(plugin)
                                                 }
-                                                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-caption text-ink hover:bg-surface-muted"
+                                                className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption text-ink transition-colors duration-150 hover:bg-surface-hover"
                                             >
-                                                <span className="grid h-6 w-6 place-items-center rounded-md bg-surface-muted text-ink">
+                                                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-surface-muted text-ink-secondary">
                                                     {pluginIcon(plugin)}
                                                 </span>
                                                 <span className="min-w-0 flex-1 truncate">
-                                                    <span className="block truncate">
+                                                    <span className="block truncate font-medium">
                                                         {plugin.name}
                                                     </span>
                                                     {plugin.description ? (
@@ -422,7 +362,7 @@ const AgentComposer = ({
                                                 {recentPluginIds.includes(
                                                     plugin.id,
                                                 ) ? (
-                                                    <span className="text-micro text-ink-muted">
+                                                    <span className="rounded bg-brand-soft px-1.5 py-0.5 text-micro font-medium text-brand-fg">
                                                         {t(
                                                             "workspace.agent.recent",
                                                             "最近",
@@ -444,8 +384,8 @@ const AgentComposer = ({
                         ) : null}
 
                         {mentionMenuOpen ? (
-                            <div className="absolute bottom-12 left-10 z-30 w-72 overflow-hidden rounded-menu border border-border bg-canvas p-1 text-left shadow-float">
-                                <div className="px-2 py-1.5 text-micro text-ink-muted">
+                            <div className="absolute bottom-12 left-10 z-30 w-72 overflow-hidden rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
+                                <div className="px-2 py-1 text-micro text-ink-faint">
                                     {t(
                                         "workspace.agent.mentionHint",
                                         "选择后会插入到当前消息",
@@ -459,12 +399,12 @@ const AgentComposer = ({
                                             onClick={() =>
                                                 previewPlugin(plugin)
                                             }
-                                            className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-caption text-ink hover:bg-surface-muted"
+                                            className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption text-ink transition-colors duration-150 hover:bg-surface-hover"
                                         >
-                                            <span className="text-ink">
+                                            <span className="text-ink-secondary">
                                                 {pluginIcon(plugin)}
                                             </span>
-                                            <span className="min-w-0 flex-1 truncate">
+                                            <span className="min-w-0 flex-1 truncate font-medium">
                                                 {plugin.name}
                                             </span>
                                             <span className="text-micro text-ink-faint">
@@ -496,54 +436,89 @@ const AgentComposer = ({
                             }}
                         />
 
-                        {isActive ? (
-                            <button
-                                type="button"
-                                onClick={onCancel}
-                                disabled={isCancelling}
-                                aria-label={
-                                    isCancelling
-                                        ? t("blog.agentChat.stopping")
-                                        : t("blog.agentChat.stop")
-                                }
-                                title={
-                                    isCancelling
-                                        ? t("blog.agentChat.stopping")
-                                        : t("blog.agentChat.stop")
-                                }
-                                className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-ink-secondary disabled:cursor-wait disabled:opacity-80 ${
-                                    multiline ? "" : "order-4"
-                                }`}
-                            >
-                                {isCancelling ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                    <Square className="h-3.5 w-3.5 fill-current" />
-                                )}
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={onSubmit}
-                                disabled={locked || !canSend}
-                                aria-label={
-                                    isActive
-                                        ? t("common.cancel")
-                                        : t("blog.agentChat.send")
-                                }
-                                className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-white transition-colors hover:bg-ink-secondary disabled:opacity-40 ${
-                                    multiline ? "" : "order-4"
-                                }`}
-                            >
-                                <ArrowUp className="h-5 w-5" />
-                            </button>
-                        )}
+                        <div
+                            className={
+                                multiline
+                                    ? "flex items-center gap-1.5"
+                                    : "contents"
+                            }
+                        >
+                            {onToggleDeepThinking ? (
+                                <button
+                                    type="button"
+                                    onClick={onToggleDeepThinking}
+                                    aria-pressed={Boolean(deepThinking)}
+                                    aria-label={t(
+                                        "blog.agentChat.deepThinking",
+                                    )}
+                                    title={t("blog.agentChat.deepThinkingHint")}
+                                    className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition-colors duration-150 ${
+                                        multiline ? "" : "order-3"
+                                    } ${
+                                        deepThinking
+                                            ? "border-brand/25 bg-brand-soft text-brand-fg"
+                                            : "border-transparent text-ink-muted hover:bg-surface-hover hover:text-ink"
+                                    }`}
+                                >
+                                    <Brain
+                                        className="h-4 w-4 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="hidden sm:inline">
+                                        {t("blog.agentChat.deepThinking")}
+                                    </span>
+                                </button>
+                            ) : null}
+
+                            {isActive ? (
+                                <button
+                                    type="button"
+                                    onClick={onCancel}
+                                    disabled={isCancelling}
+                                    aria-label={
+                                        isCancelling
+                                            ? t("blog.agentChat.stopping")
+                                            : t("blog.agentChat.stop")
+                                    }
+                                    title={
+                                        isCancelling
+                                            ? t("blog.agentChat.stopping")
+                                            : t("blog.agentChat.stop")
+                                    }
+                                    className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:cursor-wait disabled:opacity-80 ${
+                                        multiline ? "" : "order-4"
+                                    }`}
+                                >
+                                    {isCancelling ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <Square className="h-3.5 w-3.5 fill-current" />
+                                    )}
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={onSubmit}
+                                    disabled={locked || !canSend}
+                                    aria-label={
+                                        isActive
+                                            ? t("common.cancel")
+                                            : t("blog.agentChat.send")
+                                    }
+                                    className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:opacity-35 ${
+                                        multiline ? "" : "order-4"
+                                    }`}
+                                >
+                                    <ArrowUp className="h-5 w-5" />
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
 
             {showQuickActions ? (
-                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
                     {quickActions.map(({ key, icon: Icon, iconClassName }) => (
                         <button
                             key={key}
@@ -554,10 +529,10 @@ const AgentComposer = ({
                                     t(`workspace.agent.actions.${key}`),
                                 )
                             }
-                            className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-white px-3.5 py-2 text-caption font-semibold text-ink-secondary transition-all hover:border-border-strong hover:bg-surface-muted"
+                            className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-elevated px-3.5 py-2 text-caption font-medium text-ink-secondary shadow-subtle transition-all duration-150 hover:border-border-strong hover:bg-surface-hover hover:text-ink disabled:opacity-50"
                         >
                             <span
-                                className={`grid h-5 w-5 place-items-center rounded-md ${iconClassName}`}
+                                className={`grid h-4 w-4 place-items-center ${iconClassName}`}
                             >
                                 <Icon className="h-3.5 w-3.5" />
                             </span>

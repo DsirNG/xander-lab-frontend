@@ -11,6 +11,7 @@ import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
 const LoginPage = React.lazy(() => import("@features/auth/pages/LoginPage"));
+const NotFoundPage = React.lazy(() => import("@app/errors/NotFoundPage"));
 const AlipayReturnPage = React.lazy(
     () => import("@features/account/pages/AlipayReturnPage"),
 );
@@ -78,12 +79,11 @@ const AdminAgentWebSearchPage = React.lazy(
     () => import("@features/admin/pages/AdminAgentWebSearchPage"),
 );
 
-export const createRouter = () =>
-    createBrowserRouter([
-        {
-            element: <RouteSEOLayout />,
-            errorElement: <RouteErrorPage />,
-            children: [
+export const appRoutes = [
+    {
+        element: <RouteSEOLayout />,
+        errorElement: <RouteErrorPage />,
+        children: [
                 {
                     path: "/payment/alipay/return",
                     element: (
@@ -258,6 +258,14 @@ export const createRouter = () =>
                             path: "mcp-servers",
                             element: <AdminMcpServersPage />,
                         },
+                        {
+                            path: "*",
+                            element: (
+                                <LazyPage>
+                                    <NotFoundPage />
+                                </LazyPage>
+                            ),
+                        },
                     ],
                 },
                 {
@@ -276,9 +284,26 @@ export const createRouter = () =>
                     path: "/workspace/publish",
                     element: <LegacyContentRedirect view="publish" />,
                 },
-                { path: "*", element: <Navigate to="/app" replace /> },
+                {
+                    path: "/404",
+                    element: (
+                        <LazyPage>
+                            <NotFoundPage />
+                        </LazyPage>
+                    ),
+                },
+                {
+                    path: "*",
+                    element: (
+                        <LazyPage>
+                            <NotFoundPage />
+                        </LazyPage>
+                    ),
+                },
             ],
         },
-    ]);
+    ];
+
+export const createRouter = () => createBrowserRouter(appRoutes);
 
 export default createRouter;

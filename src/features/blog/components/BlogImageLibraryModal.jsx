@@ -1,5 +1,6 @@
-import { formInputCls } from "@shared/ui/forms/formStyles";
+import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import Button from "@shared/ui/primitives/Button";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import React, { useEffect, useRef, useState } from "react";
 import { Check, ImageIcon, Loader2, Search, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -137,42 +138,51 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
             footer={footer}
         >
             <div className="flex h-full min-h-0 flex-col gap-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <label className="relative flex-1">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-                        <input
-                            value={keyword}
-                            onChange={(event) => setKeyword(event.target.value)}
-                            placeholder={t("blog.media.searchPlaceholder")}
-                            className={`${formInputCls} pl-10`}
-                        />
-                    </label>
-                    <Button variant="outline" loading={uploading} icon={Upload} onClick={() => fileInputRef.current?.click()}>
-                        {uploading ? t("blog.media.uploadingImage") : t("blog.media.uploadImage")}
-                    </Button>
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        className="hidden"
-                        onChange={(event) => {
-                            handleUpload(event.target.files?.[0]);
-                            event.target.value = "";
-                        }}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <SegmentedTabs
+                        layoutId="blog-image-library-scopes"
+                        value={scope}
+                        onChange={setScope}
+                        items={scopes.map((item) => ({
+                            value: item,
+                            label: t(`blog.media.scopes.${item}`),
+                        }))}
                     />
-                </div>
-
-                <div className="flex overflow-x-auto border-b border-border scrollbar-none">
-                    {scopes.map((item) => (
-                        <button
-                            key={item}
-                            type="button"
-                            onClick={() => setScope(item)}
-                            className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-2.5 text-body font-bold transition ${scope === item ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+                    <div className="flex flex-1 items-center justify-end gap-2 sm:flex-none">
+                        <label className="relative min-w-0 flex-1 sm:w-56">
+                            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                            <input
+                                value={keyword}
+                                onChange={(event) =>
+                                    setKeyword(event.target.value)
+                                }
+                                placeholder={t("blog.media.searchPlaceholder")}
+                                className={`${formInputSmCls} rounded-full pl-9`}
+                            />
+                        </label>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            loading={uploading}
+                            icon={Upload}
+                            onClick={() => fileInputRef.current?.click()}
+                            className="rounded-full"
                         >
-                            {t(`blog.media.scopes.${item}`)}
-                        </button>
-                    ))}
+                            {uploading
+                                ? t("blog.media.uploadingImage")
+                                : t("blog.media.uploadImage")}
+                        </Button>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            className="hidden"
+                            onChange={(event) => {
+                                handleUpload(event.target.files?.[0]);
+                                event.target.value = "";
+                            }}
+                        />
+                    </div>
                 </div>
 
                 <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
@@ -190,7 +200,11 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
                                             key={image.id}
                                             type="button"
                                             onClick={() => setSelected(image)}
-                                            className={`group relative overflow-hidden rounded-xl border-2 bg-surface text-left transition ${active ? "border-ink" : "border-transparent hover:border-border-strong"}`}
+                                            className={`group relative overflow-hidden rounded-card border bg-surface text-left transition ${
+                                                active
+                                                    ? "border-brand ring-1 ring-brand"
+                                                    : "border-border hover:border-border-strong"
+                                            }`}
                                         >
                                             <img
                                                 src={image.url}
@@ -198,12 +212,12 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
                                                 loading="lazy"
                                                 className="aspect-[4/3] w-full object-cover"
                                             />
-                                            <span className="block truncate px-2.5 py-2 text-caption font-semibold text-ink-secondary">
+                                            <span className="block truncate px-2.5 py-2 text-caption font-medium text-ink-secondary">
                                                 {image.originalName}
                                             </span>
                                             {active && (
-                                                <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-accent text-white">
-                                                    <Check className="h-4 w-4" />
+                                                <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-brand text-brand-contrast shadow-subtle">
+                                                    <Check className="h-3.5 w-3.5" />
                                                 </span>
                                             )}
                                         </button>

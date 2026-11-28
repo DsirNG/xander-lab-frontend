@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Loader2, MessageCircle, Search, X } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { CornerDownLeft, Loader2, MessageCircle, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Modal from "@shared/ui/overlays/Modal";
 import { listAgentConversationPage } from "@features/agent";
 
 const PAGE_SIZE = 20;
+
+const SPOTLIGHT_SPRING = {
+    type: "spring",
+    stiffness: 540,
+    damping: 38,
+    mass: 0.65,
+};
 
 const debugConversationSearch = (event, details = {}) => {
     if (!import.meta.env.DEV) return;
@@ -29,6 +37,7 @@ const appendUnique = (current, incoming) => {
 
 const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
     const { t } = useTranslation();
+    const reduceMotion = useReducedMotion();
     const modalInstanceId = useId();
     const [query, setQuery] = useState("");
     const [items, setItems] = useState([]);
@@ -239,24 +248,48 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
         items.length,
     ]);
 
+    const [activeIndex, setActiveIndex] = useState(0);
+
+    useEffect(() => {
+        setActiveIndex(0);
+    }, [items]);
+
     const close = () => {
         debugConversationSearch("close-request", { modalInstanceId });
         requestControllerRef.current?.abort();
         onClose();
     };
 
+    const handleInputKeyDown = (event) => {
+        if (!items.length) return;
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setActiveIndex((prev) => (prev + 1) % items.length);
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setActiveIndex((prev) => (prev - 1 + items.length) % items.length);
+        } else if (event.key === "Enter" && items[activeIndex]) {
+            event.preventDefault();
+            const target = items[activeIndex];
+            close();
+            onSelect(target.id);
+        }
+    };
+
     return (
         <Modal
             isOpen={open}
             onClose={close}
-            title={t("workspace.agent.searchPlaceholder", "搜索对话")}
-            width="max-w-lg"
-            height={560}
+            chromeless
+            ariaLabel={t("workspace.agent.searchPlaceholder", "搜索对话")}
+            width="max-w-xl"
+            height={480}
             bodyScrollable={false}
-            className="rounded-dialog"
+            className="bg-surface-elevated/95 backdrop-blur-2xl"
         >
-            <div className="flex h-full min-h-0 flex-col gap-3">
-                <div className="flex items-center gap-3 rounded-card border border-border px-4 py-3">
+            <div className="flex h-full min-h-0 flex-col">
+                {/* Frameless Spotlight Input Header */}
+                <div className="flex shrink-0 items-center gap-3 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                     <Search
                         className="h-4 w-4 shrink-0 text-ink-muted"
                         aria-hidden="true"
@@ -265,6 +298,7 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
                         type="search"
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
+                        onKeyDown={handleInputKeyDown}
                         maxLength={100}
                         placeholder={t(
                             "workspace.agent.searchPlaceholder",
@@ -277,21 +311,30 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
                         <button
                             type="button"
                             onClick={() => setQuery("")}
-                            className="grid h-7 w-7 place-items-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink"
+                            className="grid h-6 w-6 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                             aria-label={t("common.clear", "清除")}
                         >
-                            <X className="h-4 w-4" aria-hidden="true" />
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                     ) : null}
+                    <button
+                        type="button"
+                        onClick={close}
+                        aria-label={t("common.aria.close", "Close")}
+                        className="rounded-md border border-border-subtle bg-surface-muted px-2 py-0.5 font-mono text-[10px] font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                    >
+                        ESC
+                    </button>
                 </div>
 
+                {/* Results List */}
                 <div
                     ref={resultsRef}
-                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1"
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-2"
                     aria-busy={loading || loadingMore}
                 >
                     {loading ? (
-                        <div className="flex min-h-32 items-center justify-center gap-2 text-caption text-ink-muted">
+                        <div className="flex min-h-36 items-center justify-center gap-2 text-caption text-ink-muted">
                             <Loader2
                                 className="h-4 w-4 animate-spin"
                                 aria-hidden="true"
@@ -307,7 +350,7 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
                             onClick={() =>
                                 setRetryKey((current) => current + 1)
                             }
-                            className="flex min-h-32 w-full items-center justify-center text-caption text-ink-secondary hover:underline"
+                            className="flex min-h-36 w-full items-center justify-center text-caption text-ink-secondary hover:underline"
                         >
                             {t(
                                 "workspace.agent.loadSessionsFailed",
@@ -316,32 +359,60 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
                         </button>
                     ) : items.length ? (
                         <>
-                            <div className="space-y-1">
-                                {items.map((session) => (
-                                    <button
-                                        key={session.id}
-                                        type="button"
-                                        onClick={() => {
-                                            close();
-                                            onSelect(session.id);
-                                        }}
-                                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-surface-muted"
-                                    >
-                                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-                                            <MessageCircle
-                                                className="h-4 w-4"
-                                                aria-hidden="true"
-                                            />
-                                        </span>
-                                        <span className="min-w-0 flex-1 truncate text-body text-ink">
-                                            {session.title ||
-                                                t(
-                                                    "blog.agent.untitled",
-                                                    "未命名对话",
-                                                )}
-                                        </span>
-                                    </button>
-                                ))}
+                            <div className="space-y-0.5">
+                                {items.map((session, index) => {
+                                    const highlighted = index === activeIndex;
+                                    return (
+                                        <button
+                                            key={session.id}
+                                            type="button"
+                                            onMouseEnter={() =>
+                                                setActiveIndex(index)
+                                            }
+                                            onClick={() => {
+                                                close();
+                                                onSelect(session.id);
+                                            }}
+                                            className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-150 ${
+                                                highlighted
+                                                    ? "text-ink"
+                                                    : "text-ink-secondary hover:text-ink"
+                                            }`}
+                                        >
+                                            {highlighted ? (
+                                                <motion.span
+                                                    layoutId={`spotlight-active-${modalInstanceId}`}
+                                                    aria-hidden="true"
+                                                    transition={
+                                                        reduceMotion
+                                                            ? { duration: 0 }
+                                                            : SPOTLIGHT_SPRING
+                                                    }
+                                                    className="pointer-events-none absolute inset-0 rounded-xl bg-surface-muted ring-1 ring-border-subtle"
+                                                />
+                                            ) : null}
+                                            <span className="relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface text-ink-secondary ring-1 ring-border-subtle">
+                                                <MessageCircle
+                                                    className="h-3.5 w-3.5"
+                                                    aria-hidden="true"
+                                                />
+                                            </span>
+                                            <span className="relative z-10 min-w-0 flex-1 truncate text-body font-medium text-ink">
+                                                {session.title ||
+                                                    t(
+                                                        "blog.agent.untitled",
+                                                        "未命名对话",
+                                                    )}
+                                            </span>
+                                            {highlighted ? (
+                                                <CornerDownLeft
+                                                    className="relative z-10 h-3.5 w-3.5 shrink-0 text-ink-muted"
+                                                    aria-hidden="true"
+                                                />
+                                            ) : null}
+                                        </button>
+                                    );
+                                })}
                             </div>
                             <div
                                 ref={sentinelRef}
@@ -384,7 +455,7 @@ const WorkspaceConversationSearchModal = ({ open, onClose, onSelect }) => {
                             </div>
                         </>
                     ) : (
-                        <div className="flex min-h-32 items-center justify-center text-caption text-ink-muted">
+                        <div className="flex min-h-36 items-center justify-center text-caption text-ink-muted">
                             {query.trim()
                                 ? t(
                                       "blog.agentChat.searchNoMatches",

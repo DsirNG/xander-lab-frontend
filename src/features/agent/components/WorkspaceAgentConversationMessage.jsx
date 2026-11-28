@@ -9,8 +9,10 @@ const formatMessageTime = (value) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
     return new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
     }).format(date);
 };
 
@@ -40,7 +42,7 @@ const MessageAttachments = ({ attachments = [] }) =>
                         href={attachment.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-caption text-ink hover:bg-surface-muted"
+                        className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface-elevated px-3 py-2 text-caption text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover"
                     >
                         <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
                         <span className="truncate">{attachment.name}</span>
@@ -60,57 +62,90 @@ const WorkspaceAgentConversationMessage = ({
     onEdit,
     onRegenerate,
     children,
-}) => (
-    <div
-        className={`flex w-full ${role === "user" ? "justify-end" : "justify-start"}`}
-    >
+}) => {
+    const formattedTime = formatMessageTime(createdAt);
+    const isUser = role === "user";
+
+    return (
         <div
-            className={
-                role === "user"
-                    ? "max-w-[85%] text-body leading-6 text-ink sm:max-w-[75%]"
-                    : "w-full min-w-0 py-1 text-body leading-6 text-ink"
-            }
+            className={`group/msg flex w-full ${isUser ? "justify-end" : "justify-start"}`}
         >
-            {role === "user" ? (
-                <div className="rounded-panel bg-surface-muted px-4 py-2.5">
-                    <MessageAttachments attachments={attachments} />
-                    <span className="whitespace-pre-wrap">{content}</span>
-                </div>
-            ) : isStreaming ? (
-                content ? (
+            <div
+                className={
+                    isUser
+                        ? "max-w-[85%] text-[15px] leading-7 text-ink sm:max-w-[75%]"
+                        : "w-full min-w-0 py-1 text-[15px] leading-7 text-ink"
+                }
+            >
+                {isUser ? (
+                    <div className="rounded-2xl border border-border-subtle bg-surface-muted/85 px-4 py-2.5 shadow-subtle">
+                        <MessageAttachments attachments={attachments} />
+                        <span className="whitespace-pre-wrap">{content}</span>
+                    </div>
+                ) : isStreaming ? (
+                    content ? (
+                        <AgentMarkdown
+                            content={cleanImageMarkdown(content, imageUrls)}
+                            isStreaming
+                        />
+                    ) : (
+                        <span
+                            className="inline-flex items-center gap-1 px-1"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            {[0, 1, 2].map((index) => (
+                                <span
+                                    key={index}
+                                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70"
+                                    style={{
+                                        animationDelay: `${index * 140}ms`,
+                                    }}
+                                />
+                            ))}
+                        </span>
+                    )
+                ) : (
                     <AgentMarkdown
                         content={cleanImageMarkdown(content, imageUrls)}
-                        isStreaming
                     />
-                ) : (
-                    <span
-                        className="inline-flex items-center gap-1 px-1"
-                        role="status"
-                        aria-live="polite"
+                )}
+                {role === "assistant" && children ? (
+                    <div className="mt-4 flex min-w-0 flex-col gap-4">
+                        {children}
+                    </div>
+                ) : null}
+
+                {!isStreaming && (content || formattedTime) ? (
+                    <div
+                        className={`mt-1.5 flex items-center gap-2.5 text-micro transition-opacity duration-150 ${
+                            isUser
+                                ? "justify-end opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
+                                : "justify-start opacity-60 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
+                        }`}
                     >
-                        {[0, 1, 2].map((index) => (
-                            <span
-                                key={index}
-                                className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70"
-                                style={{ animationDelay: `${index * 140}ms` }}
-                            />
-                        ))}
-                    </span>
-                )
-            ) : (
-                <AgentMarkdown
-                    content={cleanImageMarkdown(content, imageUrls)}
-                />
-            )}
-            {role === "assistant" && children ? <div className="mt-4 flex min-w-0 flex-col gap-4">{children}</div> : null}
-                <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />
-            {formatMessageTime(createdAt) ? (
-                <div className={`mt-1 text-micro text-ink-faint ${role === "user" ? "text-right" : "text-left"}`}>
-                    {formatMessageTime(createdAt)}
-                </div>
-            ) : null}
+                        {isUser && formattedTime ? (
+                            <span className="text-micro tabular-nums text-ink-faint">
+                                {formattedTime}
+                            </span>
+                        ) : null}
+                        <AgentMessageActions
+                            content={content}
+                            role={role}
+                            isStreaming={isStreaming}
+                            onEdit={onEdit}
+                            onRegenerate={onRegenerate}
+                        />
+                        {!isUser && formattedTime ? (
+                            <span className="text-micro tabular-nums text-ink-faint">
+                                {formattedTime}
+                            </span>
+                        ) : null}
+                    </div>
+                ) : null}
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 export default WorkspaceAgentConversationMessage;

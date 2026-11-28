@@ -33,9 +33,12 @@ const PLATFORM_DEFINITIONS = [
 ].map((item) => ({
     ...item,
     logoSrc: getPlatformLogoSrc(item.id),
-    service: item.id === "csdn" ? csdnService
-        : item.id === "juejin" ? juejinService
-            : createPlatformConnectionService(item.id),
+    service:
+        item.id === "csdn"
+            ? csdnService
+            : item.id === "juejin"
+              ? juejinService
+              : createPlatformConnectionService(item.id),
 }));
 
 const JuejinCatalogAction = () => {
@@ -56,7 +59,14 @@ const JuejinCatalogAction = () => {
     };
 
     return (
-        <Button variant="outline" size="sm" icon={RefreshCw} onClick={syncCatalog} loading={syncing}>
+        <Button
+            variant="outline"
+            size="sm"
+            icon={RefreshCw}
+            onClick={syncCatalog}
+            loading={syncing}
+            className="rounded-full"
+        >
             {t("profile.juejin.syncCatalog")}
         </Button>
     );
@@ -77,52 +87,79 @@ const PlatformConnectionsPanel = () => {
                 }
             })
             .catch(() => {
-                if (active) setStatuses(Object.fromEntries(PLATFORM_DEFINITIONS.map(({ id }) => [id, "UNAVAILABLE"])));
+                if (active) {
+                    setStatuses(
+                        Object.fromEntries(
+                            PLATFORM_DEFINITIONS.map(({ id }) => [
+                                id,
+                                "UNAVAILABLE",
+                            ]),
+                        ),
+                    );
+                }
             });
-        return () => { active = false; };
+        return () => {
+            active = false;
+        };
     }, []);
 
     return (
-        <section className="space-y-4">
+        <section className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <h2 className="text-title font-semibold text-ink">{t("profile.platformConnections.title")}</h2>
-                <div className="max-w-xl text-right">
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                        <span className="text-caption text-ink-muted">{t("profile.platformConnections.extensionRequired")}</span>
-                        <details className="group">
-                            <summary className="cursor-pointer list-none text-caption font-semibold text-ink-secondary underline decoration-border-strong underline-offset-4">
-                                {t("profile.platformConnections.securityDetails")}
-                            </summary>
-                            <div className="mt-3 space-y-2 rounded-lg border border-border bg-surface-muted p-3 text-left text-caption leading-6 text-ink-muted">
-                                <p>{t("profile.platformConnections.extensionHint")}</p>
-                                <p>{t("profile.platformConnections.securityNote")}</p>
-                            </div>
-                        </details>
+                <div>
+                    <div className="text-title font-semibold tracking-tight text-ink">
+                        {t("profile.platformConnections.title")}
+                    </div>
+                    <div className="mt-1 text-caption text-ink-muted">
+                        {t("profile.platformConnections.extensionRequired")}
                     </div>
                 </div>
+                <details className="group">
+                    <summary className="cursor-pointer list-none rounded-full border border-border-subtle bg-surface/60 px-3 py-1 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink">
+                        {t("profile.platformConnections.securityDetails")}
+                    </summary>
+                    <div className="mt-2.5 max-w-md space-y-2 rounded-card border border-border-subtle bg-surface p-3.5 text-left text-caption leading-5 text-ink-muted shadow-subtle">
+                        <div>
+                            {t("profile.platformConnections.extensionHint")}
+                        </div>
+                        <div>
+                            {t("profile.platformConnections.securityNote")}
+                        </div>
+                    </div>
+                </details>
             </div>
             {statuses === null ? (
-                <div className="flex min-h-32 items-center justify-center text-caption text-ink-muted">
+                <div className="flex min-h-36 items-center justify-center text-caption text-ink-muted">
                     <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
                     {t("profile.platformConnections.card.checking")}
                 </div>
-            ) : <div className="grid gap-4 xl:grid-cols-2">
-                {PLATFORM_DEFINITIONS.map((platform) => (
-                    <LocalPlatformAuthorizationPanel
-                        key={platform.id}
-                        platform={platform.id}
-                        service={platform.service}
-                        displayName={t(`profile.platformConnections.platforms.${platform.id}`)}
-                        logoSrc={platform.logoSrc}
-                        initialStatus={statuses[platform.id] || "NOT_AUTHORIZED"}
-                        initialProfile={profiles[platform.id] || null}
-                        compact
-                        commonCopy
-                        allowProfileRefresh={platform.id === "wechat_mp"}
-                        extraActions={platform.id === "juejin" ? () => <JuejinCatalogAction /> : undefined}
-                    />
-                ))}
-            </div>}
+            ) : (
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                    {PLATFORM_DEFINITIONS.map((platform) => (
+                        <LocalPlatformAuthorizationPanel
+                            key={platform.id}
+                            platform={platform.id}
+                            service={platform.service}
+                            displayName={t(
+                                `profile.platformConnections.platforms.${platform.id}`,
+                            )}
+                            logoSrc={platform.logoSrc}
+                            initialStatus={
+                                statuses[platform.id] || "NOT_AUTHORIZED"
+                            }
+                            initialProfile={profiles[platform.id] || null}
+                            compact
+                            commonCopy
+                            allowProfileRefresh={platform.id === "wechat_mp"}
+                            extraActions={
+                                platform.id === "juejin"
+                                    ? () => <JuejinCatalogAction />
+                                    : undefined
+                            }
+                        />
+                    ))}
+                </div>
+            )}
         </section>
     );
 };

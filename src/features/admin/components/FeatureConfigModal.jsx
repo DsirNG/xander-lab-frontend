@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
 import ModelPlaygroundLink from "./ModelPlaygroundLink";
-import Modal from "@shared/ui/overlays/Modal";
+import Button from "@shared/ui/primitives/Button";
+import Drawer from "@shared/ui/overlays/Drawer";
 import FormField from "@shared/ui/forms/FormField";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import ProviderModelInput from "./ProviderModelInput";
@@ -189,41 +189,32 @@ const FeatureConfigModal = ({
 
     const footer = (
         <>
-            <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="rounded-control px-5 py-2.5 text-caption font-bold text-ink-muted transition hover:bg-surface-muted disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={onClose} disabled={saving}>
                 {t("common.cancel")}
-            </button>
-            <button
-                type="button"
+            </Button>
+            <Button
+                variant="ink"
                 onClick={handleSubmit}
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-control bg-ink px-6 py-2.5 text-caption font-bold text-canvas transition hover:bg-ink-secondary active:scale-95 disabled:opacity-60"
+                loading={saving}
+                debounceMs={300}
             >
-                {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : null}
                 {t("common.save")}
-            </button>
+            </Button>
         </>
     );
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={() => { if (!savingRef.current) onClose(); }}
             title={t("admin.configs.editTitle", {
                 feature: t(`admin.configs.feature.${config?.featureKey}`),
             })}
             width="max-w-2xl"
-            className="rounded-dialog shadow-float!"
             footer={footer}
         >
             <div className="space-y-5">
-                <div className="flex flex-wrap gap-4">
+                <div className="flex flex-wrap gap-3">
                     <ModelPlaygroundLink
                         active={isOpen}
                         featureKey={config?.featureKey}
@@ -257,14 +248,14 @@ const FeatureConfigModal = ({
                         }}
                     />
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 text-caption font-medium text-ink">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-control border border-border-subtle bg-surface px-3.5 py-2.5 text-caption font-medium text-ink">
                     <input
                         type="checkbox"
                         checked={enabled}
                         onChange={(e) => setEnabled(e.target.checked)}
                         className="h-4 w-4 rounded border-border accent-ink"
                     />
-                    {t("admin.configs.formEnabled")}
+                    <span>{t("admin.configs.formEnabled")}</span>
                     <span className="text-micro font-normal text-ink-faint">
                         {t(isGif ? "admin.configs.gifEnabledHint" : "admin.configs.formEnabledHint")}
                     </span>
@@ -275,8 +266,8 @@ const FeatureConfigModal = ({
                 </p>
                 {isGif && <div className="rounded-control bg-surface-muted px-3 py-2.5 text-caption text-ink-muted">{t("admin.configs.gifHint")}</div>}
 
-                <div>
-                    <p className="mb-2 text-caption font-bold text-ink-secondary">
+                <section className="rounded-card border border-border-subtle bg-surface p-4">
+                    <p className="mb-3 text-caption font-semibold text-ink">
                         {t("admin.configs.primary")}
                     </p>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -317,10 +308,10 @@ const FeatureConfigModal = ({
                             />
                         </FormField>
                     </div>
-                </div>
+                </section>
 
-                <div>
-                    <p className="mb-2 text-caption font-bold text-ink-secondary">
+                <section className="rounded-card border border-border-subtle bg-surface p-4">
+                    <p className="mb-3 text-caption font-semibold text-ink">
                         {t("admin.configs.fallback")}
                     </p>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -379,19 +370,19 @@ const FeatureConfigModal = ({
                             />
                         </FormField>
                     </div>
-                </div>
+                </section>
 
                 <p className="text-micro text-ink-faint">
                     {t("admin.configs.apiStyleHint")}
                 </p>
 
                 {formError && (
-                    <p className="text-caption font-medium text-danger">
+                    <p className="text-caption font-medium text-danger-fg">
                         {formError}
                     </p>
                 )}
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

@@ -4,7 +4,7 @@ import Button from "@shared/ui/primitives/Button";
 import ProviderModelsEditor from "./ProviderModelsEditor";
 import ProviderPresetPicker from "./ProviderPresetPicker";
 import ModelProbeButton from "./ModelProbeButton";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
 import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { formInputCls } from "@shared/ui/forms/formStyles";
@@ -136,7 +136,7 @@ const ProviderFormModal = ({
     );
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={close}
             title={
@@ -144,9 +144,8 @@ const ProviderFormModal = ({
                     ? t("admin.providers.editTitle")
                     : t("admin.providers.createTitle")
             }
-            width="max-w-4xl"
-            height={760}
-            className="rounded-dialog shadow-float!"
+            description={choosing ? undefined : t("admin.providers.setupHint")}
+            width="max-w-2xl"
             footer={footer}
         >
             {choosing ? (
@@ -163,8 +162,8 @@ const ProviderFormModal = ({
             ) : (
                 <fieldset disabled={saving} className="min-w-0 space-y-4">
                     {!editing && (
-                        <div className="flex items-center justify-between rounded-card bg-surface-muted p-4">
-                            <div className="text-body font-semibold">
+                        <div className="flex items-center justify-between rounded-card border border-border-subtle bg-surface p-3.5">
+                            <div className="text-body font-semibold text-ink">
                                 {name || t("admin.providers.custom")}
                             </div>
                             <Button
@@ -176,9 +175,6 @@ const ProviderFormModal = ({
                             </Button>
                         </div>
                     )}
-                    <div className="text-caption text-ink-muted">
-                        {t("admin.providers.setupHint")}
-                    </div>
                     <FormField
                         label={t("admin.providers.name")}
                         htmlFor="admin-provider-name"
@@ -321,7 +317,7 @@ const ProviderFormModal = ({
                     )}
                 </fieldset>
             )}
-        </Modal>
+        </Drawer>
     );
 };
 

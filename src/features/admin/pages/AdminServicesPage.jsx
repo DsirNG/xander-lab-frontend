@@ -1,16 +1,24 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { SlidersHorizontal, ShieldAlert, Route as RouteIcon } from "lucide-react";
+import {
+    SlidersHorizontal,
+    ShieldAlert,
+    Route as RouteIcon,
+    Search,
+    Server,
+    Database,
+    Activity,
+} from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { formInputCls, formInputSmCls } from "@shared/ui/forms/formStyles";
 import { useAdminResource } from "../hooks/useAdminResource";
 import { adminService } from "../services/adminService";
-import { OperationsHeader, Metric, LoadError } from "../components/OperationsUI";
+import { OperationsHeader, LoadError } from "../components/OperationsUI";
 
 const WINDOW_HOURS = [1, 6, 24, 168];
 
@@ -24,21 +32,33 @@ const loadServicesHub = async ({ hours }, config) => {
 
 function statusBadgeCls(status) {
     if (status === "ready" || status === "external_managed") {
-        return "bg-success-soft text-success-fg";
+        return {
+            pill: "bg-success-soft text-success-fg",
+            dot: "bg-success",
+        };
     }
     if (status === "maintenance" || status === "degraded") {
-        return "bg-warning-soft text-warning-fg";
+        return {
+            pill: "bg-warning-soft text-warning-fg",
+            dot: "bg-warning",
+        };
     }
     if (status === "unavailable" || status === "unconfigured") {
-        return "bg-danger-soft text-danger-fg";
+        return {
+            pill: "bg-danger-soft text-danger-fg",
+            dot: "bg-danger",
+        };
     }
-    return "bg-surface-muted text-ink-muted";
+    return {
+        pill: "bg-surface-muted text-ink-muted",
+        dot: "bg-ink-faint",
+    };
 }
 
 export default function AdminServicesPage() {
     const { t, i18n } = useTranslation();
     const [hours, setHours] = useState(24);
-    const [routesModalService, setRoutesModalService] = useState(null);
+    const [routesDrawerService, setRoutesDrawerService] = useState(null);
     const [routeFilter, setRouteFilter] = useState("");
     const [govTarget, setGovTarget] = useState(null);
     const [govMaintenance, setGovMaintenance] = useState(false);
@@ -57,10 +77,10 @@ export default function AdminServicesPage() {
     const topology = data?.topology;
     const traffic = data?.traffic;
     const modalRoutes = useMemo(() => {
-        if (!routesModalService) return [];
+        if (!routesDrawerService) return [];
         const all =
-            traffic?.routesByService?.[routesModalService.name] ||
-            routesModalService.sampleRoutes ||
+            traffic?.routesByService?.[routesDrawerService.name] ||
+            routesDrawerService.sampleRoutes ||
             [];
         const q = routeFilter.trim().toLowerCase();
         if (!q) return all;
@@ -69,7 +89,7 @@ export default function AdminServicesPage() {
                 r.path.toLowerCase().includes(q) ||
                 r.method.toLowerCase().includes(q),
         );
-    }, [routesModalService, traffic, routeFilter]);
+    }, [routesDrawerService, traffic, routeFilter]);
 
     if (!data && loading) return <LoadingSpinner fullScreen />;
 
@@ -121,6 +141,50 @@ export default function AdminServicesPage() {
         }
     };
 
+    const kpiItems = [
+        {
+            key: "ready",
+            label: t("admin.servicesHub.metrics.readyServices"),
+            value: summary?.readyServices ?? "—",
+            hint: t("admin.servicesHub.metrics.readyServicesHint", {
+                total: summary?.totalServices ?? 0,
+                maintenance: summary?.maintenanceServices ?? 0,
+            }),
+            tone: "text-ink",
+        },
+        {
+            key: "routes",
+            label: t("admin.servicesHub.metrics.publicRoutes"),
+            value: summary?.publicRouteCount ?? "—",
+            hint: t("admin.servicesHub.metrics.publicRoutesHint", {
+                sharedRev: summary?.sharedRevision ?? 0,
+            }),
+            tone: "text-ink",
+        },
+        {
+            key: "requests",
+            label: t("admin.servicesHub.metrics.totalRequests"),
+            value: formatNumber(trafficSummary?.totalRequests ?? 0),
+            hint: t("admin.servicesHub.metrics.totalRequestsHint", {
+                avgMs: formatNumber(trafficSummary?.avgLatencyMs ?? 0),
+            }),
+            tone: "text-ink",
+        },
+        {
+            key: "errors",
+            label: t("admin.servicesHub.metrics.errors5xx"),
+            value: formatNumber(trafficSummary?.status5xx ?? 0),
+            hint: t("admin.servicesHub.metrics.errors5xxHint", {
+                rate: formatNumber(trafficSummary?.errorRatePercent ?? 0),
+                status4xx: formatNumber(trafficSummary?.status4xx ?? 0),
+            }),
+            tone:
+                (trafficSummary?.status5xx ?? 0) > 0
+                    ? "text-danger-fg"
+                    : "text-ink",
+        },
+    ];
+
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
             <OperationsHeader
@@ -129,8 +193,9 @@ export default function AdminServicesPage() {
                 reload={reload}
                 loading={loading}
             >
-                <div className="w-40">
+                <div className="w-36">
                     <CustomSelect
+                        size="sm"
                         value={String(hours)}
                         onChange={(next) => setHours(Number(next))}
                         aria-label={t("admin.servicesHub.windowLabel")}
@@ -141,7 +206,11 @@ export default function AdminServicesPage() {
                     />
                 </div>
                 <Link to="/admin/runtime-settings?owner=shared">
-                    <Button variant="secondary" size="sm" icon={SlidersHorizontal}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        icon={SlidersHorizontal}
+                    >
                         {t("admin.servicesHub.openSharedConfig")}
                     </Button>
                 </Link>
@@ -150,342 +219,391 @@ export default function AdminServicesPage() {
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
                 {error && <LoadError reload={reload} />}
 
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <Metric
-                        label={t("admin.servicesHub.metrics.readyServices")}
-                        value={summary?.readyServices}
-                        hint={t("admin.servicesHub.metrics.readyServicesHint", {
-                            total: summary?.totalServices ?? 0,
-                            maintenance: summary?.maintenanceServices ?? 0,
-                        })}
-                    />
-                    <Metric
-                        label={t("admin.servicesHub.metrics.publicRoutes")}
-                        value={summary?.publicRouteCount}
-                        hint={t("admin.servicesHub.metrics.publicRoutesHint", {
-                            sharedRev: summary?.sharedRevision ?? 0,
-                        })}
-                    />
-                    <Metric
-                        label={t("admin.servicesHub.metrics.totalRequests")}
-                        value={trafficSummary?.totalRequests ?? 0}
-                        hint={t("admin.servicesHub.metrics.totalRequestsHint", {
-                            avgMs: formatNumber(trafficSummary?.avgLatencyMs ?? 0),
-                        })}
-                    />
-                    <Metric
-                        label={t("admin.servicesHub.metrics.errors5xx")}
-                        value={trafficSummary?.status5xx ?? 0}
-                        hint={t("admin.servicesHub.metrics.errors5xxHint", {
-                            rate: formatNumber(
-                                trafficSummary?.errorRatePercent ?? 0,
-                            ),
-                            status4xx: formatNumber(
-                                trafficSummary?.status4xx ?? 0,
-                            ),
-                        })}
-                    />
+                {/* Unified segmented KPI strip (replaces 4 detached boxy cards) */}
+                <div className="grid divide-y divide-border-subtle overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">
+                    {kpiItems.map((item) => (
+                        <div
+                            key={item.key}
+                            className="flex min-w-0 flex-col justify-between p-4 sm:p-5"
+                        >
+                            <div className="text-caption font-medium text-ink-muted">
+                                {item.label}
+                            </div>
+                            <div
+                                className={`mt-2 text-display font-semibold tabular-nums tracking-tight ${item.tone}`}
+                            >
+                                {item.value}
+                            </div>
+                            <div className="mt-1.5 text-micro text-ink-faint">
+                                {item.hint}
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
-                <section className="space-y-3">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <div className="text-title text-ink">
-                            {t("admin.servicesHub.topologyTitle")}
+                {/* High-density interactive Service Matrix table (replaces 8 stacked cards) */}
+                <section className="overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-subtle px-5 py-4">
+                        <div className="flex items-center gap-2">
+                            <Server
+                                className="h-4 w-4 text-ink-muted"
+                                aria-hidden="true"
+                            />
+                            <span className="text-title text-ink">
+                                {t("admin.servicesHub.topologyTitle")}
+                            </span>
                         </div>
-                        <div className="text-caption text-ink-muted">
+                        <div className="text-caption text-ink-faint">
                             {t("admin.servicesHub.topologyHint")}
                         </div>
                     </div>
 
-                    <div className="grid gap-4 xl:grid-cols-2">
-                        {services.map((svc) => {
-                            const status = svc.health?.status || "unknown";
-                            const canGovern = svc.kind === "worker";
-                            const svcTraffic = svc.traffic24h;
-                            return (
-                                <div
-                                    key={svc.name}
-                                    className="flex min-w-0 flex-col justify-between rounded-card border border-border bg-canvas p-5"
-                                >
-                                    <div className="space-y-3">
-                                        <div className="flex flex-wrap items-start justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="text-title text-ink">
-                                                        {t(
-                                                            `admin.servicesHub.serviceNames.${svc.name}`,
-                                                        )}
-                                                    </span>
-                                                    <span
-                                                        className={`inline-flex rounded-full px-2.5 py-0.5 text-micro font-medium ${statusBadgeCls(status)}`}
-                                                    >
-                                                        {t(
-                                                            `admin.servicesHub.status.${status}`,
-                                                        )}
-                                                    </span>
-                                                </div>
-                                                <div className="mt-1 text-micro text-ink-faint">
-                                                    {svc.workerName}
-                                                    {svc.health?.latencyMs !==
-                                                        null &&
-                                                        svc.health?.latencyMs !==
-                                                            undefined &&
-                                                        ` · ${formatNumber(svc.health.latencyMs)} ms`}
-                                                    {svc.placementRegion &&
-                                                        ` · ${svc.placementRegion}`}
-                                                </div>
-                                            </div>
-                                        </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[960px] text-left">
+                            <thead>
+                                <tr className="border-b border-border-subtle bg-surface/60 text-micro font-medium text-ink-faint">
+                                    <th className="py-2.5 pl-5 pr-4">
+                                        {t("admin.servicesHub.errorCols.service")}
+                                    </th>
+                                    <th className="px-4 py-2.5">
+                                        {t("admin.servicesHub.errorCols.status")}
+                                    </th>
+                                    <th className="px-4 py-2.5">
+                                        {t("admin.servicesHub.card.database")}
+                                    </th>
+                                    <th className="px-4 py-2.5">
+                                        {t(
+                                            "admin.servicesHub.card.routesAndCron",
+                                        )}
+                                    </th>
+                                    <th className="px-4 py-2.5">
+                                        {t("admin.servicesHub.card.traffic24h")}
+                                    </th>
+                                    <th className="py-2.5 pl-4 pr-5 text-right">
+                                        {t("admin.configs.actions")}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border-subtle text-caption">
+                                {services.map((svc) => {
+                                    const status =
+                                        svc.health?.status || "unknown";
+                                    const badge = statusBadgeCls(status);
+                                    const canGovern = svc.kind === "worker";
+                                    const svcTraffic = svc.traffic24h;
+                                    const workerMeta = [
+                                        svc.workerName,
+                                        svc.health?.latencyMs !== null &&
+                                        svc.health?.latencyMs !== undefined
+                                            ? `${formatNumber(svc.health.latencyMs)} ms`
+                                            : null,
+                                        svc.placementRegion || null,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" · ");
 
-                                        <div className="grid gap-2 rounded-control bg-surface p-3 text-caption sm:grid-cols-3">
-                                            <div>
-                                                <div className="text-micro text-ink-faint">
+                                    return (
+                                        <tr
+                                            key={svc.name}
+                                            className="group transition-colors duration-150 hover:bg-surface-hover"
+                                        >
+                                            <td className="py-3.5 pl-5 pr-4 align-top">
+                                                <div className="font-semibold text-ink">
                                                     {t(
-                                                        "admin.servicesHub.card.database",
+                                                        `admin.servicesHub.serviceNames.${svc.name}`,
                                                     )}
                                                 </div>
-                                                <div className="mt-0.5 text-ink-secondary">
-                                                    {svc.hasDatabase
-                                                        ? `${svc.health?.database === "ok" ? "D1 OK" : svc.health?.database || "—"}${
-                                                              svc.health
-                                                                  ?.appliedMigrations !=
-                                                              null
-                                                                  ? ` (${svc.health.appliedMigrations})`
-                                                                  : ""
-                                                          }`
-                                                        : t(
-                                                              "admin.servicesHub.card.stateless",
-                                                          )}
+                                                <div className="mt-0.5 font-mono text-micro text-ink-faint">
+                                                    {workerMeta}
                                                 </div>
-                                            </div>
-                                            <div>
-                                                <div className="text-micro text-ink-faint">
-                                                    {t(
-                                                        "admin.servicesHub.card.routesAndCron",
+                                                <div className="mt-1.5 flex flex-wrap gap-1 text-[11px]">
+                                                    {svc.inheritsSharedSettings && (
+                                                        <span className="rounded bg-surface-muted/80 px-1.5 py-0.5 text-ink-muted">
+                                                            {t(
+                                                                "admin.servicesHub.badges.sharedInherited",
+                                                                {
+                                                                    rev:
+                                                                        svc
+                                                                            .health
+                                                                            ?.runtimeSettings
+                                                                            ?.sharedRevision ??
+                                                                        0,
+                                                                },
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {svc.health
+                                                        ?.runtimeSettings && (
+                                                        <span className="rounded bg-surface-muted/80 px-1.5 py-0.5 text-ink-muted">
+                                                            {t(
+                                                                "admin.servicesHub.badges.configRevision",
+                                                                {
+                                                                    rev:
+                                                                        svc
+                                                                            .health
+                                                                            .runtimeSettings
+                                                                            .revision ??
+                                                                        0,
+                                                                },
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {svc.serviceBindings
+                                                        ?.length > 0 && (
+                                                        <span className="rounded bg-surface-muted/80 px-1.5 py-0.5 text-ink-faint">
+                                                            {t(
+                                                                "admin.servicesHub.badges.bindings",
+                                                                {
+                                                                    targets:
+                                                                        svc.serviceBindings.join(
+                                                                            ", ",
+                                                                        ),
+                                                                },
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    {svc.governance
+                                                        ?.upstreamUrlOverride && (
+                                                        <span className="rounded bg-brand-soft px-1.5 py-0.5 font-medium text-brand-fg">
+                                                            {t(
+                                                                "admin.servicesHub.badges.customUpstream",
+                                                            )}
+                                                        </span>
                                                     )}
                                                 </div>
-                                                <div className="mt-0.5 text-ink-secondary">
+                                            </td>
+
+                                            <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                                                <span
+                                                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-micro font-medium ${badge.pill}`}
+                                                >
+                                                    <span
+                                                        className={`h-1.5 w-1.5 rounded-full ${badge.dot}`}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {t(
+                                                        `admin.servicesHub.status.${status}`,
+                                                    )}
+                                                </span>
+                                            </td>
+
+                                            <td className="px-4 py-3.5 align-top whitespace-nowrap text-ink-secondary">
+                                                <div className="inline-flex items-center gap-1.5">
+                                                    <Database
+                                                        className="h-3.5 w-3.5 text-ink-faint"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        {svc.hasDatabase
+                                                            ? `${svc.health?.database === "ok" ? "D1 OK" : svc.health?.database || "—"}${
+                                                                  svc.health
+                                                                      ?.appliedMigrations !=
+                                                                  null
+                                                                      ? ` (${svc.health.appliedMigrations})`
+                                                                      : ""
+                                                              }`
+                                                            : t(
+                                                                  "admin.servicesHub.card.stateless",
+                                                              )}
+                                                    </span>
+                                                </div>
+                                            </td>
+
+                                            <td className="px-4 py-3.5 align-top whitespace-nowrap tabular-nums text-ink-secondary">
+                                                <div>
                                                     {t(
                                                         "admin.servicesHub.card.routesCount",
                                                         {
                                                             count: svc.publicRouteCount,
                                                         },
                                                     )}
-                                                    {svc.crons?.length > 0 &&
-                                                        ` · Cron (${svc.crons.length})`}
                                                 </div>
-                                            </div>
-                                            <div>
-                                                <div className="text-micro text-ink-faint">
-                                                    {t(
-                                                        "admin.servicesHub.card.traffic24h",
-                                                    )}
-                                                </div>
-                                                <div className="mt-0.5 tabular-nums text-ink-secondary">
-                                                    {svcTraffic
-                                                        ? t(
-                                                              "admin.servicesHub.card.trafficSummary",
-                                                              {
-                                                                  requests: formatNumber(
+                                                {svc.crons?.length > 0 ? (
+                                                    <div className="mt-0.5 text-micro text-ink-faint">
+                                                        Cron ({svc.crons.length}
+                                                        )
+                                                    </div>
+                                                ) : null}
+                                            </td>
+
+                                            <td className="px-4 py-3.5 align-top whitespace-nowrap tabular-nums text-ink-secondary">
+                                                {svcTraffic
+                                                    ? t(
+                                                          "admin.servicesHub.card.trafficSummary",
+                                                          {
+                                                              requests:
+                                                                  formatNumber(
                                                                       svcTraffic.requests ??
                                                                           svcTraffic.totalRequests ??
                                                                           0,
                                                                   ),
-                                                                  errors: formatNumber(
-                                                                      svcTraffic.status5xx ??
-                                                                          0,
-                                                                  ),
-                                                              },
-                                                          )
-                                                        : "—"}
+                                                              errors: formatNumber(
+                                                                  svcTraffic.status5xx ??
+                                                                      0,
+                                                              ),
+                                                          },
+                                                      )
+                                                    : "—"}
+                                            </td>
+
+                                            <td className="py-3.5 pl-4 pr-5 align-top whitespace-nowrap text-right">
+                                                <div className="inline-flex items-center justify-end gap-1">
+                                                    {svc.supportsRuntimeSettings && (
+                                                        <Link
+                                                            to={`/admin/runtime-settings?owner=${encodeURIComponent(svc.name)}`}
+                                                        >
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="xs"
+                                                                icon={
+                                                                    SlidersHorizontal
+                                                                }
+                                                            >
+                                                                {t(
+                                                                    "admin.servicesHub.actions.configure",
+                                                                )}
+                                                            </Button>
+                                                        </Link>
+                                                    )}
+                                                    {svc.publicRouteCount > 0 &&
+                                                        svc.name !==
+                                                            "gateway" && (
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="xs"
+                                                                icon={RouteIcon}
+                                                                onClick={() => {
+                                                                    setRouteFilter(
+                                                                        "",
+                                                                    );
+                                                                    setRoutesDrawerService(
+                                                                        svc,
+                                                                    );
+                                                                }}
+                                                            >
+                                                                {t(
+                                                                    "admin.servicesHub.actions.viewRoutes",
+                                                                )}
+                                                            </Button>
+                                                        )}
+                                                    {canGovern && (
+                                                        <Button
+                                                            variant={
+                                                                svc.governance
+                                                                    ?.maintenance
+                                                                    ? "dangerOutline"
+                                                                    : "ghost"
+                                                            }
+                                                            size="xs"
+                                                            icon={ShieldAlert}
+                                                            onClick={() =>
+                                                                openGovernance(
+                                                                    svc,
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(
+                                                                "admin.servicesHub.actions.governance",
+                                                            )}
+                                                        </Button>
+                                                    )}
                                                 </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex flex-wrap gap-1.5 text-micro">
-                                            {svc.inheritsSharedSettings && (
-                                                <span className="rounded-full bg-surface-muted px-2 py-0.5 text-ink-muted">
-                                                    {t(
-                                                        "admin.servicesHub.badges.sharedInherited",
-                                                        {
-                                                            rev:
-                                                                svc.health
-                                                                    ?.runtimeSettings
-                                                                    ?.sharedRevision ??
-                                                                0,
-                                                        },
-                                                    )}
-                                                </span>
-                                            )}
-                                            {svc.health?.runtimeSettings && (
-                                                <span className="rounded-full bg-surface-muted px-2 py-0.5 text-ink-muted">
-                                                    {t(
-                                                        "admin.servicesHub.badges.configRevision",
-                                                        {
-                                                            rev:
-                                                                svc.health
-                                                                    .runtimeSettings
-                                                                    .revision ?? 0,
-                                                        },
-                                                    )}
-                                                </span>
-                                            )}
-                                            {svc.serviceBindings?.length > 0 && (
-                                                <span className="rounded-full bg-surface-muted px-2 py-0.5 text-ink-muted">
-                                                    {t(
-                                                        "admin.servicesHub.badges.bindings",
-                                                        {
-                                                            targets:
-                                                                svc.serviceBindings.join(
-                                                                    ", ",
-                                                                ),
-                                                        },
-                                                    )}
-                                                </span>
-                                            )}
-                                            {svc.governance
-                                                ?.upstreamUrlOverride && (
-                                                <span className="rounded-full bg-info-soft px-2 py-0.5 text-info-fg">
-                                                    {t(
-                                                        "admin.servicesHub.badges.customUpstream",
-                                                    )}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                                        {svc.supportsRuntimeSettings && (
-                                            <Link
-                                                to={`/admin/runtime-settings?owner=${encodeURIComponent(svc.name)}`}
-                                            >
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    icon={SlidersHorizontal}
-                                                >
-                                                    {t(
-                                                        "admin.servicesHub.actions.configure",
-                                                    )}
-                                                </Button>
-                                            </Link>
-                                        )}
-                                        {svc.publicRouteCount > 0 &&
-                                            svc.name !== "gateway" && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    icon={RouteIcon}
-                                                    onClick={() => {
-                                                        setRouteFilter("");
-                                                        setRoutesModalService(
-                                                            svc,
-                                                        );
-                                                    }}
-                                                >
-                                                    {t(
-                                                        "admin.servicesHub.actions.viewRoutes",
-                                                    )}
-                                                </Button>
-                                            )}
-                                        {canGovern && (
-                                            <Button
-                                                variant={
-                                                    svc.governance?.maintenance
-                                                        ? "danger"
-                                                        : "ghost"
-                                                }
-                                                size="sm"
-                                                icon={ShieldAlert}
-                                                onClick={() =>
-                                                    openGovernance(svc)
-                                                }
-                                            >
-                                                {t(
-                                                    "admin.servicesHub.actions.governance",
-                                                )}
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
                     </div>
                 </section>
 
-                <section className="rounded-card border border-border bg-canvas p-5">
-                    <div className="text-title text-ink">
-                        {t("admin.servicesHub.errorsTitle")}
-                    </div>
-                    <div className="mt-1 text-caption text-ink-muted">
-                        {t("admin.servicesHub.errorsHint")}
+                {/* Recent error traces panel */}
+                <section className="overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-subtle px-5 py-4">
+                        <div className="flex items-center gap-2">
+                            <Activity
+                                className="h-4 w-4 text-ink-muted"
+                                aria-hidden="true"
+                            />
+                            <span className="text-title text-ink">
+                                {t("admin.servicesHub.errorsTitle")}
+                            </span>
+                        </div>
+                        <div className="text-caption text-ink-faint">
+                            {t("admin.servicesHub.errorsHint")}
+                        </div>
                     </div>
 
                     {traffic?.recentErrors?.length ? (
-                        <div className="mt-4 overflow-x-auto">
-                            <table className="w-full min-w-[680px] text-left text-caption">
-                                <thead className="border-b border-border text-micro text-ink-faint">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[720px] text-left text-caption">
+                                <thead className="border-b border-border-subtle bg-surface/60 text-micro font-medium text-ink-faint">
                                     <tr>
-                                        <th className="pb-2 pr-4">
+                                        <th className="py-2.5 pl-5 pr-4">
                                             {t(
                                                 "admin.servicesHub.errorCols.time",
                                             )}
                                         </th>
-                                        <th className="pb-2 pr-4">
+                                        <th className="px-4 py-2.5">
                                             {t(
                                                 "admin.servicesHub.errorCols.service",
                                             )}
                                         </th>
-                                        <th className="pb-2 pr-4">
+                                        <th className="px-4 py-2.5">
                                             {t(
                                                 "admin.servicesHub.errorCols.route",
                                             )}
                                         </th>
-                                        <th className="pb-2 pr-4">
+                                        <th className="px-4 py-2.5">
                                             {t(
                                                 "admin.servicesHub.errorCols.status",
                                             )}
                                         </th>
-                                        <th className="pb-2 pr-4">
+                                        <th className="px-4 py-2.5">
                                             {t(
                                                 "admin.servicesHub.errorCols.latency",
                                             )}
                                         </th>
-                                        <th className="pb-2">
+                                        <th className="py-2.5 pl-4 pr-5">
                                             {t(
                                                 "admin.servicesHub.errorCols.traceId",
                                             )}
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-border text-ink-secondary">
+                                <tbody className="divide-y divide-border-subtle text-ink-secondary">
                                     {traffic.recentErrors.map((err) => (
-                                        <tr key={err.id}>
-                                            <td className="py-2.5 pr-4 whitespace-nowrap">
+                                        <tr
+                                            key={err.id}
+                                            className="transition-colors hover:bg-surface-hover"
+                                        >
+                                            <td className="py-3 pl-5 pr-4 whitespace-nowrap tabular-nums">
                                                 {new Date(
                                                     err.occurredAt,
                                                 ).toLocaleString(i18n.language)}
                                             </td>
-                                            <td className="py-2.5 pr-4 whitespace-nowrap">
+                                            <td className="px-4 py-3 whitespace-nowrap font-medium text-ink">
                                                 {t(
                                                     `admin.servicesHub.serviceNames.${err.service}`,
                                                 )}
                                             </td>
-                                            <td className="py-2.5 pr-4 break-all">
-                                                <span className="font-semibold text-ink">
+                                            <td className="px-4 py-3 break-all">
+                                                <span className="mr-1.5 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-micro font-semibold text-ink">
                                                     {err.method}
-                                                </span>{" "}
-                                                {err.routePattern}
+                                                </span>
+                                                <span className="font-mono text-caption">
+                                                    {err.routePattern}
+                                                </span>
                                             </td>
-                                            <td className="py-2.5 pr-4 whitespace-nowrap">
-                                                <span className="inline-flex rounded-full bg-danger-soft px-2 py-0.5 text-micro text-danger-fg">
+                                            <td className="px-4 py-3 whitespace-nowrap">
+                                                <span className="inline-flex rounded-full bg-danger-soft px-2 py-0.5 text-micro font-medium text-danger-fg">
                                                     {err.status} ({err.reason})
                                                 </span>
                                             </td>
-                                            <td className="py-2.5 pr-4 tabular-nums whitespace-nowrap">
+                                            <td className="px-4 py-3 tabular-nums whitespace-nowrap">
                                                 {formatNumber(err.latencyMs)} ms
                                             </td>
-                                            <td className="py-2.5 text-micro text-ink-faint break-all">
+                                            <td className="py-3 pl-4 pr-5 font-mono text-micro text-ink-faint break-all">
                                                 {err.traceId}
                                             </td>
                                         </tr>
@@ -494,68 +612,81 @@ export default function AdminServicesPage() {
                             </table>
                         </div>
                     ) : (
-                        <div className="mt-4 rounded-control bg-surface p-4 text-caption text-ink-muted">
+                        <div className="px-5 py-8 text-center text-caption text-ink-muted">
                             {t("admin.servicesHub.noErrors")}
                         </div>
                     )}
                 </section>
             </div>
 
-            <Modal
-                isOpen={Boolean(routesModalService)}
-                onClose={() => setRoutesModalService(null)}
+            {/* Routes Explorer Drawer */}
+            <Drawer
+                isOpen={Boolean(routesDrawerService)}
+                onClose={() => setRoutesDrawerService(null)}
                 title={
-                    routesModalService
+                    routesDrawerService
                         ? t("admin.servicesHub.routesModalTitle", {
                               service: t(
-                                  `admin.servicesHub.serviceNames.${routesModalService.name}`,
+                                  `admin.servicesHub.serviceNames.${routesDrawerService.name}`,
                               ),
                           })
                         : ""
                 }
-                width="680px"
+                description={routesDrawerService?.workerName}
+                width="max-w-xl"
                 footer={
                     <Button
-                        variant="secondary"
-                        onClick={() => setRoutesModalService(null)}
+                        variant="outline"
+                        onClick={() => setRoutesDrawerService(null)}
                     >
                         {t("admin.servicesHub.close")}
                     </Button>
                 }
             >
-                <div className="space-y-3">
-                    <input
-                        type="text"
-                        value={routeFilter}
-                        onChange={(e) => setRouteFilter(e.target.value)}
-                        placeholder={t("admin.servicesHub.routeSearchPlaceholder")}
-                        aria-label={t("admin.servicesHub.routeSearchPlaceholder")}
-                        className={formInputSmCls}
-                    />
-                    <div className="divide-y divide-border rounded-control border border-border">
+                <div className="space-y-4">
+                    <div className="relative">
+                        <Search
+                            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint"
+                            aria-hidden="true"
+                        />
+                        <input
+                            type="text"
+                            value={routeFilter}
+                            onChange={(e) => setRouteFilter(e.target.value)}
+                            placeholder={t(
+                                "admin.servicesHub.routeSearchPlaceholder",
+                            )}
+                            aria-label={t(
+                                "admin.servicesHub.routeSearchPlaceholder",
+                            )}
+                            className={`${formInputSmCls} pl-8`}
+                        />
+                    </div>
+                    <div className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border">
                         {modalRoutes.map((route) => (
                             <div
                                 key={`${route.method}:${route.path}`}
-                                className="flex items-center gap-3 px-3 py-2 text-caption"
+                                className="flex items-center gap-3 px-3.5 py-2.5 text-caption transition-colors hover:bg-surface-hover"
                             >
-                                <span className="w-16 shrink-0 rounded bg-surface-muted px-2 py-0.5 text-center text-micro font-semibold text-ink">
+                                <span className="w-16 shrink-0 rounded-md bg-surface-muted px-2 py-0.5 text-center font-mono text-micro font-semibold text-ink">
                                     {route.method}
                                 </span>
-                                <span className="break-all text-ink-secondary">
+                                <span className="break-all font-mono text-ink-secondary">
                                     {route.path}
                                 </span>
                             </div>
                         ))}
                         {modalRoutes.length === 0 && (
-                            <div className="p-4 text-caption text-ink-muted">
+                            <div className="p-6 text-center text-caption text-ink-muted">
                                 {t("admin.servicesHub.noMatchingRoutes")}
                             </div>
                         )}
                     </div>
                 </div>
-            </Modal>
+            </Drawer>
 
-            <Modal
+            {/* Traffic Governance Drawer */}
+            <Drawer
                 isOpen={Boolean(govTarget)}
                 onClose={() => !govSaving && setGovTarget(null)}
                 title={
@@ -567,13 +698,13 @@ export default function AdminServicesPage() {
                           })
                         : ""
                 }
-                width="540px"
-                height="460px"
+                description={govTarget?.workerName}
+                width="max-w-lg"
                 footer={
-                    <div className="flex justify-end gap-2">
+                    <>
                         <Button
                             type="button"
-                            variant="secondary"
+                            variant="ghost"
                             disabled={govSaving}
                             onClick={() => setGovTarget(null)}
                         >
@@ -586,13 +717,13 @@ export default function AdminServicesPage() {
                         >
                             {t("admin.servicesHub.saveGovernance")}
                         </Button>
-                    </div>
+                    </>
                 }
             >
                 <form
                     id="service-governance-form"
                     onSubmit={saveGovernance}
-                    className="space-y-4"
+                    className="space-y-5"
                 >
                     <FormField
                         label={t("admin.servicesHub.maintenanceModeLabel")}
@@ -654,12 +785,15 @@ export default function AdminServicesPage() {
                     </FormField>
 
                     {govError && (
-                        <div role="alert" className="text-caption text-danger-fg">
+                        <div
+                            role="alert"
+                            className="rounded-control border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-caption text-danger-fg"
+                        >
                             {govError}
                         </div>
                     )}
                 </form>
-            </Modal>
+            </Drawer>
         </div>
     );
 }

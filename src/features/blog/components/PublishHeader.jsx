@@ -1,13 +1,25 @@
 import React from "react";
-import { Send, Save, ChevronLeft, Settings, X } from "lucide-react";
+import {
+    Send,
+    Save,
+    ChevronLeft,
+    Columns2,
+    Edit3,
+    Eye,
+    SlidersHorizontal,
+} from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 
 /**
- * 博客发布页顶栏：返回、保存草稿、设置开关、发布按钮
+ * 博客发布页空间顶栏：轻量化无硬框顶栏 + 编辑/分栏/预览胶囊切换 + 抽屉设置与发布
  */
 const PublishHeader = ({
     t,
     isEditMode,
+    isMobile,
+    editorMode = "split",
+    onEditorModeChange,
     loading,
     isSettingsOpen,
     draftStatus,
@@ -17,41 +29,79 @@ const PublishHeader = ({
     onToggleSettings,
     onPublish,
 }) => {
+    const modeItems = [
+        {
+            value: "write",
+            icon: Edit3,
+            label: t("blog.edit", "编辑"),
+        },
+        ...(!isMobile
+            ? [
+                  {
+                      value: "split",
+                      icon: Columns2,
+                      label: "Markdown + " + t("blog.preview", "预览"),
+                  },
+              ]
+            : []),
+        {
+            value: "preview",
+            icon: Eye,
+            label: t("blog.preview", "预览"),
+        },
+    ];
+
     return (
-        <header className="h-14 shrink-0 border-b border-border flex items-center justify-between gap-2 px-3 sm:px-5 bg-canvas z-20 relative">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        <header className="relative z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas px-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
                 <Button
                     variant="ghost"
+                    size="sm"
                     icon={ChevronLeft}
                     onClick={onBack}
                     aria-label={t("blog.backToManage")}
-                    title={
-                        t("blog.backToManage")
-                    }
-                />
-                <div className="hidden sm:block h-4 w-px bg-border"></div>
-                <span className="truncate text-sm font-semibold text-ink flex items-center gap-2">
-                    {isEditMode ? t("blog.editTitle") : t("blog.publishTitle")}
-                </span>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+                    title={t("blog.backToManage")}
+                    className="rounded-full"
+                >
+                    <span className="hidden sm:inline">
+                        {isEditMode
+                            ? t("blog.editTitle")
+                            : t("blog.publishTitle")}
+                    </span>
+                </Button>
                 <span
                     aria-live="polite"
-                    className={`max-w-32 truncate text-micro text-ink-faint transition-opacity sm:max-w-none ${showDraftStatus ? "opacity-100" : "opacity-0"}`}
+                    className={`hidden max-w-44 truncate text-micro text-ink-faint transition-opacity lg:inline ${
+                        showDraftStatus ? "opacity-100" : "opacity-0"
+                    }`}
                 >
+                    ·{" "}
                     {draftStatus === "restored"
                         ? t("blog.draftRestored")
                         : t("blog.draftAutoSaved")}
                 </span>
+            </div>
+
+            {onEditorModeChange ? (
+                <SegmentedTabs
+                    size="sm"
+                    layoutId="publish-editor-mode-tabs"
+                    value={editorMode}
+                    onChange={onEditorModeChange}
+                    items={modeItems}
+                />
+            ) : null}
+
+            <div className="flex shrink-0 items-center gap-1.5">
                 <Button
                     variant="ghost"
+                    size="sm"
                     icon={Save}
                     onClick={onSaveDraft}
                     disabled={loading}
                     title={t("contentLibrary.saveToLibrary")}
                     aria-label={t("contentLibrary.saveToLibrary")}
-                    className="max-md:w-10 max-md:px-0"
+                    className="rounded-full max-md:w-9 max-md:px-0"
                 >
                     <span className="hidden md:inline">
                         {t("contentLibrary.saveToLibrary")}
@@ -59,18 +109,23 @@ const PublishHeader = ({
                 </Button>
                 <Button
                     variant="ghost"
-                    icon={isSettingsOpen ? X : Settings}
+                    size="sm"
+                    icon={SlidersHorizontal}
                     onClick={onToggleSettings}
-                    className={isSettingsOpen ? "bg-surface-muted text-ink" : ""}
+                    className={`rounded-full ${
+                        isSettingsOpen ? "bg-surface-muted text-ink" : ""
+                    }`}
                     aria-pressed={isSettingsOpen}
                     aria-label={t("blog.publishSettings", "Document Settings")}
                     title={t("blog.publishSettings", "Document Settings")}
                 />
                 <Button
                     variant="ink"
+                    size="sm"
                     icon={Send}
                     loading={loading}
                     onClick={onPublish}
+                    className="rounded-full px-4"
                 >
                     {loading ? t("blog.publishing") : t("blog.publishNow")}
                 </Button>

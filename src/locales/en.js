@@ -2110,6 +2110,16 @@ export default {
             system: "System",
             systemStatus: "Your device is currently using the {{mode}} appearance.",
             savedHint: "Your appearance choice is saved on this device.",
+            accentTitle: "Accent color",
+            accentDescription: "Pure monochrome by default, or pick an accent color for buttons and active highlights.",
+            accents: {
+                mono: "Monochrome",
+                blue: "Blue",
+                emerald: "Emerald",
+                violet: "Violet",
+                amber: "Amber",
+                rose: "Rose",
+            },
         },
         blogManage: {
             updatedAt: "Updated at",
@@ -3927,6 +3937,9 @@ export default {
             experienceQrInput: "Static Trial QR Code Image",
             experienceQrHint:
                 "Upload the trial QR downloaded from WeChat MP Console once so your team can always scan the latest build here.",
+            autoGenerateQr: "Auto-Fetch Trial QR",
+            qrGenerated: "Trial mini-program QR code generated and saved automatically",
+            qrGenerateFailed: "Failed to auto-fetch trial QR code. Check WeChat AppSecret settings",
             uploadQrImage: "Choose QR Image",
             clearQr: "Clear QR",
             secretsTitle: "Encrypted Credentials (Masked Summary)",

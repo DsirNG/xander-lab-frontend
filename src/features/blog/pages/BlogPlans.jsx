@@ -26,7 +26,7 @@ import PlanSeriesList from "../components/plans/PlanSeriesList";
 import Button from "@shared/ui/primitives/Button";
 
 /**
- * 定时发文计划：分页列表 + 自定义/AI 生成双入口 + 操作；执行记录进入详情页
+ * 定时发文计划：空间化单屏列表 + 自定义/AI 生成抽屉 + 点击行直达详情
  */
 const BlogPlans = () => {
     const { t } = useTranslation();
@@ -77,7 +77,7 @@ const BlogPlans = () => {
         {
             key: "topic",
             title: t("contentLibrary.topic"),
-            width: "40%",
+            width: "38%",
             render: (plan) => {
                 const mainTag = plan.runOnce
                     ? t("blogPlans.oneShot")
@@ -92,22 +92,20 @@ const BlogPlans = () => {
                         : t("blog.publishNow");
 
                 return (
-                    <div className="flex items-start gap-4 py-1">
-                        <div className="min-w-0 flex-1">
-                            <div
-                                className="truncate text-body font-medium text-ink mb-1.5"
-                                title={plan.topic}
-                            >
-                                {plan.topic}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 text-caption font-medium">
-                                <span className="px-2 py-0.5 rounded-md border border-border text-ink-muted">
-                                    {mainTag}
-                                </span>
-                                <span className="text-ink-muted">
-                                    {secondaryTag}
-                                </span>
-                            </div>
+                    <div className="min-w-0 py-0.5">
+                        <div
+                            className="truncate text-body font-medium text-ink"
+                            title={plan.topic}
+                        >
+                            {plan.topic}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-micro">
+                            <span className="rounded-full bg-surface-muted px-2 py-0.5 font-medium text-ink-secondary">
+                                {mainTag}
+                            </span>
+                            <span className="text-ink-faint">
+                                {secondaryTag}
+                            </span>
                         </div>
                     </div>
                 );
@@ -119,30 +117,25 @@ const BlogPlans = () => {
             width: "20%",
             render: (plan) => (
                 <div className="min-w-0">
-                    <span className="block truncate text-body font-medium text-ink">
+                    <span className="block truncate font-mono text-caption font-medium tabular-nums text-ink">
                         {plan.triggerTimes?.length > 0
                             ? plan.triggerTimes.join(" / ")
                             : plan.triggerTime}
                     </span>
-                    <span className="mt-1 block truncate text-caption text-ink-muted">
+                    <span className="mt-0.5 block truncate text-micro text-ink-muted">
                         {plan.timezone}
                     </span>
-                    {plan.runOnce && (
-                        <span className="mt-1.5 inline-block rounded-full bg-surface-muted px-2 py-0.5 text-caption font-medium text-ink-muted">
-                            {t("blogPlans.oneShot", "一次性")}
-                        </span>
-                    )}
                 </div>
             ),
         },
         {
             key: "nextRun",
             title: t("blogPlans.nextRun", "下次执行"),
-            width: "20%",
+            width: "22%",
             render: (plan) => (
                 <div className="min-w-0">
                     <span
-                        className="block truncate text-body font-medium text-ink"
+                        className="block truncate text-caption font-medium tabular-nums text-ink"
                         title={plan.nextRunAt}
                     >
                         {plan.nextRunAt
@@ -152,7 +145,7 @@ const BlogPlans = () => {
                               )
                             : "—"}
                     </span>
-                    <span className="mt-1 block truncate text-caption text-ink-muted">
+                    <span className="mt-0.5 block truncate text-micro text-ink-faint">
                         {plan.timezone || ""}
                     </span>
                 </div>
@@ -161,13 +154,14 @@ const BlogPlans = () => {
         {
             key: "status",
             title: t("blogPlans.status", "状态"),
-            width: "10%",
+            width: "12%",
             render: (plan) => <PlanStatusBadge status={plan.status} />,
         },
         {
             key: "actions",
             title: t("blogPlans.actions", "操作"),
-            width: "10%",
+            width: "76px",
+            sticky: "right",
             render: (plan) => {
                 const items = [];
                 if (
@@ -246,50 +240,65 @@ const BlogPlans = () => {
                         navigate(`/app?view=plans&planId=${plan.id}`),
                 });
 
-                return <RowActionsMenu actions={items} />;
+                return (
+                    <div
+                        className="flex justify-end"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <RowActionsMenu align="right" actions={items} />
+                    </div>
+                );
             },
         },
     ];
 
     return (
-        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-canvas">
-            <header className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-5 sm:px-8">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8">
+            <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
                 <div className="min-w-0">
-                    <h1 className="text-heading font-semibold text-ink">
-                        {t("contentLibrary.plans")}
-                    </h1>
-                    <p className="mt-1 text-body text-ink-muted">
-                        {t("blogPlans.subtitle")}
-                    </p>
+                    <div className="flex items-center gap-2.5">
+                        <div className="text-display font-semibold tracking-tight text-ink">
+                            {t("contentLibrary.plans")}
+                        </div>
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                            {t("contentLibrary.total", { count: total })}
+                        </span>
+                    </div>
+                    <div className="mt-1 text-caption text-ink-muted">
+                        {t("blogPlans.subtitle")} · {t("contentLibrary.planHint")}
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button
                         variant="ghost"
+                        size="sm"
                         icon={RefreshCw}
                         loading={loading}
-                        onClick={loadPlans}
+                        onClick={refreshPlansAndSeries}
                         aria-label={t("contentLibrary.refresh")}
+                        className="rounded-full"
                     />
                     <Button
                         variant="outline"
+                        size="sm"
                         icon={Sparkles}
                         onClick={() => setAiOpen(true)}
+                        className="rounded-full px-3.5"
                     >
                         {t("blogPlans.aiGenerate")}
                     </Button>
-                    <Button variant="ink" icon={Plus} onClick={openCreate}>
+                    <Button
+                        variant="ink"
+                        size="sm"
+                        icon={Plus}
+                        onClick={openCreate}
+                        className="rounded-full px-4"
+                    >
                         {t("blogPlans.createCustom")}
                     </Button>
                 </div>
             </header>
-            <div className="flex shrink-0 items-center justify-between px-5 py-3 sm:px-8">
-                <span className="text-caption text-ink-muted">
-                    {t("contentLibrary.planHint")}
-                </span>
-                <span className="shrink-0 text-caption text-ink-faint">
-                    {t("contentLibrary.total", { count: total })}
-                </span>
-            </div>
+
             <PlanSeriesList
                 t={t}
                 series={series}
@@ -299,31 +308,35 @@ const BlogPlans = () => {
                 }}
                 onChanged={refreshPlansAndSeries}
             />
-            <div className="flex min-h-0 flex-1 flex-col px-5 pb-5 sm:px-8">
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border">
-                    <DataTable
-                        columns={columns}
-                        rows={plans}
-                        loading={loading}
-                        error={loadError ? t("blogPlans.loadFailed") : ""}
-                        onRetry={loadPlans}
-                        onRetryLabel={t("contentLibrary.refresh")}
-                        emptyTitle={t("blogPlans.empty")}
-                        emptyHint={t("blogPlans.emptyHint")}
-                        emptyIcon={CalendarClock}
-                        minWidth="840px"
-                        page={page}
-                        pageSize={pageSize}
-                        total={total}
-                        onPageChange={setPage}
-                        onPageSizeChange={(size) => {
-                            setPageSize(size);
-                            setPage(1);
-                        }}
-                        paginationDisabled={loading}
-                    />
-                </div>
+
+            <div className="flex min-h-0 flex-1 flex-col">
+                <DataTable
+                    columns={columns}
+                    rows={plans}
+                    onRowClick={(plan) =>
+                        navigate(`/app?view=plans&planId=${plan.id}`)
+                    }
+                    loading={loading}
+                    error={loadError ? t("blogPlans.loadFailed") : ""}
+                    onRetry={loadPlans}
+                    onRetryLabel={t("contentLibrary.refresh")}
+                    emptyTitle={t("blogPlans.empty")}
+                    emptyHint={t("blogPlans.emptyHint")}
+                    emptyIcon={CalendarClock}
+                    minWidth="820px"
+                    page={page}
+                    pageSize={pageSize}
+                    total={total}
+                    onPageChange={setPage}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size);
+                        setPage(1);
+                    }}
+                    paginationDisabled={loading}
+                    className="bg-surface-elevated"
+                />
             </div>
+
             <PlanFormModal
                 isOpen={formOpen}
                 plan={editingPlan}

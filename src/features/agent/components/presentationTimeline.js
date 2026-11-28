@@ -12,13 +12,21 @@ export function presentationEntry(entry) {
 
 /** Result cards belong after the turn's narrative; active runs expose progress only. */
 export function arrangePresentationTimeline(entries, active = false) {
-    const out=[], deliveries=new Map();
+    const out=[], deliveries=new Map(), seenProgressIds=new Set();
+    let lastProgressText="";
     const flush=show=>{if(show)out.push(...deliveries.values());deliveries.clear();};
     entries.forEach((entry,index)=>{
-        if(entry.role==="user" || entry.type==="user")flush(true);
+        if(entry.role==="user" || entry.type==="user"){flush(true);seenProgressIds.clear();lastProgressText="";}
         const {tool,presentation,result}=presentationEntry(entry);
         if(presentationSupportTools.has(tool)) {
-            if(tool==="report_presentation_progress" && (result?.message || result?.data?.message) && (entry.kind==="tool_result" || entry.type==="trace"))out.push({...entry,presentationProgress:result.message || result.data.message});
+            const progressText = tool==="report_presentation_progress" ? String(result?.message || result?.data?.message || "").trim() : "";
+            if(progressText && (entry.kind==="tool_result" || entry.type==="trace")) {
+                const invocationId = entry.invocationId || objectPayload(entry.content).invocationId || objectPayload(entry.result).invocationId;
+                if((invocationId && seenProgressIds.has(invocationId)) || progressText === lastProgressText) return;
+                if(invocationId) seenProgressIds.add(invocationId);
+                lastProgressText = progressText;
+                out.push({...entry,presentationProgress:progressText});
+            }
             else if(entry.status==="running")out.push(entry);
             return;
         }

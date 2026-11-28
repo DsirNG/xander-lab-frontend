@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink, QrCode, Rocket, Upload } from "lucide-react";
+import {
+    ExternalLink,
+    QrCode,
+    Rocket,
+    SlidersHorizontal,
+    Sparkles,
+    Upload,
+} from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import FormField from "@shared/ui/forms/FormField";
@@ -10,6 +17,7 @@ import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useAdminResource } from "../hooks/useAdminResource";
 import { adminService } from "../services/adminService";
 import {
+    AdminTabs,
     LoadError,
     OperationsHeader,
     StatusLabel,
@@ -18,8 +26,18 @@ import {
 const emptyParams = {};
 const ACTIVE_STATUSES = new Set(["QUEUED", "RUNNING"]);
 
+function resolveRequestError(error, fallback) {
+    return (
+        error?.data?.message ||
+        error?.response?.data?.message ||
+        (typeof error?.message === "string" && error.message.trim()) ||
+        fallback
+    );
+}
+
 export default function AdminMiniprogramReleasePage() {
     const { t, i18n } = useTranslation();
+    const [activeTab, setActiveTab] = useState("console");
     const settings = useAdminResource(
         adminService.getMiniprogramReleaseSettings,
         emptyParams,
@@ -38,6 +56,7 @@ export default function AdminMiniprogramReleasePage() {
     const [githubToken, setGithubToken] = useState("");
     const [clearGithubToken, setClearGithubToken] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [generatingQr, setGeneratingQr] = useState(false);
     const [saveNotice, setSaveNotice] = useState("");
     const [saveError, setSaveError] = useState("");
 
@@ -63,9 +82,7 @@ export default function AdminMiniprogramReleasePage() {
     useEffect(() => {
         if (!settings.data) return;
         setBranch((prev) => prev || settings.data.defaultBranch || "master");
-        setRobot((prev) =>
-            prev || String(settings.data.defaultRobot || 1),
-        );
+        setRobot((prev) => prev || String(settings.data.defaultRobot || 1));
     }, [settings.data]);
 
     const records = useMemo(() => jobs.data?.records || [], [jobs.data]);
@@ -169,13 +186,58 @@ export default function AdminMiniprogramReleasePage() {
         } catch (error) {
             if (!signal?.aborted) {
                 setSaveError(
-                    error?.response?.data?.message ||
+                    resolveRequestError(
+                        error,
                         t("admin.miniprogramRelease.saveFailed"),
+                    ),
                 );
             }
         } finally {
             saveLock.current = false;
             if (!signal?.aborted) setSaving(false);
+        }
+    };
+
+    const autoGenerateTrialQr = async () => {
+        if (saveLock.current || !value) return;
+        saveLock.current = true;
+        setGeneratingQr(true);
+        setSaveNotice("");
+        setSaveError("");
+        const signal = lifetime.current?.signal;
+        try {
+            await adminService.saveMiniprogramReleaseSettings(
+                {
+                    appid: value.appid,
+                    githubRepo: value.githubRepo,
+                    githubWorkflow: value.githubWorkflow,
+                    defaultBranch: value.defaultBranch,
+                    defaultRobot: Number(value.defaultRobot || 1),
+                    callbackBaseUrl: value.callbackBaseUrl || "",
+                    generateExperienceQrcode: true,
+                },
+                { _silent: true, signal },
+            );
+            if (signal?.aborted) return;
+            if (draft) {
+                const restDraft = { ...draft };
+                delete restDraft.experienceQrcodeDataUrl;
+                setDraft(restDraft);
+            }
+            setSaveNotice(t("admin.miniprogramRelease.qrGenerated"));
+            settings.reload();
+        } catch (error) {
+            if (!signal?.aborted) {
+                setSaveError(
+                    resolveRequestError(
+                        error,
+                        t("admin.miniprogramRelease.qrGenerateFailed"),
+                    ),
+                );
+            }
+        } finally {
+            saveLock.current = false;
+            if (!signal?.aborted) setGeneratingQr(false);
         }
     };
 
@@ -212,9 +274,14 @@ export default function AdminMiniprogramReleasePage() {
         } catch (error) {
             if (!signal?.aborted) {
                 setTriggerError(
-                    error?.response?.data?.message ||
+                    resolveRequestError(
+                        error,
                         t("admin.miniprogramRelease.triggerFailed"),
+                    ),
                 );
+                // Dispatch failure still persists a FAILED job row with summary in D1.
+                setPage(1);
+                jobs.reload();
             }
         } finally {
             triggerLock.current = false;
@@ -252,10 +319,13 @@ export default function AdminMiniprogramReleasePage() {
         {
             key: "version",
             title: t("admin.miniprogramRelease.versionRobot"),
-            render: (row) =>
-                row.version
-                    ? `v${row.version} · R${row.robot}`
-                    : `R${row.robot}`,
+            render: (row) => (
+                <span className="font-mono tabular-nums text-ink-secondary">
+                    {row.version
+                        ? `v${row.version} · R${row.robot}`
+                        : `R${row.robot}`}
+                </span>
+            ),
         },
         {
             key: "status",
@@ -266,7 +336,10 @@ export default function AdminMiniprogramReleasePage() {
             key: "summary",
             title: t("admin.miniprogramRelease.summaryCol"),
             render: (row) => (
-                <div className="max-w-xs truncate" title={row.summary || row.description}>
+                <div
+                    className="max-w-xs truncate"
+                    title={row.summary || row.description}
+                >
                     {row.summary || row.description || "—"}
                 </div>
             ),
@@ -274,12 +347,16 @@ export default function AdminMiniprogramReleasePage() {
         {
             key: "createdAt",
             title: t("admin.ops.createdAt"),
-            render: (row) =>
-                new Date(row.createdAt).toLocaleString(i18n.language),
+            render: (row) => (
+                <span className="tabular-nums text-ink-muted">
+                    {new Date(row.createdAt).toLocaleString(i18n.language)}
+                </span>
+            ),
         },
         {
             key: "links",
             title: t("admin.miniprogramRelease.resultCol"),
+            sticky: "right",
             render: (row) => (
                 <div className="flex items-center gap-2">
                     {row.qrcodeDataUrl && (
@@ -297,7 +374,7 @@ export default function AdminMiniprogramReleasePage() {
                             href={row.githubRunUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-caption text-ink-muted hover:text-ink"
+                            className="inline-flex items-center gap-1 text-caption font-medium text-ink-secondary transition-colors hover:text-ink hover:underline underline-offset-4"
                         >
                             <ExternalLink className="h-3.5 w-3.5" />
                             {t("admin.miniprogramRelease.viewLog")}
@@ -306,6 +383,19 @@ export default function AdminMiniprogramReleasePage() {
                     {!row.qrcodeDataUrl && !row.githubRunUrl && "—"}
                 </div>
             ),
+        },
+    ];
+
+    const tabs = [
+        {
+            value: "console",
+            label: t("admin.miniprogramRelease.triggerTitle"),
+            icon: Rocket,
+        },
+        {
+            value: "settings",
+            label: t("admin.miniprogramRelease.settingsTitle"),
+            icon: SlidersHorizontal,
         },
     ];
 
@@ -319,203 +409,314 @@ export default function AdminMiniprogramReleasePage() {
                     jobs.reload();
                 }}
                 loading={settings.loading || jobs.loading}
+                subbar={
+                    <AdminTabs
+                        layoutId="mp-release-tabs"
+                        value={activeTab}
+                        onChange={setActiveTab}
+                        tabs={tabs}
+                    />
+                }
             />
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-                {settings.error && <LoadError reload={settings.reload} />}
 
-                {/* Action & QR Code Workspace */}
-                <section className="grid gap-5 xl:grid-cols-3">
-                    <div className="space-y-4 rounded-card border border-border p-5 xl:col-span-2">
-                        <div>
-                            <div className="text-title text-ink">
-                                {t("admin.miniprogramRelease.triggerTitle")}
-                            </div>
-                            <div className="mt-1 text-caption text-ink-muted">
-                                {t("admin.miniprogramRelease.triggerHint")}
-                            </div>
-                        </div>
-
-                        <div className="grid gap-4 sm:grid-cols-3">
-                            <FormField
-                                htmlFor="mp-release-branch"
-                                label={t("admin.miniprogramRelease.branch")}
-                            >
-                                <input
-                                    id="mp-release-branch"
-                                    className={formInputCls}
-                                    value={branch}
-                                    disabled={Boolean(triggeringAction)}
-                                    onChange={(e) => setBranch(e.target.value)}
-                                />
-                            </FormField>
-                            <FormField
-                                htmlFor="mp-release-version"
-                                label={t("admin.miniprogramRelease.version")}
-                            >
-                                <input
-                                    id="mp-release-version"
-                                    className={formInputCls}
-                                    placeholder="1.0.1"
-                                    value={version}
-                                    disabled={Boolean(triggeringAction)}
-                                    onChange={(e) => setVersion(e.target.value)}
-                                />
-                            </FormField>
-                            <FormField
-                                htmlFor="mp-release-robot"
-                                label={t("admin.miniprogramRelease.robot")}
-                            >
-                                <input
-                                    id="mp-release-robot"
-                                    type="number"
-                                    min={1}
-                                    max={30}
-                                    className={formInputCls}
-                                    value={robot}
-                                    disabled={Boolean(triggeringAction)}
-                                    onChange={(e) => setRobot(e.target.value)}
-                                />
-                            </FormField>
-                        </div>
-
-                        <FormField
-                            htmlFor="mp-release-desc"
-                            label={t("admin.miniprogramRelease.description")}
-                        >
-                            <input
-                                id="mp-release-desc"
-                                className={formInputCls}
-                                maxLength={120}
-                                placeholder={t(
-                                    "admin.miniprogramRelease.descriptionPlaceholder",
-                                )}
-                                value={description}
-                                disabled={Boolean(triggeringAction)}
-                                onChange={(e) => setDescription(e.target.value)}
-                            />
-                        </FormField>
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            <Button
-                                type="button"
-                                icon={QrCode}
-                                loading={triggeringAction === "preview"}
-                                disabled={
-                                    !readyToTrigger ||
-                                    Boolean(triggeringAction)
-                                }
-                                onClick={() => triggerRelease("preview")}
-                            >
-                                {t("admin.miniprogramRelease.generatePreview")}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                icon={Rocket}
-                                loading={triggeringAction === "upload"}
-                                disabled={
-                                    !readyToTrigger ||
-                                    Boolean(triggeringAction)
-                                }
-                                onClick={() => triggerRelease("upload")}
-                            >
-                                {t("admin.miniprogramRelease.uploadTrial")}
-                            </Button>
-                            {!readyToTrigger && (
-                                <span className="text-caption text-warning-fg">
-                                    {t("admin.miniprogramRelease.setupRequired")}
-                                </span>
-                            )}
-                        </div>
-
-                        {triggerNotice && (
-                            <div
-                                role="status"
-                                className="text-caption text-success-fg"
-                            >
-                                {triggerNotice}
-                            </div>
-                        )}
-                        {triggerError && (
-                            <div
-                                role="alert"
-                                className="text-caption text-danger-fg"
-                            >
-                                {triggerError}
-                            </div>
-                        )}
-
-                        <div className="rounded-control bg-surface-muted p-3 text-micro text-ink-muted">
-                            {t("admin.miniprogramRelease.wechatLimitNotice")}
-                        </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                {settings.error && (
+                    <div className="border-b border-border-subtle p-4 sm:px-6">
+                        <LoadError reload={settings.reload} />
                     </div>
+                )}
 
-                    {/* Preview + Trial QR Code Panel */}
-                    <div className="flex flex-col justify-between gap-4 rounded-card border border-border p-5">
-                        <div>
-                            <div className="text-title text-ink">
-                                {t("admin.miniprogramRelease.qrPanelTitle")}
-                            </div>
-                            <div className="mt-1 text-caption text-ink-muted">
-                                {t("admin.miniprogramRelease.qrPanelHint")}
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="flex flex-col items-center rounded-control border border-border p-3 text-center">
-                                <div className="mb-2 text-micro font-medium text-ink">
-                                    {t("admin.miniprogramRelease.previewQrLabel")}
+                {/* Tab 1: Release Console + QR Dock + Release History Table */}
+                {activeTab === "console" && (
+                    <div className="flex min-h-full flex-col">
+                        <section className="grid border-b border-border-subtle xl:grid-cols-12">
+                            <div className="space-y-4 p-4 sm:p-6 xl:col-span-7">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <div className="text-caption font-semibold text-ink">
+                                            {t(
+                                                "admin.miniprogramRelease.triggerTitle",
+                                            )}
+                                        </div>
+                                        <div className="mt-0.5 text-micro text-ink-muted">
+                                            {t(
+                                                "admin.miniprogramRelease.triggerHint",
+                                            )}
+                                        </div>
+                                    </div>
+                                    {value?.appid && (
+                                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-mono text-micro text-ink-secondary">
+                                            {value.appid}
+                                        </span>
+                                    )}
                                 </div>
-                                {latestPreviewJob?.qrcodeDataUrl ? (
-                                    <>
-                                        <img
-                                            src={latestPreviewJob.qrcodeDataUrl}
-                                            alt={t(
+
+                                <div className="grid gap-3.5 sm:grid-cols-3">
+                                    <FormField
+                                        htmlFor="mp-release-branch"
+                                        label={t(
+                                            "admin.miniprogramRelease.branch",
+                                        )}
+                                    >
+                                        <input
+                                            id="mp-release-branch"
+                                            className={`${formInputCls} font-mono`}
+                                            value={branch}
+                                            disabled={Boolean(triggeringAction)}
+                                            onChange={(e) =>
+                                                setBranch(e.target.value)
+                                            }
+                                        />
+                                    </FormField>
+                                    <FormField
+                                        htmlFor="mp-release-version"
+                                        label={t(
+                                            "admin.miniprogramRelease.version",
+                                        )}
+                                    >
+                                        <input
+                                            id="mp-release-version"
+                                            className={`${formInputCls} font-mono`}
+                                            placeholder="1.0.1"
+                                            value={version}
+                                            disabled={Boolean(triggeringAction)}
+                                            onChange={(e) =>
+                                                setVersion(e.target.value)
+                                            }
+                                        />
+                                    </FormField>
+                                    <FormField
+                                        htmlFor="mp-release-robot"
+                                        label={t(
+                                            "admin.miniprogramRelease.robot",
+                                        )}
+                                    >
+                                        <input
+                                            id="mp-release-robot"
+                                            type="number"
+                                            min={1}
+                                            max={30}
+                                            className={`${formInputCls} tabular-nums`}
+                                            value={robot}
+                                            disabled={Boolean(triggeringAction)}
+                                            onChange={(e) =>
+                                                setRobot(e.target.value)
+                                            }
+                                        />
+                                    </FormField>
+                                </div>
+
+                                <FormField
+                                    htmlFor="mp-release-desc"
+                                    label={t(
+                                        "admin.miniprogramRelease.description",
+                                    )}
+                                >
+                                    <input
+                                        id="mp-release-desc"
+                                        className={formInputCls}
+                                        maxLength={120}
+                                        placeholder={t(
+                                            "admin.miniprogramRelease.descriptionPlaceholder",
+                                        )}
+                                        value={description}
+                                        disabled={Boolean(triggeringAction)}
+                                        onChange={(e) =>
+                                            setDescription(e.target.value)
+                                        }
+                                    />
+                                </FormField>
+
+                                <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                                    <Button
+                                        type="button"
+                                        variant="ink"
+                                        size="sm"
+                                        icon={QrCode}
+                                        loading={triggeringAction === "preview"}
+                                        disabled={
+                                            !readyToTrigger ||
+                                            Boolean(triggeringAction)
+                                        }
+                                        onClick={() =>
+                                            triggerRelease("preview")
+                                        }
+                                    >
+                                        {t(
+                                            "admin.miniprogramRelease.generatePreview",
+                                        )}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        icon={Rocket}
+                                        loading={triggeringAction === "upload"}
+                                        disabled={
+                                            !readyToTrigger ||
+                                            Boolean(triggeringAction)
+                                        }
+                                        onClick={() => triggerRelease("upload")}
+                                    >
+                                        {t(
+                                            "admin.miniprogramRelease.uploadTrial",
+                                        )}
+                                    </Button>
+                                    {!readyToTrigger && (
+                                        <span className="text-caption text-warning-fg">
+                                            {t(
+                                                "admin.miniprogramRelease.setupRequired",
+                                            )}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {triggerNotice && (
+                                    <div
+                                        role="status"
+                                        className="text-caption text-success-fg"
+                                    >
+                                        {triggerNotice}
+                                    </div>
+                                )}
+                                {triggerError && (
+                                    <div
+                                        role="alert"
+                                        className="text-caption text-danger-fg"
+                                    >
+                                        {triggerError}
+                                    </div>
+                                )}
+
+                                <div className="text-micro text-ink-faint">
+                                    {t(
+                                        "admin.miniprogramRelease.wechatLimitNotice",
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* QR Code Dock */}
+                            <div className="flex flex-col justify-between gap-4 border-t border-border-subtle bg-surface/50 p-4 sm:p-6 xl:col-span-5 xl:border-l xl:border-t-0">
+                                <div>
+                                    <div className="text-caption font-semibold text-ink">
+                                        {t(
+                                            "admin.miniprogramRelease.qrPanelTitle",
+                                        )}
+                                    </div>
+                                    <div className="mt-0.5 text-micro text-ink-muted">
+                                        {t(
+                                            "admin.miniprogramRelease.qrPanelHint",
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="flex flex-col items-center rounded-control border border-border-subtle bg-canvas p-3 text-center">
+                                        <div className="mb-2 text-micro font-medium text-ink">
+                                            {t(
                                                 "admin.miniprogramRelease.previewQrLabel",
                                             )}
-                                            className="h-32 w-32 rounded object-contain"
-                                        />
-                                        <div className="mt-2 text-micro text-ink-faint">
-                                            {latestPreviewJob.branch}
                                         </div>
-                                    </>
-                                ) : (
-                                    <div className="flex h-32 w-32 items-center justify-center rounded bg-surface-muted p-2 text-micro text-ink-faint">
-                                        {t("admin.miniprogramRelease.noPreviewQr")}
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex flex-col items-center rounded-control border border-border p-3 text-center">
-                                <div className="mb-2 text-micro font-medium text-ink">
-                                    {t("admin.miniprogramRelease.trialQrLabel")}
-                                </div>
-                                {value?.experienceQrcodeDataUrl ? (
-                                    <img
-                                        src={value.experienceQrcodeDataUrl}
-                                        alt={t(
-                                            "admin.miniprogramRelease.trialQrLabel",
+                                        {latestPreviewJob?.qrcodeDataUrl ? (
+                                            <>
+                                                <img
+                                                    src={
+                                                        latestPreviewJob.qrcodeDataUrl
+                                                    }
+                                                    alt={t(
+                                                        "admin.miniprogramRelease.previewQrLabel",
+                                                    )}
+                                                    className="h-28 w-28 rounded object-contain"
+                                                />
+                                                <div className="mt-1.5 font-mono text-micro text-ink-faint">
+                                                    {latestPreviewJob.branch}
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="flex h-28 w-28 items-center justify-center rounded bg-surface-muted p-2 text-micro text-ink-faint">
+                                                {t(
+                                                    "admin.miniprogramRelease.noPreviewQr",
+                                                )}
+                                            </div>
                                         )}
-                                        className="h-32 w-32 rounded object-contain"
-                                    />
-                                ) : (
-                                    <div className="flex h-32 w-32 items-center justify-center rounded bg-surface-muted p-2 text-micro text-ink-faint">
-                                        {t("admin.miniprogramRelease.noTrialQr")}
                                     </div>
+
+                                    <div className="flex flex-col items-center rounded-control border border-border-subtle bg-canvas p-3 text-center">
+                                        <div className="mb-2 text-micro font-medium text-ink">
+                                            {t(
+                                                "admin.miniprogramRelease.trialQrLabel",
+                                            )}
+                                        </div>
+                                        {value?.experienceQrcodeDataUrl ? (
+                                            <img
+                                                src={
+                                                    value.experienceQrcodeDataUrl
+                                                }
+                                                alt={t(
+                                                    "admin.miniprogramRelease.trialQrLabel",
+                                                )}
+                                                className="h-28 w-28 rounded object-contain"
+                                            />
+                                        ) : (
+                                            <div className="flex h-28 w-28 items-center justify-center rounded bg-surface-muted p-2 text-micro text-ink-faint">
+                                                {t(
+                                                    "admin.miniprogramRelease.noTrialQr",
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* Release Jobs History Table */}
+                        <section className="flex min-h-[340px] flex-1 flex-col gap-3 p-4 sm:p-6">
+                            <div className="flex shrink-0 items-center justify-between gap-3">
+                                <div className="text-caption font-semibold text-ink">
+                                    {t("admin.miniprogramRelease.historyTitle")}
+                                </div>
+                                {hasActiveJob && (
+                                    <span className="text-micro text-ink-muted">
+                                        {t(
+                                            "admin.miniprogramRelease.pollingHint",
+                                        )}
+                                    </span>
                                 )}
                             </div>
-                        </div>
+                            {jobs.error && <LoadError reload={jobs.reload} />}
+                            <div className="min-h-0 flex-1">
+                                <DataTable
+                                    columns={columns}
+                                    rows={records}
+                                    loading={jobs.loading}
+                                    emptyTitle={t("admin.ops.empty")}
+                                    emptyHint={t(
+                                        "admin.miniprogramRelease.emptyHint",
+                                    )}
+                                    minWidth="760px"
+                                    page={page}
+                                    pageSize={size}
+                                    total={jobs.data?.total || 0}
+                                    onPageChange={setPage}
+                                    onPageSizeChange={(nextSize) => {
+                                        setSize(nextSize);
+                                        setPage(1);
+                                    }}
+                                    paginationDisabled={jobs.loading}
+                                />
+                            </div>
+                        </section>
                     </div>
-                </section>
+                )}
 
-                {/* Cloud Release Settings Form */}
-                {value && (
+                {/* Tab 2: Cloud Release Settings & Secrets — borderless 2-col hairline split */}
+                {activeTab === "settings" && value && (
                     <form
                         onSubmit={saveSettings}
-                        className="grid gap-5 rounded-card border border-border p-5 xl:grid-cols-2"
+                        className="grid divide-y divide-border-subtle xl:grid-cols-2 xl:divide-x xl:divide-y-0"
                     >
-                        <div className="space-y-4">
-                            <div className="text-title text-ink">
+                        <div className="space-y-4 p-4 sm:p-6">
+                            <div className="text-caption font-semibold text-ink">
                                 {t("admin.miniprogramRelease.settingsTitle")}
                             </div>
                             <div className="grid gap-4 sm:grid-cols-2">
@@ -525,7 +726,7 @@ export default function AdminMiniprogramReleasePage() {
                                 >
                                     <input
                                         id="mp-appid"
-                                        className={formInputCls}
+                                        className={`${formInputCls} font-mono`}
                                         required
                                         value={value.appid}
                                         disabled={saving || settings.loading}
@@ -545,7 +746,7 @@ export default function AdminMiniprogramReleasePage() {
                                 >
                                     <input
                                         id="mp-github-repo"
-                                        className={formInputCls}
+                                        className={`${formInputCls} font-mono`}
                                         required
                                         value={value.githubRepo}
                                         disabled={saving || settings.loading}
@@ -567,7 +768,7 @@ export default function AdminMiniprogramReleasePage() {
                                 >
                                     <input
                                         id="mp-workflow"
-                                        className={formInputCls}
+                                        className={`${formInputCls} font-mono`}
                                         required
                                         value={value.githubWorkflow}
                                         disabled={saving || settings.loading}
@@ -587,7 +788,7 @@ export default function AdminMiniprogramReleasePage() {
                                 >
                                     <input
                                         id="mp-default-branch"
-                                        className={formInputCls}
+                                        className={`${formInputCls} font-mono`}
                                         required
                                         value={value.defaultBranch}
                                         disabled={saving || settings.loading}
@@ -610,7 +811,7 @@ export default function AdminMiniprogramReleasePage() {
                                         type="number"
                                         min={1}
                                         max={30}
-                                        className={formInputCls}
+                                        className={`${formInputCls} tabular-nums`}
                                         required
                                         value={value.defaultRobot}
                                         disabled={saving || settings.loading}
@@ -636,7 +837,7 @@ export default function AdminMiniprogramReleasePage() {
                             >
                                 <input
                                     id="mp-callback-url"
-                                    className={formInputCls}
+                                    className={`${formInputCls} font-mono`}
                                     placeholder="https://api.dinqor.com"
                                     value={value.callbackBaseUrl || ""}
                                     disabled={saving || settings.loading}
@@ -658,7 +859,24 @@ export default function AdminMiniprogramReleasePage() {
                                 )}
                             >
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-caption text-ink hover:bg-surface-muted">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        icon={Sparkles}
+                                        loading={generatingQr}
+                                        disabled={
+                                            saving ||
+                                            generatingQr ||
+                                            settings.loading
+                                        }
+                                        onClick={autoGenerateTrialQr}
+                                    >
+                                        {t(
+                                            "admin.miniprogramRelease.autoGenerateQr",
+                                        )}
+                                    </Button>
+                                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-2 text-caption text-ink transition-colors hover:bg-surface-muted">
                                         <Upload className="h-4 w-4" />
                                         {t(
                                             "admin.miniprogramRelease.uploadQrImage",
@@ -692,8 +910,8 @@ export default function AdminMiniprogramReleasePage() {
                             </FormField>
                         </div>
 
-                        <div className="space-y-4">
-                            <div className="text-title text-ink">
+                        <div className="space-y-4 bg-surface/40 p-4 sm:p-6">
+                            <div className="text-caption font-semibold text-ink">
                                 {t("admin.miniprogramRelease.secretsTitle")}
                             </div>
                             <FormField
@@ -740,7 +958,7 @@ export default function AdminMiniprogramReleasePage() {
                                         </div>
                                     ) : null}
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-1.5 text-micro text-ink hover:bg-surface-muted">
+                                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-control border border-border px-3 py-1.5 text-micro text-ink transition-colors hover:bg-surface-muted">
                                             <Upload className="h-3.5 w-3.5" />
                                             {t(
                                                 "admin.miniprogramRelease.importKeyFile",
@@ -752,9 +970,10 @@ export default function AdminMiniprogramReleasePage() {
                                                 onChange={handlePrivateKeyFile}
                                             />
                                         </label>
-                                        <label className="flex items-center gap-2 text-caption text-ink-muted">
+                                        <label className="flex cursor-pointer items-center gap-2 text-caption text-ink-muted">
                                             <input
                                                 type="checkbox"
+                                                className="h-4 w-4 rounded border-border accent-ink"
                                                 checked={clearPrivateKey}
                                                 disabled={
                                                     saving || settings.loading
@@ -809,9 +1028,10 @@ export default function AdminMiniprogramReleasePage() {
                                     }
                                 />
                             </FormField>
-                            <label className="flex items-center gap-2 text-caption text-ink-muted">
+                            <label className="flex cursor-pointer items-center gap-2 text-caption text-ink-muted">
                                 <input
                                     type="checkbox"
+                                    className="h-4 w-4 rounded border-border accent-ink"
                                     checked={clearGithubToken}
                                     disabled={saving || settings.loading}
                                     onChange={(e) => {
@@ -824,14 +1044,16 @@ export default function AdminMiniprogramReleasePage() {
                             </label>
 
                             {!value.encryptionReady && (
-                                <div className="text-caption text-warning-fg">
+                                <div className="rounded-control bg-warning-soft px-3 py-2 text-caption text-warning-fg">
                                     {t("admin.ops.encryptionMissing")}
                                 </div>
                             )}
 
-                            <div className="flex items-center gap-3 pt-1">
+                            <div className="flex items-center gap-3 border-t border-border-subtle pt-4">
                                 <Button
                                     type="submit"
+                                    variant="ink"
+                                    size="sm"
                                     loading={saving}
                                     disabled={
                                         !dirty ||
@@ -863,40 +1085,6 @@ export default function AdminMiniprogramReleasePage() {
                         </div>
                     </form>
                 )}
-
-                {/* Release Jobs History Table */}
-                <section className="flex h-[420px] min-h-0 flex-col gap-4">
-                    <div className="flex shrink-0 items-center justify-between gap-3">
-                        <div className="text-title text-ink">
-                            {t("admin.miniprogramRelease.historyTitle")}
-                        </div>
-                        {hasActiveJob && (
-                            <span className="text-micro text-ink-muted">
-                                {t("admin.miniprogramRelease.pollingHint")}
-                            </span>
-                        )}
-                    </div>
-                    {jobs.error && <LoadError reload={jobs.reload} />}
-                    <div className="min-h-0 flex-1">
-                        <DataTable
-                            columns={columns}
-                            rows={records}
-                            loading={jobs.loading}
-                            emptyTitle={t("admin.ops.empty")}
-                            emptyHint={t("admin.miniprogramRelease.emptyHint")}
-                            minWidth="760px"
-                            page={page}
-                            pageSize={size}
-                            total={jobs.data?.total || 0}
-                            onPageChange={setPage}
-                            onPageSizeChange={(nextSize) => {
-                                setSize(nextSize);
-                                setPage(1);
-                            }}
-                            paginationDisabled={jobs.loading}
-                        />
-                    </div>
-                </section>
             </div>
         </div>
     );

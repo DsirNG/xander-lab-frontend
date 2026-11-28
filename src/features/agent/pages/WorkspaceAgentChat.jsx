@@ -439,7 +439,7 @@ const WorkspaceAgentChatContent = () => {
 
     return (
         <div
-            className="relative flex h-full w-full min-w-0 overflow-hidden bg-surface-muted"
+            className="relative flex h-full w-full min-w-0 overflow-hidden bg-surface"
             onDragOver={(event) => {
                 if (
                     uploadingAttachments ||
@@ -462,62 +462,71 @@ const WorkspaceAgentChatContent = () => {
         >
             {/* Main Chat Content Area */}
             <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-                <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/60 px-5 sm:px-8">
-                    <span className="text-caption font-medium text-ink-muted">
-                        {workspaceView === "writing"
-                            ? t("workspace.agent.nav.writing")
-                            : workspaceView === "documents"
-                              ? t("workspace.agent.nav.documents")
-                              : workspaceView === "memory"
-                                ? t("workspace.agent.nav.memory")
-                                : t("workspace.agent.workspaceTitle")}
-                    </span>
-                    <div className="flex min-w-0 items-center gap-2">
-                        {outputs.memories.length ? (
-                            <button
-                                type="button"
-                                onClick={() => setMemoryOpen(true)}
-                                className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-caption text-ink-muted hover:bg-surface-muted"
-                            >
-                                <Brain className="h-3.5 w-3.5" />
-                                {t("workspace.agent.memoryReferenced")}
-                            </button>
-                        ) : null}
-                        {outputs.publications.length ||
-                        visibleApprovals.some(
-                            (approval) => approval.toolName === "publish_post",
-                        ) ? (
-                            <button
-                                type="button"
-                                onClick={() => setPublishOpen(true)}
-                                className="rounded-lg px-2 py-1.5 text-caption text-ink-muted hover:bg-surface-muted"
-                            >
-                                {t("workspace.agent.publishChannels")}
-                            </button>
-                        ) : null}
-                        {outputs.article && !blogTaskId ? (
-                            <button
-                                type="button"
-                                onClick={reopenArticle}
-                                className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-caption text-ink-secondary hover:bg-surface-muted"
-                            >
-                                <PanelRightOpen className="h-3.5 w-3.5" />
-                                {t("blog.agent.article")}
-                            </button>
-                        ) : null}
-                    </div>
-                </header>
+                {workspaceView !== "chat" ||
+                outputs.memories.length > 0 ||
+                outputs.publications.length > 0 ||
+                visibleApprovals.some(
+                    (approval) => approval.toolName === "publish_post",
+                ) ||
+                (outputs.article && !blogTaskId) ? (
+                    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
+                        <span className="text-caption font-medium text-ink-muted">
+                            {workspaceView === "writing"
+                                ? t("workspace.agent.nav.writing")
+                                : workspaceView === "documents"
+                                  ? t("workspace.agent.nav.documents")
+                                  : workspaceView === "memory"
+                                    ? t("workspace.agent.nav.memory")
+                                    : t("workspace.agent.workspaceTitle")}
+                        </span>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                            {outputs.memories.length ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setMemoryOpen(true)}
+                                    className="flex items-center gap-1.5 rounded-menu-item px-2.5 py-1.5 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
+                                >
+                                    <Brain className="h-3.5 w-3.5" />
+                                    {t("workspace.agent.memoryReferenced")}
+                                </button>
+                            ) : null}
+                            {outputs.publications.length ||
+                            visibleApprovals.some(
+                                (approval) =>
+                                    approval.toolName === "publish_post",
+                            ) ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setPublishOpen(true)}
+                                    className="rounded-menu-item px-2.5 py-1.5 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
+                                >
+                                    {t("workspace.agent.publishChannels")}
+                                </button>
+                            ) : null}
+                            {outputs.article && !blogTaskId ? (
+                                <button
+                                    type="button"
+                                    onClick={reopenArticle}
+                                    className="flex items-center gap-1.5 rounded-menu-item px-2.5 py-1.5 text-caption font-medium text-ink-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
+                                >
+                                    <PanelRightOpen className="h-3.5 w-3.5" />
+                                    {t("blog.agent.article")}
+                                </button>
+                            ) : null}
+                        </div>
+                    </header>
+                ) : null}
 
                 {contextFiles.length && workspaceView === "chat" ? (
-                    <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border/60 px-5 py-2 sm:px-8">
+                    <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border-subtle px-5 py-2 sm:px-8">
                         {contextFiles.map((file) => (
                             <button
                                 key={file.url}
                                 type="button"
                                 onClick={() => setFilePreview(file)}
-                                className="flex max-w-56 shrink-0 items-center gap-2 rounded-lg bg-surface-muted px-3 py-1.5 text-caption text-ink-secondary"
+                                className="flex max-w-56 shrink-0 items-center gap-2 rounded-menu-item border border-border-subtle bg-surface px-3 py-1.5 text-caption text-ink-secondary transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover hover:text-ink"
                             >
-                                <FileText className="h-3.5 w-3.5 shrink-0" />
+                                <FileText className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                                 <span className="truncate">{file.name}</span>
                             </button>
                         ))}
@@ -550,11 +559,8 @@ const WorkspaceAgentChatContent = () => {
                                 )
                             }
                         />
-                        <div className="shrink-0 bg-canvas px-4 pb-5 pt-3">
+                        <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                             <div className="mx-auto w-full max-w-3xl">
-                                <div className="mb-2.5 text-center text-caption text-ink-muted">
-                                    {t("blog.agentChat.multiTurnHint")}
-                                </div>
                                 <AgentComposer
                                     input={input}
                                     attachments={attachments}
@@ -578,6 +584,9 @@ const WorkspaceAgentChatContent = () => {
                                     onPluginPreview={setPreviewPlugin}
                                     t={t}
                                 />
+                                <div className="mt-2 text-center text-micro text-ink-faint/75">
+                                    {t("blog.agentChat.multiTurnHint")}
+                                </div>
                             </div>
                         </div>
                     </>
@@ -655,11 +664,8 @@ const WorkspaceAgentChatContent = () => {
                         />
 
                         {/* Bottom Input Bar for Active Chat */}
-                        <div className="shrink-0 bg-canvas px-4 pb-5 pt-3">
+                        <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                             <div className="mx-auto w-full max-w-3xl">
-                                <div className="mb-2.5 text-center text-caption text-ink-muted">
-                                    {t("blog.agentChat.multiTurnHint")}
-                                </div>
                                 <AgentComposer
                                     input={input}
                                     attachments={attachments}
@@ -683,6 +689,9 @@ const WorkspaceAgentChatContent = () => {
                                     onPluginPreview={setPreviewPlugin}
                                     t={t}
                                 />
+                                <div className="mt-2 text-center text-micro text-ink-faint/75">
+                                    {t("blog.agentChat.multiTurnHint")}
+                                </div>
                             </div>
                         </div>
                     </>

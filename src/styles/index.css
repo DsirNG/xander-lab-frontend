@@ -2,8 +2,10 @@
  * 全局样式入口 + UI Design Tokens
  * Global Styles Entry Point & Design System
  *
- * Accent is reserved for primary actions; neutral tokens define the UI.
- * Ink / surface / border carry the rest of the UI.
+ * Pure neutral Apple-inspired Light & Dark dual themes:
+ * - Zero color-cast neutral grays without harsh #000000 / #ffffff glare.
+ * - Monochrome primary actions (accent) + subtle brand accent for focus, badges, and micro states.
+ * - Distinct surface tiers: canvas / surface / surface-hover / surface-muted / surface-elevated.
  */
 
 @import "tailwindcss";
@@ -17,67 +19,78 @@
     --breakpoint-3xl: 112rem;
     --container-8xl: 90rem;
 
-    /* ── Neutral action colors; no new brand palette ── */
-    --color-accent: #000000;
+    /* ── Monochrome primary action colors (Apple-style soft charcoal) ── */
+    --color-accent: #171717;
     --color-accent-50: #ffffff;
     --color-accent-100: #fafafa;
-    --color-accent-200: #f0f0f0;
+    --color-accent-200: #f2f2f2;
     --color-accent-300: #e5e5e5;
-    --color-accent-400: #cccccc;
-    --color-accent-500: #666666;
-    --color-accent-600: #000000;
-    --color-accent-700: #222222;
-    --color-accent-800: #333333;
-    --color-accent-900: #444444;
-    --color-accent-soft: #f5f5f5;
-    --color-accent-muted: #eeeeee;
-    --color-accent-fg: #000000;
+    --color-accent-400: #c7c7c7;
+    --color-accent-500: #6b6b6b;
+    --color-accent-600: #171717;
+    --color-accent-700: #2e2e2e;
+    --color-accent-800: #404040;
+    --color-accent-900: #525252;
+    --color-accent-soft: #f2f2f2;
+    --color-accent-muted: #e5e5e5;
+    --color-accent-fg: #171717;
 
     /* primary = accent alias (legacy class names) */
-    --color-primary: #000000;
+    --color-primary: #171717;
     --color-primary-50: #ffffff;
     --color-primary-100: #fafafa;
-    --color-primary-200: #f0f0f0;
+    --color-primary-200: #f2f2f2;
     --color-primary-300: #e5e5e5;
-    --color-primary-400: #cccccc;
-    --color-primary-500: #666666;
-    --color-primary-600: #000000;
-    --color-primary-700: #222222;
-    --color-primary-800: #333333;
-    --color-primary-900: #444444;
-    --color-primary-dark: #222222;
+    --color-primary-400: #c7c7c7;
+    --color-primary-500: #6b6b6b;
+    --color-primary-600: #171717;
+    --color-primary-700: #2e2e2e;
+    --color-primary-800: #404040;
+    --color-primary-900: #525252;
+    --color-primary-dark: #2e2e2e;
+
+    /* ── Theme highlight (defaults to pure monochrome; user-configurable in Appearance) ── */
+    --color-brand: #171717;
+    --color-brand-soft: rgb(23 23 23 / 0.08);
+    --color-brand-fg: #171717;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(23 23 23 / 0.16);
 
     /* ── Ink (text hierarchy) ── */
-    --color-ink: #000000;
-    --color-ink-secondary: #333333;
-    --color-ink-muted: #666666;
-    --color-ink-faint: #737373;
+    --color-ink: #171717;
+    --color-ink-secondary: #404040;
+    --color-ink-muted: #6b6b6b;
+    --color-ink-faint: #8c8c8c;
 
-    /* ── Surfaces ── */
+    /* ── Surfaces (distinct rest / hover / selected / elevated tiers) ── */
     --color-canvas: #ffffff;
     --color-surface: #f7f7f7;
-    --color-surface-muted: #efefef;
-    --color-code-block-conversation: #f1f1f1;
+    --color-surface-hover: #f0f0f0;
+    --color-surface-muted: #e8e8e8;
+    --color-surface-elevated: #ffffff;
+    --color-code-block-conversation: #f4f4f4;
     --color-background-light: #ffffff;
     --color-surface-light: #f7f7f7;
 
-    /* ── Borders ── */
-    --color-border: #e8e8e8;
-    --color-border-strong: #d0d0d0;
+    /* ── Borders & Scrim ── */
+    --color-border: rgb(0 0 0 / 0.08);
+    --color-border-strong: rgb(0 0 0 / 0.16);
+    --color-border-subtle: rgb(0 0 0 / 0.05);
+    --color-scrim: rgb(0 0 0 / 0.38);
 
     /* ── Status ── */
-    --color-success: #059669;
-    --color-success-soft: #ecfdf5;
-    --color-success-fg: #047857;
+    --color-success: #16a34a;
+    --color-success-soft: #f0fdf4;
+    --color-success-fg: #15803d;
     --color-warning: #d97706;
     --color-warning-soft: #fffbeb;
     --color-warning-fg: #b45309;
-    --color-danger: #e11d48;
-    --color-danger-soft: #fff1f2;
-    --color-danger-fg: #be123c;
-    --color-info: #64748b;
-    --color-info-soft: #f1f5f9;
-    --color-info-fg: #475569;
+    --color-danger: #dc2626;
+    --color-danger-soft: #fef2f2;
+    --color-danger-fg: #b91c1c;
+    --color-info: #525252;
+    --color-info-soft: #f2f2f2;
+    --color-info-fg: #404040;
 
     /* Geometry: 4px rhythm; 12px menu + 4px inset = 8px item. */
     --radius-control: 0.75rem;
@@ -86,8 +99,19 @@
     --radius-dialog: 1.5rem;
     --radius-menu: 0.75rem;
     --radius-menu-item: 0.5rem;
-    --shadow-float: 0 6px 20px rgb(0 0 0 / 0.07), 0 1px 4px rgb(0 0 0 / 0.03);
-    --shadow-dialog: 0 24px 80px rgb(0 0 0 / 0.18);
+    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.02);
+    --shadow-float:
+        0 10px 30px -6px rgb(0 0 0 / 0.1), 0 2px 8px -2px rgb(0 0 0 / 0.05),
+        0 0 0 1px rgb(0 0 0 / 0.04);
+    --shadow-dialog:
+        0 24px 64px -12px rgb(0 0 0 / 0.2), 0 4px 16px -4px rgb(0 0 0 / 0.08);
+
+    /* ── Z-Index Layer Scale (Sticky < Drawer < Modal < Popover/Menu < Toast) ── */
+    --z-sticky: 10;
+    --z-drawer: 900;
+    --z-modal: 1000;
+    --z-popover: 1100;
+    --z-toast: 1200;
 
     /* ── Typography ── */
     /* 全项目统一使用 Plus Jakarta Sans；仅代码块保留 JetBrains Mono 等宽字体。 */
@@ -200,8 +224,9 @@ button {
     html {
         -webkit-tap-highlight-color: transparent;
         scroll-behavior: smooth;
-        -webkit-font-smoothing: subpixel-antialiased;
-        text-rendering: optimizeSpeed;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
         -webkit-text-size-adjust: 100%;
         text-size-adjust: 100%;
     }
@@ -270,7 +295,9 @@ html {
 }
 
 @media (max-width: 767px) {
-    html { font-size: clamp(14px, 14.7px + 0.16vw, 20px); }
+    html {
+        font-size: clamp(14px, 14.7px + 0.16vw, 20px);
+    }
 }
 
 /* 超窄屏（≤360px 老款小屏机）：进一步收紧内边距 */
@@ -321,11 +348,11 @@ html {
 
 @keyframes toast-in-top {
     0% {
-        transform: translateY(-100%) scale(0.9);
+        transform: translateY(-100%) scale(0.94);
         opacity: 0;
     }
     70% {
-        transform: translateY(10%) scale(1.02);
+        transform: translateY(6%) scale(1.01);
     }
     100% {
         transform: translateY(0) scale(1);
@@ -339,17 +366,17 @@ html {
         opacity: 1;
     }
     100% {
-        transform: translateY(-150%) scale(0.9);
+        transform: translateY(-140%) scale(0.94);
         opacity: 0;
     }
 }
 
 .animate-toast-in {
-    animation: toast-in-top 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    animation: toast-in-top 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-toast-out {
-    animation: toast-out-top 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    animation: toast-out-top 0.35s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @keyframes progress-linear {
@@ -365,46 +392,127 @@ html {
     animation: progress-linear linear forwards;
 }
 
-@keyframes workspace-border-flow {
-    to {
-        background-position: 200% 0;
-    }
+.workspace-quick-action {
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        box-shadow 150ms ease,
+        transform 150ms ease;
 }
 
-.workspace-quick-action::before {
-    position: absolute;
-    z-index: 20;
-    inset: 0;
-    padding: 1px;
-    border-radius: inherit;
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        #000000 24%,
-        #777777 48%,
-        #000000 72%,
-        transparent 100%
-    );
-    background-position: 0 0;
-    background-size: 200% 100%;
-    content: "";
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 200ms ease-out;
-    -webkit-mask:
-        linear-gradient(#000 0 0) content-box,
-        linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-        linear-gradient(#000 0 0) content-box,
-        linear-gradient(#000 0 0);
-    mask-composite: exclude;
+.workspace-quick-action:hover,
+.workspace-quick-action:focus-visible {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface-hover);
 }
 
-.workspace-quick-action:hover::before,
-.workspace-quick-action:focus-visible::before {
-    animation: workspace-border-flow 1.5s linear infinite;
-    opacity: 1;
+/* ── Sidebar Apple/Linear-grade micro-elevated surfaces & stealth scrollbar ── */
+.sidebar-cta-pill {
+    background: var(--color-surface-elevated);
+    border: 1px solid var(--color-border);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.8),
+        var(--shadow-subtle);
+}
+
+.sidebar-cta-pill:hover {
+    border-color: var(--color-border-strong);
+    background: var(--color-canvas);
+}
+
+.sidebar-pill-active {
+    border: 1px solid var(--color-border);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.72),
+        0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+:root[data-theme="dark"] .sidebar-cta-pill {
+    background: var(--color-surface-elevated);
+    border-color: rgb(255 255 255 / 0.09);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.07),
+        0 2px 6px rgb(0 0 0 / 0.28);
+}
+
+:root[data-theme="dark"] .sidebar-cta-pill:hover {
+    background: #232323;
+    border-color: rgb(255 255 255 / 0.16);
+}
+
+:root[data-theme="dark"] .sidebar-pill-active {
+    border-color: rgb(255 255 255 / 0.09);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 2px 8px rgb(0 0 0 / 0.34);
+}
+
+.sidebar-scroll {
+    scrollbar-gutter: stable;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    transition: background-color 180ms ease;
+}
+
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background: var(--color-border-strong);
+    background-clip: padding-box;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ink-faint);
+    background-clip: padding-box;
+}
+
+/* ── Spatial Floating Island & Floating Glass History Card (Scheme A) ── */
+.spatial-island {
+    background: rgb(255 255 255 / 0.84);
+    border: 1px solid rgb(0 0 0 / 0.08);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.92),
+        0 8px 26px -10px rgb(0 0 0 / 0.1),
+        0 2px 6px -2px rgb(0 0 0 / 0.04);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+.spatial-glass-card {
+    background: rgb(255 255 255 / 0.9);
+    border: 1px solid rgb(0 0 0 / 0.09);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.92),
+        0 24px 60px -16px rgb(0 0 0 / 0.18),
+        0 4px 14px -4px rgb(0 0 0 / 0.06);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+}
+
+:root[data-theme="dark"] .spatial-island {
+    background: rgb(24 24 24 / 0.82);
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.09),
+        0 12px 32px -10px rgb(0 0 0 / 0.65),
+        0 2px 8px -2px rgb(0 0 0 / 0.36);
+}
+
+:root[data-theme="dark"] .spatial-glass-card {
+    background: rgb(20 20 20 / 0.88);
+    border-color: rgb(255 255 255 / 0.11);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 28px 70px -16px rgb(0 0 0 / 0.78),
+        0 6px 18px -4px rgb(0 0 0 / 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -424,108 +532,302 @@ html {
 
 :root[data-theme="light"] {
     color-scheme: light;
-    --color-accent: #000000;
+    --color-accent: #171717;
     --color-accent-50: #ffffff;
     --color-accent-100: #fafafa;
-    --color-accent-200: #f0f0f0;
+    --color-accent-200: #f2f2f2;
     --color-accent-300: #e5e5e5;
-    --color-accent-400: #cccccc;
-    --color-accent-500: #666666;
-    --color-accent-600: #000000;
-    --color-accent-700: #222222;
-    --color-accent-800: #333333;
-    --color-accent-900: #444444;
-    --color-accent-soft: #f5f5f5;
-    --color-accent-muted: #eeeeee;
-    --color-accent-fg: #000000;
-    --color-primary: #000000;
+    --color-accent-400: #c7c7c7;
+    --color-accent-500: #6b6b6b;
+    --color-accent-600: #171717;
+    --color-accent-700: #2e2e2e;
+    --color-accent-800: #404040;
+    --color-accent-900: #525252;
+    --color-accent-soft: #f2f2f2;
+    --color-accent-muted: #e5e5e5;
+    --color-accent-fg: #171717;
+    --color-primary: #171717;
     --color-primary-50: #ffffff;
     --color-primary-100: #fafafa;
-    --color-primary-200: #f0f0f0;
+    --color-primary-200: #f2f2f2;
     --color-primary-300: #e5e5e5;
-    --color-primary-400: #cccccc;
-    --color-primary-500: #666666;
-    --color-primary-600: #000000;
-    --color-primary-700: #222222;
-    --color-primary-800: #333333;
-    --color-primary-900: #444444;
-    --color-primary-dark: #222222;
-    --color-ink: #000000;
-    --color-ink-secondary: #333333;
-    --color-ink-muted: #666666;
-    --color-ink-faint: #737373;
+    --color-primary-400: #c7c7c7;
+    --color-primary-500: #6b6b6b;
+    --color-primary-600: #171717;
+    --color-primary-700: #2e2e2e;
+    --color-primary-800: #404040;
+    --color-primary-900: #525252;
+    --color-primary-dark: #2e2e2e;
+    --color-brand: #171717;
+    --color-brand-soft: rgb(23 23 23 / 0.08);
+    --color-brand-fg: #171717;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(23 23 23 / 0.16);
+    --color-ink: #171717;
+    --color-ink-secondary: #404040;
+    --color-ink-muted: #6b6b6b;
+    --color-ink-faint: #8c8c8c;
     --color-canvas: #ffffff;
     --color-surface: #f7f7f7;
-    --color-surface-muted: #efefef;
-    --color-code-block-conversation: #f1f1f1;
+    --color-surface-hover: #f0f0f0;
+    --color-surface-muted: #e8e8e8;
+    --color-surface-elevated: #ffffff;
+    --color-code-block-conversation: #f4f4f4;
     --color-background-light: #ffffff;
     --color-surface-light: #f7f7f7;
-    --color-border: #e8e8e8;
-    --color-border-strong: #d0d0d0;
-    --color-success: #059669;
-    --color-success-soft: #ecfdf5;
-    --color-success-fg: #047857;
+    --color-border: rgb(0 0 0 / 0.08);
+    --color-border-strong: rgb(0 0 0 / 0.16);
+    --color-border-subtle: rgb(0 0 0 / 0.05);
+    --color-scrim: rgb(0 0 0 / 0.38);
+    --color-success: #16a34a;
+    --color-success-soft: #f0fdf4;
+    --color-success-fg: #15803d;
     --color-warning: #d97706;
     --color-warning-soft: #fffbeb;
     --color-warning-fg: #b45309;
-    --color-info: #64748b;
-    --color-info-soft: #f1f5f9;
-    --color-info-fg: #475569;
+    --color-danger: #dc2626;
+    --color-danger-soft: #fef2f2;
+    --color-danger-fg: #b91c1c;
+    --color-info: #525252;
+    --color-info-soft: #f2f2f2;
+    --color-info-fg: #404040;
+    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.02);
+    --shadow-float:
+        0 10px 30px -6px rgb(0 0 0 / 0.1), 0 2px 8px -2px rgb(0 0 0 / 0.05),
+        0 0 0 1px rgb(0 0 0 / 0.04);
+    --shadow-dialog:
+        0 24px 64px -12px rgb(0 0 0 / 0.2), 0 4px 16px -4px rgb(0 0 0 / 0.08);
 }
 
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-accent: #ffffff;
-    --color-accent-50: #0a0a0a;
-    --color-accent-100: #111111;
-    --color-accent-200: #1b1b1b;
-    --color-accent-300: #292929;
-    --color-accent-400: #444444;
-    --color-accent-500: #999999;
-    --color-accent-600: #ffffff;
-    --color-accent-700: #dddddd;
-    --color-accent-800: #cccccc;
-    --color-accent-900: #bbbbbb;
-    --color-accent-soft: #1b1b1b;
-    --color-accent-muted: #292929;
-    --color-accent-fg: #ffffff;
-    --color-primary: #ffffff;
-    --color-primary-50: #0a0a0a;
-    --color-primary-100: #111111;
-    --color-primary-200: #1b1b1b;
-    --color-primary-300: #292929;
-    --color-primary-400: #444444;
-    --color-primary-500: #999999;
-    --color-primary-600: #ffffff;
-    --color-primary-700: #dddddd;
-    --color-primary-800: #cccccc;
-    --color-primary-900: #bbbbbb;
-    --color-primary-dark: #dddddd;
-    --color-ink: #ffffff;
-    --color-ink-secondary: #dddddd;
-    --color-ink-muted: #aaaaaa;
-    --color-ink-faint: #a0a0a0;
-    --color-canvas: #111111;
-    --color-surface: #191919;
-    --color-surface-muted: #242424;
-    --color-code-block-conversation: #4a4a4a;
-    --color-background-light: #000000;
-    --color-surface-light: #0a0a0a;
-    --color-border: #292929;
-    --color-border-strong: #444444;
+    --color-accent: #ededed;
+    --color-accent-50: #0d0d0d;
+    --color-accent-100: #141414;
+    --color-accent-200: #1f1f1f;
+    --color-accent-300: #2b2b2b;
+    --color-accent-400: #454545;
+    --color-accent-500: #8f8f8f;
+    --color-accent-600: #ededed;
+    --color-accent-700: #d6d6d6;
+    --color-accent-800: #c2c2c2;
+    --color-accent-900: #a8a8a8;
+    --color-accent-soft: #212121;
+    --color-accent-muted: #2c2c2c;
+    --color-accent-fg: #ededed;
+    --color-primary: #ededed;
+    --color-primary-50: #0d0d0d;
+    --color-primary-100: #141414;
+    --color-primary-200: #1f1f1f;
+    --color-primary-300: #2b2b2b;
+    --color-primary-400: #454545;
+    --color-primary-500: #8f8f8f;
+    --color-primary-600: #ededed;
+    --color-primary-700: #d6d6d6;
+    --color-primary-800: #c2c2c2;
+    --color-primary-900: #a8a8a8;
+    --color-primary-dark: #d6d6d6;
+    --color-brand: #ededed;
+    --color-brand-soft: rgb(237 237 237 / 0.14);
+    --color-brand-fg: #ededed;
+    --color-brand-contrast: #141414;
+    --color-focus-ring: rgb(237 237 237 / 0.24);
+    --color-ink: #ededed;
+    --color-ink-secondary: #c4c4c4;
+    --color-ink-muted: #8f8f8f;
+    --color-ink-faint: #6e6e6e;
+    --color-canvas: #141414;
+    --color-surface: #0d0d0d;
+    --color-surface-hover: #212121;
+    --color-surface-muted: #2a2a2a;
+    --color-surface-elevated: #1c1c1c;
+    --color-code-block-conversation: #1e1e1e;
+    --color-background-light: #0d0d0d;
+    --color-surface-light: #141414;
+    --color-border: rgb(255 255 255 / 0.09);
+    --color-border-strong: rgb(255 255 255 / 0.18);
+    --color-border-subtle: rgb(255 255 255 / 0.05);
+    --color-scrim: rgb(0 0 0 / 0.68);
     --color-success: #34d399;
-    --color-success-soft: #052e2b;
-    --color-success-fg: #a7f3d0;
+    --color-success-soft: rgb(52 211 153 / 0.14);
+    --color-success-fg: #6ee7b7;
     --color-warning: #fbbf24;
-    --color-warning-soft: #2b2110;
-    --color-warning-fg: #fde68a;
-    --color-info: #94a3b8;
-    --color-info-soft: #1e293b;
-    --color-info-fg: #cbd5e1;
+    --color-warning-soft: rgb(251 191 36 / 0.14);
+    --color-warning-fg: #fcd34d;
+    --color-danger: #f87171;
+    --color-danger-soft: rgb(248 113 113 / 0.14);
+    --color-danger-fg: #fca5a5;
+    --color-info: #a3a3a3;
+    --color-info-soft: rgb(255 255 255 / 0.1);
+    --color-info-fg: #d4d4d4;
+    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.32);
+    --shadow-float:
+        0 12px 36px -6px rgb(0 0 0 / 0.62),
+        0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow-dialog:
+        0 28px 80px -12px rgb(0 0 0 / 0.78),
+        0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
+/* ── User-selectable accent color presets (Light & Dark calibrated) ── */
+:root[data-theme="light"][data-accent="blue"],
+:root:not([data-theme="dark"])[data-accent="blue"] {
+    --color-accent: #2563eb;
+    --color-accent-600: #2563eb;
+    --color-accent-700: #1d4ed8;
+    --color-accent-fg: #1d4ed8;
+    --color-primary: #2563eb;
+    --color-primary-600: #2563eb;
+    --color-primary-700: #1d4ed8;
+    --color-brand: #2563eb;
+    --color-brand-soft: rgb(37 99 235 / 0.1);
+    --color-brand-fg: #1d4ed8;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(37 99 235 / 0.28);
+}
+
+:root[data-theme="dark"][data-accent="blue"] {
+    --color-accent: #60a5fa;
+    --color-accent-600: #60a5fa;
+    --color-accent-700: #93c5fd;
+    --color-accent-fg: #93c5fd;
+    --color-primary: #60a5fa;
+    --color-primary-600: #60a5fa;
+    --color-primary-700: #93c5fd;
+    --color-brand: #60a5fa;
+    --color-brand-soft: rgb(96 165 250 / 0.16);
+    --color-brand-fg: #93c5fd;
+    --color-brand-contrast: #141414;
+    --color-focus-ring: rgb(96 165 250 / 0.36);
+}
+
+:root[data-theme="light"][data-accent="emerald"],
+:root:not([data-theme="dark"])[data-accent="emerald"] {
+    --color-accent: #059669;
+    --color-accent-600: #059669;
+    --color-accent-700: #047857;
+    --color-accent-fg: #047857;
+    --color-primary: #059669;
+    --color-primary-600: #059669;
+    --color-primary-700: #047857;
+    --color-brand: #059669;
+    --color-brand-soft: rgb(5 150 105 / 0.1);
+    --color-brand-fg: #047857;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(5 150 105 / 0.28);
+}
+
+:root[data-theme="dark"][data-accent="emerald"] {
+    --color-accent: #34d399;
+    --color-accent-600: #34d399;
+    --color-accent-700: #6ee7b7;
+    --color-accent-fg: #6ee7b7;
+    --color-primary: #34d399;
+    --color-primary-600: #34d399;
+    --color-primary-700: #6ee7b7;
+    --color-brand: #34d399;
+    --color-brand-soft: rgb(52 211 153 / 0.16);
+    --color-brand-fg: #6ee7b7;
+    --color-brand-contrast: #141414;
+    --color-focus-ring: rgb(52 211 153 / 0.36);
+}
+
+:root[data-theme="light"][data-accent="violet"],
+:root:not([data-theme="dark"])[data-accent="violet"] {
+    --color-accent: #7c3aed;
+    --color-accent-600: #7c3aed;
+    --color-accent-700: #6d28d9;
+    --color-accent-fg: #6d28d9;
+    --color-primary: #7c3aed;
+    --color-primary-600: #7c3aed;
+    --color-primary-700: #6d28d9;
+    --color-brand: #7c3aed;
+    --color-brand-soft: rgb(124 58 237 / 0.1);
+    --color-brand-fg: #6d28d9;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(124 58 237 / 0.28);
+}
+
+:root[data-theme="dark"][data-accent="violet"] {
+    --color-accent: #a78bfa;
+    --color-accent-600: #a78bfa;
+    --color-accent-700: #c4b5fd;
+    --color-accent-fg: #c4b5fd;
+    --color-primary: #a78bfa;
+    --color-primary-600: #a78bfa;
+    --color-primary-700: #c4b5fd;
+    --color-brand: #a78bfa;
+    --color-brand-soft: rgb(167 139 250 / 0.16);
+    --color-brand-fg: #c4b5fd;
+    --color-brand-contrast: #141414;
+    --color-focus-ring: rgb(167 139 250 / 0.36);
+}
+
+:root[data-theme="light"][data-accent="amber"],
+:root:not([data-theme="dark"])[data-accent="amber"] {
+    --color-accent: #d97706;
+    --color-accent-600: #d97706;
+    --color-accent-700: #b45309;
+    --color-accent-fg: #b45309;
+    --color-primary: #d97706;
+    --color-primary-600: #d97706;
+    --color-primary-700: #b45309;
+    --color-brand: #d97706;
+    --color-brand-soft: rgb(217 119 6 / 0.11);
+    --color-brand-fg: #b45309;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(217 119 6 / 0.28);
+}
+
+:root[data-theme="dark"][data-accent="amber"] {
+    --color-accent: #fbbf24;
+    --color-accent-600: #fbbf24;
+    --color-accent-700: #fcd34d;
+    --color-accent-fg: #fcd34d;
+    --color-primary: #fbbf24;
+    --color-primary-600: #fbbf24;
+    --color-primary-700: #fcd34d;
+    --color-brand: #fbbf24;
+    --color-brand-soft: rgb(251 191 36 / 0.16);
+    --color-brand-fg: #fcd34d;
+    --color-brand-contrast: #141414;
+    --color-focus-ring: rgb(251 191 36 / 0.36);
+}
+
+:root[data-theme="light"][data-accent="rose"],
+:root:not([data-theme="dark"])[data-accent="rose"] {
+    --color-accent: #e11d48;
+    --color-accent-600: #e11d48;
+    --color-accent-700: #be123c;
+    --color-accent-fg: #be123c;
+    --color-primary: #e11d48;
+    --color-primary-600: #e11d48;
+    --color-primary-700: #be123c;
+    --color-brand: #e11d48;
+    --color-brand-soft: rgb(225 29 72 / 0.1);
+    --color-brand-fg: #be123c;
+    --color-brand-contrast: #ffffff;
+    --color-focus-ring: rgb(225 29 72 / 0.28);
+}
+
+:root[data-theme="dark"][data-accent="rose"] {
+    --color-accent: #fb7185;
+    --color-accent-600: #fb7185;
+    --color-accent-700: #fda4af;
+    --color-accent-fg: #fda4af;
+    --color-primary: #fb7185;
+    --color-primary-600: #fb7185;
+    --color-primary-700: #fda4af;
+    --color-brand: #fb7185;
+    --color-brand-soft: rgb(251 113 133 / 0.16);
+    --color-brand-fg: #fda4af;
+    --color-brand-contrast: #141414;
+    --color-focus-ring: rgb(251 113 133 / 0.36);
+}
+
+/* Legacy compatibility overrides for pages still carrying raw utility classes */
 :root[data-theme="dark"] .bg-white {
-    background-color: var(--color-canvas) !important;
+    background-color: var(--color-surface-elevated) !important;
 }
 
 :root[data-theme="dark"] .bg-ink.text-white,
@@ -534,7 +836,7 @@ html {
 :root[data-theme="dark"] .bg-accent-700.text-white,
 :root[data-theme="dark"] .bg-primary.text-white,
 :root[data-theme="dark"] .bg-primary-700.text-white {
-    color: #000000 !important;
+    color: #141414 !important;
 }
 
 :root[data-theme="dark"] .text-black {
@@ -542,54 +844,109 @@ html {
 }
 
 /* Desktop composer: a single-line pill grows upward into a multiline surface. */
+.agent-composer {
+    background: var(--color-surface-elevated);
+    border-color: var(--color-border);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.8),
+        0 10px 30px -12px rgb(0 0 0 / 0.1),
+        0 2px 6px -2px rgb(0 0 0 / 0.04);
+    transition:
+        background-color 180ms ease,
+        border-color 180ms ease,
+        box-shadow 180ms ease,
+        border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme="dark"] .agent-composer {
+    background: rgb(26 26 26 / 0.92);
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 14px 36px -12px rgb(0 0 0 / 0.65),
+        0 2px 8px -2px rgb(0 0 0 / 0.35);
+}
+
+.agent-composer:hover {
+    border-color: var(--color-border-strong);
+}
+
+.agent-composer:focus-within {
+    border-color: var(--color-border-strong);
+    box-shadow:
+        0 0 0 3px var(--color-focus-ring),
+        0 12px 32px -10px rgb(0 0 0 / 0.16);
+}
+
 @media (min-width: 768px) {
     .agent-composer {
         padding: 8px;
-        border-radius: 34px;
-        background: var(--color-surface-muted);
-        box-shadow: none;
-        transition: border-color 180ms ease, border-radius 260ms cubic-bezier(.22, 1, .36, 1);
+        border-radius: 30px;
     }
 
     .agent-composer[data-multiline="true"] {
         padding: 12px;
-        border-radius: 28px;
+        border-radius: 24px;
     }
 
-    .agent-composer-layout { gap: 8px; }
+    .agent-composer-layout {
+        gap: 8px;
+    }
+
     .agent-composer-textarea {
         padding: 8px 12px;
-        font-size: 16px;
+        font-size: 15px;
         line-height: 24px;
         text-align: left;
     }
 
     .agent-composer-add,
     .agent-composer-submit {
-        width: 44px;
-        height: 44px;
+        width: 40px;
+        height: 40px;
     }
 
     .agent-composer button {
-        transition: background-color 180ms ease, color 180ms ease, transform 100ms ease;
+        transition:
+            background-color 150ms ease,
+            border-color 150ms ease,
+            color 150ms ease,
+            transform 100ms ease;
     }
-    .agent-composer button:enabled:active { transform: scale(.97); }
-    .agent-composer button:focus-visible {
-        outline: 2px solid var(--color-ink-muted);
-        outline-offset: 3px;
+
+    .agent-composer button:enabled:active {
+        transform: scale(0.96);
     }
-    .agent-composer-toolbar { min-height: 44px; }
+
+    .agent-composer-toolbar {
+        min-height: 40px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .agent-composer,
-    .agent-composer button { transition: none; }
+    .agent-composer button {
+        transition: none;
+    }
 }
 
-/* Product preference: controls do not add visual rings on focus. */
-:where(button, input, textarea, select, a, [role="combobox"], [tabindex]):focus,
-:where(button, input, textarea, select, a, [role="combobox"], [tabindex]):focus-visible {
-    outline: none !important;
-    --tw-ring-shadow: 0 0 #0000 !important;
-    --tw-ring-offset-shadow: 0 0 #0000 !important;
+/* Clean mouse interaction, accessible restrained keyboard focus. */
+:where(button, input, textarea, select, a, [role="combobox"], [tabindex]):focus:not(
+        :focus-visible
+    ) {
+    outline: none;
+}
+
+:where(
+        button,
+        a,
+        [role="combobox"],
+        [tabindex]:not([tabindex="-1"])
+    ):focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+:where(input, textarea, select):focus-visible {
+    outline: none;
 }

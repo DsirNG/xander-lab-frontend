@@ -1,9 +1,10 @@
-import { formInputCls } from "@shared/ui/forms/formStyles";
+import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Plus, Search, RefreshCw } from "lucide-react";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import { useToast } from "@shared/hooks/useToast";
 import { blogService, BLOG_STATUS } from "../services/blogService";
 import ArticleSyncModal from "./manage/ArticleSyncModal";
@@ -40,7 +41,6 @@ const BlogManagePanel = () => {
     const navigate = useNavigate();
 
     const [statusFilter, setStatusFilter] = useState("all");
-
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(1);
@@ -145,32 +145,32 @@ const BlogManagePanel = () => {
                 () => blogService.softDeleteBlog(post.id),
                 "profile.blogManage.trashed",
             );
-            return;
         }
     };
 
+    const previewedPost = posts.find((item) => item.id === previewPostId) || null;
+
     return (
-        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-canvas">
-            {/* Header */}
-            <div className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-5 sm:px-8">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8">
+            {/* Spatial Header */}
+            <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
                 <div className="min-w-0">
-                    <h1 className="text-heading font-semibold text-ink">
-                        {t("contentLibrary.articles")}
-                    </h1>
-                    <p className="mt-1 text-body text-ink-muted">
+                    <div className="flex items-center gap-2.5">
+                        <div className="text-display font-semibold tracking-tight text-ink">
+                            {t("contentLibrary.articles")}
+                        </div>
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                            {t("contentLibrary.total", { count: total })}
+                        </span>
+                    </div>
+                    <div className="mt-1 text-caption text-ink-muted">
                         {t("contentLibrary.articleDescription")}
-                    </p>
+                    </div>
                 </div>
+
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                    <Button
-                        variant="ghost"
-                        icon={RefreshCw}
-                        loading={loading}
-                        onClick={() => loadPosts()}
-                        aria-label={t("contentLibrary.refresh")}
-                    />
-                    <div className="relative min-w-0 flex-1 sm:w-64">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint" />
+                    <div className="relative min-w-0 flex-1 sm:w-60">
+                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
                         <input
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
@@ -178,75 +178,75 @@ const BlogManagePanel = () => {
                                 "blogManage.searchPlaceholder",
                                 "搜索文章标题、内容或标签",
                             )}
-                            className={`${formInputCls} pl-10`}
+                            className={`${formInputSmCls} rounded-full pl-9`}
                         />
                     </div>
                     <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={RefreshCw}
+                        loading={loading}
+                        onClick={() => loadPosts()}
+                        aria-label={t("contentLibrary.refresh")}
+                        className="rounded-full"
+                    />
+                    <Button
                         variant="ink"
+                        size="sm"
                         icon={Plus}
                         onClick={() => navigate("/app?view=publish")}
+                        className="rounded-full px-4"
                     >
                         {t("blogManage.createNew")}
                     </Button>
                 </div>
             </div>
 
-            <div
-                className="flex shrink-0 flex-wrap items-center gap-1 px-5 py-3 sm:px-8"
-                role="group"
-                aria-label={t("profile.blogManage.statusLabel")}
-            >
-                {FILTERS.map((filter) => (
-                    <Button
-                        key={filter.id}
-                        size="sm"
-                        variant={statusFilter === filter.id ? "ink" : "ghost"}
-                        aria-pressed={statusFilter === filter.id}
-                        onClick={() => {
-                            setStatusFilter(filter.id);
-                            setPage(1);
-                        }}
-                    >
-                        {t(filter.key)}
-                    </Button>
-                ))}
-                <span className="ml-auto text-caption text-ink-faint">
-                    {t("contentLibrary.total", { count: total })}
-                </span>
+            {/* Fluid Segmented Filter Pills */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-3.5">
+                <SegmentedTabs
+                    mode="group"
+                    layoutId="blog-manage-status-tabs"
+                    ariaLabel={t("profile.blogManage.statusLabel")}
+                    value={statusFilter}
+                    onChange={(nextId) => {
+                        setStatusFilter(nextId);
+                        setPage(1);
+                    }}
+                    items={FILTERS.map((filter) => ({
+                        value: filter.id,
+                        label: t(filter.key),
+                    }))}
+                />
             </div>
-            {/* Content Area */}
-            <div className="flex flex-1 min-h-0 min-w-0 px-5 sm:px-8 pb-5">
-                {/* Left Table Area */}
-                <div className="flex flex-1 min-h-0 min-w-0 flex-col bg-canvas rounded-card border border-border overflow-hidden">
-                    {/* Table */}
-                    <div className="flex-1 min-h-0">
-                        <BlogManageTable
-                            t={t}
-                            posts={posts}
-                            loading={loading}
-                            loadError={loadError}
-                            loadPosts={loadPosts}
-                            page={page}
-                            pageSize={pageSize}
-                            total={total}
-                            onPageChange={setPage}
-                            onPageSizeChange={(size) => {
-                                setPageSize(size);
-                                setPage(1);
-                            }}
-                            onPreview={(post) => setPreviewPostId(post.id)}
-                            onEdit={(post) =>
-                                navigate(`/app?view=publish&id=${post.id}`)
-                            }
-                            onStatusChange={handleStatus}
-                            onSync={setSyncPost}
-                            busy={Boolean(actionKey)}
-                            onDelete={(post) =>
-                                setConfirmAction({ type: "trash", post })
-                            }
-                        />
-                    </div>
-                </div>
+
+            {/* Single-layer Elevated Table Surface */}
+            <div className="flex min-h-0 flex-1 flex-col">
+                <BlogManageTable
+                    t={t}
+                    posts={posts}
+                    loading={loading}
+                    loadError={loadError}
+                    loadPosts={loadPosts}
+                    page={page}
+                    pageSize={pageSize}
+                    total={total}
+                    onPageChange={setPage}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size);
+                        setPage(1);
+                    }}
+                    onPreview={(post) => setPreviewPostId(post.id)}
+                    onEdit={(post) =>
+                        navigate(`/app?view=publish&id=${post.id}`)
+                    }
+                    onStatusChange={handleStatus}
+                    onSync={setSyncPost}
+                    busy={Boolean(actionKey)}
+                    onDelete={(post) =>
+                        setConfirmAction({ type: "trash", post })
+                    }
+                />
             </div>
 
             <ConfirmModal
@@ -266,6 +266,19 @@ const BlogManagePanel = () => {
             <BlogPreviewModal
                 postId={previewPostId}
                 onClose={() => setPreviewPostId(null)}
+                onEdit={() => {
+                    const id = previewPostId;
+                    setPreviewPostId(null);
+                    if (id) navigate(`/app?view=publish&id=${id}`);
+                }}
+                onSync={
+                    previewedPost
+                        ? () => {
+                              setPreviewPostId(null);
+                              setSyncPost(previewedPost);
+                          }
+                        : undefined
+                }
             />
 
             {syncPost && (
@@ -275,8 +288,17 @@ const BlogManagePanel = () => {
                     onClose={() => setSyncPost(null)}
                     onSynced={(platform) => {
                         const field = `${platform}Synced`;
-                        setPosts((current) => current.map((post) => post.id === syncPost.id ? { ...post, [field]: true } : post));
-                        setSyncPost((current) => ({ ...current, [field]: true }));
+                        setPosts((current) =>
+                            current.map((post) =>
+                                post.id === syncPost.id
+                                    ? { ...post, [field]: true }
+                                    : post,
+                            ),
+                        );
+                        setSyncPost((current) => ({
+                            ...current,
+                            [field]: true,
+                        }));
                     }}
                     onCompleted={() => loadPosts({ showLoading: false })}
                 />

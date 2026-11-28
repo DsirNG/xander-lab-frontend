@@ -20,23 +20,59 @@ export default function RenameConversationModal({ session, onClose, onSave }) {
             await onSave(session.id, title.trim());
             onClose();
         } catch (cause) {
-            setError(cause?.response?.data?.message || t("webAccount.renameFailed"));
+            setError(
+                cause?.response?.data?.message || t("webAccount.renameFailed"),
+            );
         } finally {
             lock.current = false;
             setSaving(false);
         }
     };
     return (
-        <Modal isOpen onClose={() => { if (!lock.current) onClose(); }} title={t("webAccount.rename")} width="max-w-md">
+        <Modal
+            isOpen
+            onClose={() => {
+                if (!lock.current) onClose();
+            }}
+            title={t("webAccount.rename")}
+            width="max-w-md"
+            height={250}
+        >
             <form onSubmit={save} className="space-y-4">
-                <label className="block space-y-2 text-body text-ink">
+                <label className="block space-y-2 text-caption font-semibold text-ink">
                     <span>{t("webAccount.conversationTitle")}</span>
-                    <input autoFocus className={formInputCls} maxLength={100} value={title} disabled={saving} onChange={(event) => setTitle(event.target.value)} />
+                    <input
+                        autoFocus
+                        className={`${formInputCls} rounded-xl`}
+                        maxLength={100}
+                        value={title}
+                        disabled={saving}
+                        onChange={(event) => setTitle(event.target.value)}
+                    />
                 </label>
-                {error ? <div role="alert" className="text-caption text-danger-fg">{error}</div> : null}
-                <div className="flex justify-end gap-2">
-                    <Button variant="ghost" disabled={saving} onClick={onClose}>{t("common.cancel")}</Button>
-                    <Button type="submit" loading={saving} disabled={!title.trim()}>{t("common.save")}</Button>
+                {error ? (
+                    <div role="alert" className="text-caption text-danger-fg">
+                        {error}
+                    </div>
+                ) : null}
+                <div className="flex justify-end gap-2 pt-1">
+                    <Button
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={onClose}
+                        className="rounded-full"
+                    >
+                        {t("common.cancel")}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="ink"
+                        loading={saving}
+                        disabled={!title.trim()}
+                        className="rounded-full px-5"
+                    >
+                        {t("common.save")}
+                    </Button>
                 </div>
             </form>
         </Modal>

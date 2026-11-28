@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import { formInputCls } from "@shared/ui/forms/formStyles";
@@ -11,6 +12,7 @@ import { useAdminResource } from "../hooks/useAdminResource";
 import {
     OperationsHeader,
     Metric,
+    MetricStrip,
     LoadError,
 } from "../components/OperationsUI";
 function AdminUserDetailPage() {
@@ -91,38 +93,45 @@ function AdminUserDetailPage() {
             >
                 <Link
                     to="/admin/users"
-                    className="text-caption text-ink underline"
+                    className="inline-flex h-9 items-center rounded-menu-item border border-border bg-surface-elevated px-3 text-caption font-medium text-ink-secondary shadow-subtle transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-ink"
                 >
                     {t("admin.ops.backUsers")}
                 </Link>
             </OperationsHeader>
-            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-                {error && <LoadError reload={reload} />}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                {error && (
+                    <div className="border-b border-border-subtle p-4 sm:px-6">
+                        <LoadError reload={reload} />
+                    </div>
+                )}
                 {data && (
                     <>
-                        <div className="grid gap-3 sm:grid-cols-3">
+                        <MetricStrip flush cols="sm:grid-cols-3">
                             <Metric
+                                borderless
                                 label={t("admin.ops.balance")}
                                 value={data.balanceMilli}
                                 format="points"
                             />
                             <Metric
+                                borderless
                                 label={t("admin.ops.subscriptionPoints")}
                                 value={data.subscriptionMilli}
                                 format="points"
                             />
                             <Metric
+                                borderless
                                 label={t("admin.ops.permanentPoints")}
                                 value={data.permanentMilli}
                                 format="points"
                             />
-                        </div>
-                        <div className="grid items-start gap-6 xl:grid-cols-2">
-                            <section className="rounded-card border border-border p-5">
+                        </MetricStrip>
+                        <div className="grid divide-y divide-border-subtle xl:grid-cols-12 xl:divide-x xl:divide-y-0">
+                            <section className="p-4 sm:p-6 xl:col-span-6">
                                 <div className="text-title text-ink">
                                     {t("admin.ops.userDetail")}
                                 </div>
-                                <dl className="mt-4 space-y-3">
+                                <dl className="mt-4 divide-y divide-border-subtle">
                                     {[
                                         ["user", `#${data.id}`],
                                         ["email", data.email],
@@ -150,32 +159,41 @@ function AdminUserDetailPage() {
                                     ].map(([key, value]) => (
                                         <div
                                             key={key}
-                                            className="flex flex-wrap justify-between gap-3 text-caption"
+                                            className="flex flex-wrap justify-between gap-3 py-3 text-caption first:pt-0 last:pb-0"
                                         >
                                             <dt className="text-ink-muted">
                                                 {t(`admin.ops.${key}`)}
                                             </dt>
-                                            <dd className="break-all text-ink">
+                                            <dd className="break-all font-medium tabular-nums text-ink">
                                                 {value ||
                                                     t("admin.ops.notRecorded")}
                                             </dd>
                                         </div>
                                     ))}
                                 </dl>
-                                <div className="mt-5 flex flex-wrap gap-4 text-caption text-ink underline">
-                                    <Link to={`/admin/usage?userId=${id}`}>
+                                <div className="mt-5 flex flex-wrap gap-2 border-t border-border-subtle pt-4 text-caption">
+                                    <Link
+                                        to={`/admin/usage?userId=${id}`}
+                                        className="rounded-menu-item border border-border-subtle bg-surface px-3 py-1.5 font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-ink"
+                                    >
                                         {t("admin.ops.usage")}
                                     </Link>
-                                    <Link to={`/admin/orders?userId=${id}`}>
+                                    <Link
+                                        to={`/admin/orders?userId=${id}`}
+                                        className="rounded-menu-item border border-border-subtle bg-surface px-3 py-1.5 font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-ink"
+                                    >
                                         {t("admin.ops.orders")}
                                     </Link>
-                                    <Link to={`/admin/tasks?userId=${id}`}>
+                                    <Link
+                                        to={`/admin/tasks?userId=${id}`}
+                                        className="rounded-menu-item border border-border-subtle bg-surface px-3 py-1.5 font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-ink"
+                                    >
                                         {t("admin.ops.tasks")}
                                     </Link>
                                 </div>
                             </section>
                             <form
-                                className="space-y-4 rounded-card border border-border p-5"
+                                className="space-y-4 p-4 sm:p-6 xl:col-span-6"
                                 onSubmit={(event) => {
                                     event.preventDefault();
                                     if (valid && !pending) setConfirm(true);
@@ -191,11 +209,33 @@ function AdminUserDetailPage() {
                                     htmlFor="points-direction"
                                     label={t("admin.ops.adjustmentType")}
                                 >
-                                    <select id="points-direction" className={formInputCls} value={direction} disabled={pending}
-                                        onChange={(event) => { setDirection(event.target.value); requestKey.current = null; setNotice(""); }}>
-                                        <option value="grant">{t("admin.ops.grantPoints")}</option>
-                                        <option value="deduct">{t("admin.ops.deductPoints")}</option>
-                                    </select>
+                                    <CustomSelect
+                                        id="points-direction"
+                                        value={direction}
+                                        disabled={pending}
+                                        placeholder={t(
+                                            "admin.ops.adjustmentType",
+                                        )}
+                                        options={[
+                                            {
+                                                value: "grant",
+                                                label: t(
+                                                    "admin.ops.grantPoints",
+                                                ),
+                                            },
+                                            {
+                                                value: "deduct",
+                                                label: t(
+                                                    "admin.ops.deductPoints",
+                                                ),
+                                            },
+                                        ]}
+                                        onChange={(nextValue) => {
+                                            setDirection(nextValue);
+                                            requestKey.current = null;
+                                            setNotice("");
+                                        }}
+                                    />
                                 </FormField>
                                 <FormField
                                     htmlFor="grant-amount"

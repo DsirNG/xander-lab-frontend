@@ -30,7 +30,6 @@
         "deploy:pages:dry-run": "node scripts/deploy-pages.mjs --dry-run"
     },
     "dependencies": {
-        "@babel/standalone": "^7.29.1",
         "@tailwindcss/typography": "^0.5.19",
         "axios": "^1.20.0",
         "clsx": "^2.1.1",
@@ -51,8 +50,7 @@
         "remark-gfm": "^4.0.1",
         "remark-math": "^6.0.0",
         "tailwind-merge": "^3.4.0",
-        "tailwindcss-animate": "^1.0.7",
-        "three": "0.169.0"
+        "tailwindcss-animate": "^1.0.7"
     },
     "devDependencies": {
         "@eslint/js": "^9.39.1",

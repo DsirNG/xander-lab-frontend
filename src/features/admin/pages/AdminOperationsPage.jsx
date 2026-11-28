@@ -9,6 +9,7 @@ import { adminService } from "../services/adminService";
 import { useAdminResource } from "../hooks/useAdminResource";
 import {
     Metric,
+    MetricStrip,
     OperationsHeader,
     PeriodSelect,
     LoadError,
@@ -71,7 +72,7 @@ export default function AdminOperationsPage({ kind }) {
             title: t("admin.ops.recordId"),
             render: (row) => (
                 <span
-                    className="block max-w-64 truncate"
+                    className="block max-w-64 truncate font-mono text-caption text-ink-secondary"
                     title={String(row.id)}
                 >
                     {row.id}
@@ -84,7 +85,7 @@ export default function AdminOperationsPage({ kind }) {
             render: (row) =>
                 row.userId ? (
                     <Link
-                        className="underline"
+                        className="font-medium text-ink transition-colors hover:text-brand hover:underline underline-offset-4"
                         to={`/admin/users/${row.userId}`}
                     >
                         {row.username || `#${row.userId}`}
@@ -103,23 +104,38 @@ export default function AdminOperationsPage({ kind }) {
                   {
                       key: "amount",
                       title: t("admin.ops.points"),
-                      render: (row) => number(row.amount / 1000),
+                      render: (row) => (
+                          <span className="tabular-nums font-medium text-ink">
+                              {number(row.amount / 1000)}
+                          </span>
+                      ),
                   },
                   {
                       key: "balanceAfter",
                       title: t("admin.ops.balance"),
-                      render: (row) => number(row.balanceAfter / 1000),
+                      render: (row) => (
+                          <span className="tabular-nums text-ink-secondary">
+                              {number(row.balanceAfter / 1000)}
+                          </span>
+                      ),
                   },
                   {
                       key: "model",
                       title: t("admin.ops.model"),
-                      render: (row) => row.model || "—",
+                      render: (row) => (
+                          <span className="font-mono text-micro text-ink-secondary">
+                              {row.model || "—"}
+                          </span>
+                      ),
                   },
                   {
                       key: "tokens",
                       title: t("admin.ops.tokens"),
-                      render: (row) =>
-                          `${number(row.inputTokens)} / ${number(row.outputTokens)}`,
+                      render: (row) => (
+                          <span className="tabular-nums text-ink-muted">
+                              {`${number(row.inputTokens)} / ${number(row.outputTokens)}`}
+                          </span>
+                      ),
                   },
                   {
                       key: "remark",
@@ -140,7 +156,11 @@ export default function AdminOperationsPage({ kind }) {
                             {
                                 key: "amountCents",
                                 title: t("admin.ops.amountCents"),
-                                render: (row) => number(row.amountCents),
+                                render: (row) => (
+                                    <span className="tabular-nums font-medium text-ink">
+                                        {number(row.amountCents)}
+                                    </span>
+                                ),
                             },
                         ]
                       : []),
@@ -153,7 +173,11 @@ export default function AdminOperationsPage({ kind }) {
         {
             key: "createdAt",
             title: t("admin.ops.createdAt"),
-            render: (row) => when(row.createdAt),
+            render: (row) => (
+                <span className="tabular-nums text-ink-muted">
+                    {when(row.createdAt)}
+                </span>
+            ),
         },
     ];
     if (!data && loading) return <LoadingSpinner fullScreen />;
@@ -212,42 +236,58 @@ export default function AdminOperationsPage({ kind }) {
             <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
                 {error ? <LoadError reload={reload} /> : null}
                 {kind === "usage" && (
-                    <div className="shrink-0 space-y-3">
+                    <div className="shrink-0 space-y-2.5">
                         {billing.error && <LoadError reload={billing.reload} />}
-                        <div className="grid gap-3 sm:grid-cols-3">
+                        <MetricStrip cols="sm:grid-cols-3">
                             <Metric
+                                borderless
                                 label={t("admin.ops.registerGrant")}
                                 value={billing.data?.grantRegister}
                                 format="points"
                             />
                             <Metric
+                                borderless
                                 label={t("admin.ops.minimumBalance")}
                                 value={billing.data?.preCheckMinBalance}
                                 format="points"
                             />
                             <Metric
+                                borderless
                                 label={t("admin.ops.reminderCost")}
                                 value={billing.data?.flat?.["email-reminder"]}
                                 format="points"
                             />
-                        </div>
-                        <div className="text-micro text-ink-muted">
-                            {t("admin.ops.billingConfigHint")}{" "}
-                            {billing.data &&
-                                t(
-                                    billing.data.enabled
-                                        ? "admin.ops.billingEnabled"
-                                        : "admin.ops.billingDisabled",
-                                )}
+                        </MetricStrip>
+                        <div className="flex flex-wrap items-center gap-2 text-micro text-ink-muted">
+                            <span>{t("admin.ops.billingConfigHint")}</span>
+                            {billing.data && (
+                                <span
+                                    className={`inline-flex rounded-full px-2 py-0.5 text-micro font-medium ${
+                                        billing.data.enabled
+                                            ? "bg-success-soft text-success-fg"
+                                            : "bg-surface-muted text-ink-muted"
+                                    }`}
+                                >
+                                    {t(
+                                        billing.data.enabled
+                                            ? "admin.ops.billingEnabled"
+                                            : "admin.ops.billingDisabled",
+                                    )}
+                                </span>
+                            )}
                         </div>
                     </div>
                 )}
                 {data?.summary && (
-                    <div className="flex shrink-0 flex-wrap gap-x-6 gap-y-2 text-caption text-ink-secondary">
+                    <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1.5 rounded-card border border-border-subtle bg-surface-elevated px-4 py-2.5 text-caption text-ink-secondary">
                         {Object.entries(data.summary).map(([key, value]) => (
-                            <span key={key}>
-                                {t(`admin.ops.summary.${key}`)}:{" "}
-                                <strong>{number(value)}</strong>
+                            <span key={key} className="inline-flex items-baseline gap-1.5">
+                                <span className="text-ink-muted">
+                                    {t(`admin.ops.summary.${key}`)}
+                                </span>
+                                <strong className="font-semibold tabular-nums text-ink">
+                                    {number(value)}
+                                </strong>
                             </span>
                         ))}
                     </div>

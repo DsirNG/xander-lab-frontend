@@ -386,7 +386,7 @@ const LocalPlatformAuthorizationPanel = ({
         ];
 
         return (
-            <div className="flex h-44 min-w-0 flex-col rounded-xl border border-border bg-surface p-3">
+            <div className="flex min-h-36 min-w-0 flex-col justify-between rounded-card border border-border-subtle bg-surface/55 p-4 transition-colors hover:border-border-strong hover:bg-surface-elevated">
                 <div className="flex min-w-0 items-center gap-3">
                     {brandMark}
                     <div className="min-w-0 flex-1">
@@ -402,37 +402,37 @@ const LocalPlatformAuthorizationPanel = ({
                         <button type="button" onClick={refreshStatus} disabled={refreshingStatus || busy}
                             title={verifyLabel}
                             aria-label={`${verifyLabel} ${title}`}
-                            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border text-success hover:bg-success-soft disabled:opacity-50">
-                            {refreshingStatus || busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-success transition-colors hover:bg-success-soft disabled:opacity-50">
+                            {refreshingStatus || busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                         </button>
                         <button type="button" onClick={disconnect} disabled={busy}
                             title={text("disconnect")} aria-label={`${text("disconnect")} ${title}`}
-                            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border text-ink-muted hover:bg-canvas disabled:opacity-50">
-                            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
+                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border-subtle text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-fg disabled:opacity-50">
+                            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Unplug className="h-3.5 w-3.5" />}
                         </button>
                     </>}
                     {!loading && !authorized && state !== "UNAVAILABLE" && (
                         <button type="button" onClick={start} disabled={busy}
                             title={expired ? text("reauthorize") : text("connect")}
                             aria-label={`${expired ? text("reauthorize") : text("connect")} ${title}`}
-                            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-white hover:bg-accent/90 disabled:opacity-50">
-                            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
+                            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand text-brand-contrast transition-all hover:opacity-90 active:scale-[0.95] disabled:opacity-50">
+                            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
                         </button>
                     )}
                 </div>
-                <div className="mt-2 flex min-h-0 flex-1 items-center border-t border-border pt-2">
+                <div className="mt-3 flex min-h-0 flex-1 items-center border-t border-border-subtle pt-2.5">
                     {authorized ? (
                         <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] items-center gap-3">
                             <div className="flex min-w-0 items-center gap-2">
                                 {profile?.avatarUrl
-                                    ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-                                    : <CircleUserRound className="h-9 w-9 shrink-0 text-ink-faint" />}
+                                    ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+                                    : <CircleUserRound className="h-8 w-8 shrink-0 text-ink-faint" />}
                                 <div className="min-w-0 flex-1">
                                     <div className="truncate text-caption font-medium text-ink-secondary" title={accountName}>{accountName}</div>
                                     <div className="truncate text-micro text-ink-muted" title={accountId}>{t("profile.platformConnection.accountId", { id: accountId })}</div>
                                 </div>
                             </div>
-                            <div className="min-w-0 space-y-1">
+                            <div className="min-w-0 space-y-0.5">
                                 {accountEvents.map(([key, value]) => {
                                     const label = t(`profile.platformConnection.${key}`, { time: formatTime(value) });
                                     return <div key={key} className="truncate text-micro text-ink-muted" title={label}>{label}</div>;
@@ -443,9 +443,11 @@ const LocalPlatformAuthorizationPanel = ({
                         {state === "UNAVAILABLE" ? text("unavailable") : expired ? text("sessionExpired") : loading ? text("checking") : text("unboundHint")}
                     </div>}
                 </div>
-                <div className="mt-2 flex h-10 shrink-0 items-center gap-2 overflow-hidden">
-                    {authorized && extraActions?.()}
-                </div>
+                {authorized && extraActions ? (
+                    <div className="mt-2.5 flex shrink-0 items-center gap-2 overflow-hidden">
+                        {extraActions()}
+                    </div>
+                ) : null}
             </div>
         );
     }
@@ -481,7 +483,7 @@ const LocalPlatformAuthorizationPanel = ({
 
             {!loading && !authorized && state !== "UNAVAILABLE" && (
                 <button type="button" onClick={start} disabled={busy}
-                    className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-body font-bold text-white hover:bg-accent/90 disabled:opacity-50">
+                    className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-body font-semibold text-brand-contrast transition-opacity hover:opacity-90 disabled:opacity-50">
                     {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
                     {expired ? text("reauthorize") : text("connect")}
                 </button>
@@ -491,7 +493,7 @@ const LocalPlatformAuthorizationPanel = ({
                 <div className="mt-4 flex flex-wrap gap-3">
                     {authorized && extraActions?.()}
                     <button type="button" onClick={disconnect} disabled={busy}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 py-2.5 text-body font-bold text-ink-muted hover:bg-canvas disabled:opacity-50">
+                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-5 py-2.5 text-body font-semibold text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50">
                         {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
                         {text("disconnect")}
                     </button>

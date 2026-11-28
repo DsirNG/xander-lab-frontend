@@ -124,37 +124,48 @@ function SettingsForm({ owner, onDirty }) {
     };
     if (!resource.data && resource.loading)
         return <LoadingSpinner fullScreen />;
-    if (!resource.data) return <LoadError onRetry={resource.reload} />;
+    if (!resource.data) return <LoadError reload={resource.reload} />;
     const data = resource.data;
     return (
         <form onSubmit={save} className="space-y-5">
-            <div className="rounded-card border border-border bg-surface p-4 text-caption text-ink-muted">
-                {t("admin.runtime.explanation")}
-                <div className="mt-2">{t("admin.runtime.specialized")}</div>
-                <div className="mt-2">{t("admin.runtime.units")}</div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span>
-                        {t("admin.runtime.revision", { revision: data.revision })}
+            {/* Compact metadata banner */}
+            <div className="rounded-card border border-border-subtle bg-surface px-4 py-3.5 text-caption text-ink-muted">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-ink-secondary">
+                        {t("admin.runtime.explanation")}
                     </span>
-                    {data.sharedRevision > 0 && owner !== "shared" && owner !== "gateway" && (
-                        <span>
-                            {t("admin.runtime.sharedRevision", {
-                                revision: data.sharedRevision,
+                    <div className="flex flex-wrap items-center gap-2 text-micro">
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium tabular-nums text-ink-secondary">
+                            {t("admin.runtime.revision", {
+                                revision: data.revision,
                             })}
                         </span>
-                    )}
+                        {data.sharedRevision > 0 &&
+                            owner !== "shared" &&
+                            owner !== "gateway" && (
+                                <span className="rounded-full bg-surface-muted px-2.5 py-0.5 font-medium tabular-nums text-ink-muted">
+                                    {t("admin.runtime.sharedRevision", {
+                                        revision: data.sharedRevision,
+                                    })}
+                                </span>
+                            )}
+                    </div>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-micro text-ink-faint">
+                    <span>{t("admin.runtime.specialized")}</span>
+                    <span>{t("admin.runtime.units")}</span>
                 </div>
                 {owner === "shared" && (
-                    <div className="mt-2 text-ink-secondary">
+                    <div className="mt-1.5 text-micro font-medium text-ink-secondary">
                         {t("admin.runtime.sharedHint")}
                     </div>
                 )}
                 {syncSummary && (
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-1.5">
                         {Object.entries(syncSummary).map(([svc, state]) => (
                             <span
                                 key={svc}
-                                className={`inline-flex rounded-full px-2.5 py-0.5 text-micro ${
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-micro font-medium ${
                                     state === "ok"
                                         ? "bg-success-soft text-success-fg"
                                         : "bg-warning-soft text-warning-fg"
@@ -167,156 +178,196 @@ function SettingsForm({ owner, onDirty }) {
                     </div>
                 )}
                 {(!data.enabled || !data.encryptionReady) && (
-                    <div role="alert" className="mt-2 text-error">
+                    <div role="alert" className="mt-2 font-medium text-danger-fg">
                         {t("admin.runtime.unavailable")}
                     </div>
                 )}
             </div>
-            <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+
+            {/* Grouped horizontal settings rows (replaces individual stacked cards) */}
+            <div className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle">
                 {data.fields.map((field) => {
                     const value = Object.hasOwn(values, field.key)
                         ? values[field.key]
                         : field.value;
                     const isReset = reset.includes(field.key);
+                    const isDraft = Object.hasOwn(values, field.key);
+                    const sourceKey = isReset
+                        ? "reset"
+                        : isDraft
+                          ? "draft"
+                          : field.source;
                     const label = t(`admin.runtimeFields.${field.key}`);
                     return (
                         <div
                             key={field.key}
-                            className="min-w-0 rounded-card border border-border p-4"
+                            className={`grid min-w-0 gap-4 px-5 py-4 transition-colors duration-150 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-start ${
+                                isDraft || isReset
+                                    ? "bg-brand-soft/30"
+                                    : "hover:bg-surface-hover/50"
+                            }`}
                         >
-                            <FormField
-                                label={label}
-                                htmlFor={field.key}
-                                hint={t(
-                                    `admin.runtime.source.${isReset ? "reset" : Object.hasOwn(values, field.key) ? "draft" : field.source}`,
-                                )}
-                            >
-                                <div className="mb-2 break-all text-micro text-ink-faint">
+                            {/* Left: Label, env key, source pill, quick reset/clear actions */}
+                            <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <label
+                                        htmlFor={field.key}
+                                        className="text-body font-medium text-ink"
+                                    >
+                                        {label}
+                                    </label>
+                                    <span
+                                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                            isDraft
+                                                ? "bg-brand-soft text-brand-fg"
+                                                : isReset
+                                                  ? "bg-warning-soft text-warning-fg"
+                                                  : "bg-surface-muted text-ink-muted"
+                                        }`}
+                                    >
+                                        {t(`admin.runtime.source.${sourceKey}`)}
+                                    </span>
+                                </div>
+                                <div className="mt-1 break-all font-mono text-micro text-ink-faint">
                                     {field.key}
                                 </div>
-                                {field.type === "boolean" ? (
-                                    <CustomSelect
-                                        value={value}
-                                        disabled={pending || isReset}
-                                        options={[
-                                            {
-                                                value: "",
-                                                label: t(
-                                                    "admin.runtime.default",
-                                                ),
-                                            },
-                                            {
-                                                value: "true",
-                                                label: t("admin.runtime.on"),
-                                            },
-                                            {
-                                                value: "false",
-                                                label: t("admin.runtime.off"),
-                                            },
-                                        ]}
-                                        onChange={(next) =>
-                                            change(field.key, next)
-                                        }
-                                        aria-label={label}
-                                    />
-                                ) : field.type === "json" ? (
-                                    <textarea
-                                        id={field.key}
-                                        aria-label={label}
-                                        className={`${formInputCls} min-h-32 resize-y`}
-                                        value={value}
-                                        disabled={pending || isReset}
-                                        maxLength={16000}
-                                        onChange={(event) =>
-                                            change(
-                                                field.key,
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                ) : field.type === "secret" ? (
-                                    <PasswordInput
-                                        id={field.key}
-                                        aria-label={label}
-                                        autoComplete="new-password"
-                                        spellCheck={false}
-                                        maxLength={8000}
-                                        value={value}
-                                        disabled={pending || isReset}
-                                        maskedHint={
-                                            !isReset &&
-                                            !Object.hasOwn(values, field.key)
-                                                ? field.maskedValue
-                                                : null
-                                        }
-                                        placeholder={t(
-                                            field.configured
-                                                ? "admin.runtime.keepSecret"
-                                                : "admin.runtime.noSecret",
-                                        )}
-                                        onChange={(event) =>
-                                            change(
-                                                field.key,
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                ) : (
-                                    <input
-                                        id={field.key}
-                                        aria-label={label}
-                                        className={formInputCls}
-                                        type={
-                                            field.type === "integer"
-                                                ? "number"
-                                                : "text"
-                                        }
-                                        autoComplete="off"
-                                        min={field.min}
-                                        max={field.max}
-                                        maxLength={8000}
-                                        value={value}
-                                        disabled={pending || isReset}
-                                        onChange={(event) =>
-                                            change(
-                                                field.key,
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                )}
-                            </FormField>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                                {field.type === "secret" && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={pending}
-                                        onClick={() => change(field.key, "")}
-                                    >
-                                        {t("admin.runtime.clearSecret")}
-                                    </Button>
-                                )}
-                                {(field.source === "admin" ||
-                                    Object.hasOwn(values, field.key) ||
-                                    isReset) && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        disabled={pending || isReset}
-                                        onClick={() => restore(field.key)}
-                                    >
-                                        {t("admin.runtime.restore")}
-                                    </Button>
-                                )}
+                                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                    {field.type === "secret" && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="xs"
+                                            disabled={pending}
+                                            onClick={() =>
+                                                change(field.key, "")
+                                            }
+                                        >
+                                            {t("admin.runtime.clearSecret")}
+                                        </Button>
+                                    )}
+                                    {(field.source === "admin" ||
+                                        isDraft ||
+                                        isReset) && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="xs"
+                                            disabled={pending || isReset}
+                                            onClick={() => restore(field.key)}
+                                        >
+                                            {t("admin.runtime.restore")}
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Right: Control */}
+                            <div className="min-w-0">
+                                <FormField htmlFor={field.key}>
+                                    {field.type === "boolean" ? (
+                                        <CustomSelect
+                                            id={field.key}
+                                            value={value}
+                                            disabled={pending || isReset}
+                                            options={[
+                                                {
+                                                    value: "",
+                                                    label: t(
+                                                        "admin.runtime.default",
+                                                    ),
+                                                },
+                                                {
+                                                    value: "true",
+                                                    label: t(
+                                                        "admin.runtime.on",
+                                                    ),
+                                                },
+                                                {
+                                                    value: "false",
+                                                    label: t(
+                                                        "admin.runtime.off",
+                                                    ),
+                                                },
+                                            ]}
+                                            onChange={(next) =>
+                                                change(field.key, next)
+                                            }
+                                            aria-label={label}
+                                        />
+                                    ) : field.type === "json" ? (
+                                        <textarea
+                                            id={field.key}
+                                            aria-label={label}
+                                            className={`${formInputCls} min-h-28 resize-y font-mono text-caption`}
+                                            value={value}
+                                            disabled={pending || isReset}
+                                            maxLength={16000}
+                                            onChange={(event) =>
+                                                change(
+                                                    field.key,
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                    ) : field.type === "secret" ? (
+                                        <PasswordInput
+                                            id={field.key}
+                                            aria-label={label}
+                                            autoComplete="new-password"
+                                            spellCheck={false}
+                                            maxLength={8000}
+                                            value={value}
+                                            disabled={pending || isReset}
+                                            maskedHint={
+                                                !isReset && !isDraft
+                                                    ? field.maskedValue
+                                                    : null
+                                            }
+                                            placeholder={t(
+                                                field.configured
+                                                    ? "admin.runtime.keepSecret"
+                                                    : "admin.runtime.noSecret",
+                                            )}
+                                            onChange={(event) =>
+                                                change(
+                                                    field.key,
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                    ) : (
+                                        <input
+                                            id={field.key}
+                                            aria-label={label}
+                                            className={formInputCls}
+                                            type={
+                                                field.type === "integer"
+                                                    ? "number"
+                                                    : "text"
+                                            }
+                                            autoComplete="off"
+                                            min={field.min}
+                                            max={field.max}
+                                            maxLength={8000}
+                                            value={value}
+                                            disabled={pending || isReset}
+                                            onChange={(event) =>
+                                                change(
+                                                    field.key,
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                    )}
+                                </FormField>
                             </div>
                         </div>
                     );
                 })}
             </div>
-            <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-border bg-canvas py-4">
+
+            {/* Sticky action footer bar */}
+            <div className="sticky bottom-0 flex flex-wrap items-center gap-2.5 border-t border-border-subtle bg-canvas/95 py-3.5 backdrop-blur-sm">
                 <Button
                     type="submit"
                     loading={pending}
@@ -331,7 +382,7 @@ function SettingsForm({ owner, onDirty }) {
                 </Button>
                 <Button
                     type="button"
-                    variant="secondary"
+                    variant="outline"
                     disabled={pending || syncing}
                     onClick={discard}
                 >
@@ -354,7 +405,16 @@ function SettingsForm({ owner, onDirty }) {
                     </Button>
                 )}
                 {notice && (
-                    <span role="status" className="text-caption text-ink-muted">
+                    <span
+                        role="status"
+                        className={`text-caption font-medium ${
+                            notice === "conflict" ||
+                            notice === "saveFailed" ||
+                            notice === "syncFailed"
+                                ? "text-danger-fg"
+                                : "text-success-fg"
+                        }`}
+                    >
                         {t(`admin.runtime.${notice}`)}
                     </span>
                 )}
@@ -362,28 +422,56 @@ function SettingsForm({ owner, onDirty }) {
         </form>
     );
 }
+
 export default function AdminRuntimeSettingsPage() {
     const { t } = useTranslation();
     const [owner, setOwner] = useState(readInitialOwner),
         [dirty, setDirty] = useState(false);
+
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
             <OperationsHeader
                 title={t("admin.runtime.title")}
                 description={t("admin.runtime.description")}
             >
-                <CustomSelect
-                    value={owner}
-                    disabled={dirty}
-                    onChange={setOwner}
-                    options={owners.map((value) => ({
-                        value,
-                        label: t(`admin.runtime.owners.${value}`),
-                    }))}
-                    aria-label={t("admin.runtime.owner")}
-                />
+                <div className="w-44 lg:hidden">
+                    <CustomSelect
+                        size="sm"
+                        value={owner}
+                        disabled={dirty}
+                        onChange={setOwner}
+                        options={owners.map((value) => ({
+                            value,
+                            label: t(`admin.runtime.owners.${value}`),
+                        }))}
+                        aria-label={t("admin.runtime.owner")}
+                    />
+                </div>
             </OperationsHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+
+            {/* Horizontal owner pill bar on desktop */}
+            <div className="hidden shrink-0 items-center gap-1 overflow-x-auto border-b border-border-subtle bg-canvas px-6 py-2.5 lg:flex">
+                {owners.map((value) => {
+                    const active = owner === value;
+                    return (
+                        <button
+                            key={value}
+                            type="button"
+                            disabled={dirty && !active}
+                            onClick={() => setOwner(value)}
+                            className={`h-8 shrink-0 rounded-full px-3 text-caption transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${
+                                active
+                                    ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
+                                    : "font-medium text-ink-muted hover:bg-surface-hover hover:text-ink"
+                            }`}
+                        >
+                            {t(`admin.runtime.owners.${value}`)}
+                        </button>
+                    );
+                })}
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                 <SettingsForm key={owner} owner={owner} onDirty={setDirty} />
             </div>
         </div>

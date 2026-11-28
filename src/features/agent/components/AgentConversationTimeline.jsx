@@ -248,12 +248,11 @@ const AgentConversationTimeline = memo(
                         />
                     ))}
                     {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
+                        if (isReplayedCard(messages, step)) return null;
                         if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
                         if (step.presentationDelivery) {
-                            if(isReplayedCard(messages,step))return null;
                             return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
                         }
-                        if (isReplayedCard(messages, step)) return null;
                         if (step.type === "user")
                             return (
                                 <MessageComponent

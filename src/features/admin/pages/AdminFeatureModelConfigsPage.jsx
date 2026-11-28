@@ -6,6 +6,7 @@ import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";
 import { useToast } from "@shared/hooks/useToast";
 import { isRequestCancelled } from "@api";
 import { adminService, FEATURE_KEYS } from "../services/adminService";
+import { OperationsHeader } from "../components/OperationsUI";
 import FeatureConfigModal from "../components/FeatureConfigModal";
 
 /**
@@ -70,13 +71,15 @@ const AdminFeatureModelConfigsPage = () => {
             );
         }
         return (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex flex-wrap items-center gap-1.5">
                 <span className="rounded-full bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary">
                     {providerName(providerId)}
                 </span>
-                <span className="text-caption font-bold text-ink">{model}</span>
+                <span className="font-mono text-caption font-medium text-ink">
+                    {model}
+                </span>
                 {apiStyle && (
-                    <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink">
+                    <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-muted">
                         {apiStyle}
                     </span>
                 )}
@@ -90,9 +93,14 @@ const AdminFeatureModelConfigsPage = () => {
             title: t("admin.configs.feature"),
             width: "22%",
             render: (config) => (
-                <span className="text-caption font-bold text-ink">
-                    {t(`admin.configs.feature.${config.featureKey}`)}
-                </span>
+                <div className="min-w-0">
+                    <div className="text-caption font-semibold text-ink">
+                        {t(`admin.configs.feature.${config.featureKey}`)}
+                    </div>
+                    <div className="mt-0.5 font-mono text-micro text-ink-faint">
+                        {config.featureKey}
+                    </div>
+                </div>
             ),
         },
         {
@@ -103,7 +111,7 @@ const AdminFeatureModelConfigsPage = () => {
                 <span
                     className={`inline-flex rounded-full px-2 py-0.5 text-micro font-medium ${
                         config.enabled
-                            ? "bg-success-soft text-success"
+                            ? "bg-success-soft text-success-fg"
                             : "bg-surface-muted text-ink-faint"
                     }`}
                 >
@@ -138,8 +146,8 @@ const AdminFeatureModelConfigsPage = () => {
         {
             key: "actions",
             title: t("admin.configs.actions"),
-            width: "12%",
-
+            width: "80px",
+            sticky: "right",
             render: (config) => {
                 const items = [
                     {
@@ -156,25 +164,25 @@ const AdminFeatureModelConfigsPage = () => {
     ];
 
     return (
-        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 sm:p-6">
-            <div className="mb-4 shrink-0">
-                <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
-                    <SlidersHorizontal
-                        className="h-4 w-4 text-ink"
-                        aria-hidden="true"
-                    />
-                    {t("admin.configs.title")}
-                </h1>
-                <p className="mt-1 text-caption text-ink-muted">
-                    {t("admin.configs.subtitle")}
-                </p>
-            </div>
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
+            <OperationsHeader
+                title={t("admin.configs.title")}
+                description={t("admin.configs.subtitle")}
+                reload={loadData}
+                loading={loading}
+            />
 
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
                 <DataTable
                     columns={columns}
                     rows={configs}
                     loading={loading}
+                    rowKey={(row) => row.featureKey}
+                    onRowClick={(config) => {
+                        if (savingId !== config.featureKey) {
+                            setEditingConfig(config);
+                        }
+                    }}
                     emptyTitle={t("admin.configs.empty")}
                     emptyHint={t("admin.configs.emptyHint")}
                     emptyIcon={SlidersHorizontal}

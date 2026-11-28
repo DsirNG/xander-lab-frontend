@@ -77,12 +77,12 @@ function PlaygroundSession({ initialSelection }) {
     </div>;
 
     return <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-canvas px-4 py-4 sm:px-6">
             <div className="min-w-0">
-                <div className="flex items-center gap-2 text-title text-ink"><MessagesSquare className="h-4 w-4" aria-hidden="true" />{t("admin.playground.title")}</div>
+                <div className="text-heading font-semibold tracking-tight text-ink">{t("admin.playground.title")}</div>
                 <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.subtitle")}</div>
             </div>
-            <Button size="sm" variant="ghost" icon={Trash2} disabled={pending || !turns.length} onClick={state.reset}>{t("admin.playground.clear")}</Button>
+            <Button size="sm" variant="outline" icon={Trash2} disabled={pending || !turns.length} onClick={state.reset}>{t("admin.playground.clear")}</Button>
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-row">
             <aside className="max-h-[40dvh] shrink-0 space-y-4 overflow-y-auto border-b border-border bg-surface p-4 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r lg:p-5">

@@ -1,26 +1,33 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
+import { motion, useReducedMotion } from "framer-motion";
 import {
     Brain,
     CalendarClock,
     Library,
     Blocks,
-    ChevronRight,
     FileText,
+    History,
     Image,
     Loader2,
-    PanelLeftClose,
-    PanelLeftOpen,
     PenLine,
     Pin,
     PinOff,
     Plus,
     Search,
+    X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import WorkspaceConversationSearchModal from "./WorkspaceConversationSearchModal";
 import WorkspaceAccountMenu from "./WorkspaceAccountMenu";
 import RenameConversationModal from "./RenameConversationModal";
+
+const FLUID_SPRING = {
+    type: "spring",
+    stiffness: 520,
+    damping: 38,
+    mass: 0.75,
+};
 
 const parseSessionTime = (value) => {
     if (!value) return 0;
@@ -44,12 +51,19 @@ const formatSessionTime = (value) => {
     return `${date.getMonth() + 1}/${date.getDate()}`;
 };
 
+const isMacPlatform = () =>
+    typeof navigator !== "undefined" &&
+    /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
+
 const SessionRow = ({
     session,
     active,
+    hovered,
+    onHoverStart,
     onSelect,
     onTogglePin,
     onRename,
+    reduceMotion,
     t,
 }) => {
     const pinned = Number(session.isPinned) === 1;
@@ -59,61 +73,92 @@ const SessionRow = ({
 
     return (
         <div
-            className={`group flex min-w-0 items-center rounded-lg transition-colors ${
-                active ? "bg-surface-muted" : "hover:bg-surface-muted"
+            onMouseEnter={onHoverStart}
+            className={`group relative flex min-w-0 items-center rounded-xl transition-colors duration-150 ${
+                active
+                    ? "sidebar-pill-active bg-surface-muted text-ink"
+                    : "border border-transparent text-ink-secondary hover:text-ink"
             }`}
         >
+            {hovered && !active ? (
+                <motion.span
+                    layoutId="workspace-session-hover-pill"
+                    aria-hidden="true"
+                    transition={reduceMotion ? { duration: 0 } : FLUID_SPRING}
+                    className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
+                />
+            ) : null}
+
+            {active ? (
+                <motion.span
+                    layoutId="workspace-session-active-bar"
+                    aria-hidden="true"
+                    transition={reduceMotion ? { duration: 0 } : FLUID_SPRING}
+                    className="pointer-events-none absolute left-1 top-1/2 z-10 h-3.5 w-[2.5px] -translate-y-1/2 rounded-full bg-brand"
+                />
+            ) : null}
+
             <button
                 type="button"
                 onClick={() => onSelect(session.id)}
-                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+                className="relative z-10 flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left transition-transform duration-100 active:scale-[0.99]"
             >
-                <span className="grid h-3 w-3 shrink-0 place-items-center">
-                    {running || unread ? (
-                        <span className="h-2 w-2 rounded-full bg-ink" />
-                    ) : null}
-                </span>
+                {running || unread ? (
+                    <span
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full bg-brand ${
+                            running ? "animate-pulse" : ""
+                        }`}
+                    />
+                ) : pinned ? (
+                    <Pin
+                        className="h-3 w-3 shrink-0 -rotate-12 text-ink-faint"
+                        aria-hidden="true"
+                    />
+                ) : null}
                 <span
                     className={`min-w-0 flex-1 truncate text-caption ${
-                        active ? "font-semibold text-ink" : "text-ink"
+                        active ? "font-semibold text-ink" : "font-normal"
                     }`}
                 >
                     {title}
                 </span>
-                <span className="shrink-0 text-micro text-ink-faint">
+                <span className="shrink-0 text-micro tabular-nums text-ink-faint transition-opacity duration-150 lg:group-hover:opacity-0 lg:group-focus-within:opacity-0">
                     {formatSessionTime(session.updatedAt || session.createdAt)}
                 </span>
             </button>
-            <button
-                type="button"
-                onClick={() => onTogglePin(session.id, !pinned)}
-                className="mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-canvas hover:text-ink lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 focus-visible:opacity-100"
-                title={
-                    pinned
-                        ? t("workspace.agent.unpin", "取消置顶")
-                        : t("workspace.agent.pin", "置顶")
-                }
-                aria-label={
-                    pinned
-                        ? t("workspace.agent.unpin", "取消置顶")
-                        : t("workspace.agent.pin", "置顶")
-                }
-            >
-                {pinned ? (
-                    <PinOff className="h-3 w-3" aria-hidden="true" />
-                ) : (
-                    <Pin className="h-3 w-3" aria-hidden="true" />
-                )}
-            </button>
-            <button
-                type="button"
-                onClick={() => onRename(session)}
-                aria-label={t("webAccount.rename")}
-                title={t("webAccount.rename")}
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-control text-ink-muted hover:bg-border hover:text-ink"
-            >
-                <PenLine className="h-3 w-3" aria-hidden="true" />
-            </button>
+
+            <div className="relative z-20 flex shrink-0 items-center gap-0.5 pr-1 lg:pointer-events-none lg:absolute lg:right-1.5 lg:top-1/2 lg:-translate-y-1/2 lg:rounded-lg lg:border lg:border-border-subtle lg:bg-surface-elevated/95 lg:p-0.5 lg:shadow-subtle lg:backdrop-blur-sm lg:opacity-0 lg:transition-all lg:duration-150 lg:group-hover:pointer-events-auto lg:group-hover:opacity-100 lg:group-focus-within:pointer-events-auto lg:group-focus-within:opacity-100">
+                <button
+                    type="button"
+                    onClick={() => onTogglePin(session.id, !pinned)}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                    title={
+                        pinned
+                            ? t("workspace.agent.unpin", "取消置顶")
+                            : t("workspace.agent.pin", "置顶")
+                    }
+                    aria-label={
+                        pinned
+                            ? t("workspace.agent.unpin", "取消置顶")
+                            : t("workspace.agent.pin", "置顶")
+                    }
+                >
+                    {pinned ? (
+                        <PinOff className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                        <Pin className="h-3 w-3" aria-hidden="true" />
+                    )}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onRename(session)}
+                    aria-label={t("webAccount.rename")}
+                    title={t("webAccount.rename")}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                >
+                    <PenLine className="h-3 w-3" aria-hidden="true" />
+                </button>
+            </div>
         </div>
     );
 };
@@ -130,9 +175,12 @@ SessionRow.propTypes = {
         updatedAt: PropTypes.string,
     }).isRequired,
     active: PropTypes.bool.isRequired,
+    hovered: PropTypes.bool,
+    onHoverStart: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
     onTogglePin: PropTypes.func.isRequired,
     onRename: PropTypes.func,
+    reduceMotion: PropTypes.bool,
     t: PropTypes.func.isRequired,
 };
 
@@ -156,18 +204,18 @@ const WorkspaceSidebar = ({
     onRenameConversation,
 }) => {
     const { t } = useTranslation();
+    const reduceMotion = useReducedMotion();
     const sidebarInstanceId = useId();
-    const [historyOpen, setHistoryOpen] = useState(true);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [historyPinned, setHistoryPinned] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [renaming, setRenaming] = useState(null);
-    const [collapsed, setCollapsed] = useState(false);
+    const [hoveredNav, setHoveredNav] = useState(null);
+    const [hoveredSessionId, setHoveredSessionId] = useState(null);
     const sessionListRef = useRef(null);
     const loadMoreSentinelRef = useRef(null);
-    const sidebarToggleLabel = t(
-        collapsed
-            ? "workspace.agent.expandSidebar"
-            : "workspace.agent.collapseSidebar",
-    );
+    const shortcutLabel = useMemo(() => (isMacPlatform() ? "⌘K" : "Ctrl K"), []);
+
     const openSearch = (event) => {
         if (import.meta.env.DEV) {
             console.debug("[ConversationSearch] open-click", {
@@ -179,66 +227,32 @@ const WorkspaceSidebar = ({
         }
         setSearchOpen(true);
     };
-    const collapseSidebarButton = (
-        <button
-            type="button"
-            onClick={() => setCollapsed(true)}
-            aria-label={t("workspace.agent.collapseSidebar")}
-            title={t("workspace.agent.collapseSidebar")}
-            className="group/sidebar-toggle relative grid h-10 w-10 shrink-0 place-items-center rounded-control text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-        >
-            <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            <span
-                aria-hidden="true"
-                className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-3 py-2 text-caption font-medium text-canvas opacity-0  transition-opacity group-hover/sidebar-toggle:opacity-100 group-focus-visible/sidebar-toggle:opacity-100"
-            >
-                {t("workspace.agent.collapseSidebar")}
-            </span>
-        </button>
-    );
-    const collapsedLogoButton = (
-        <button
-            type="button"
-            onClick={() => setCollapsed(false)}
-            aria-label={sidebarToggleLabel}
-            title={sidebarToggleLabel}
-            className="group/logo relative grid h-7 w-7 shrink-0 place-items-center rounded-[6px]"
-        >
-            <img
-                src="/assets/workspace/workspace-logo.png"
-                alt="DinQor"
-                className="h-7 w-7 rounded-[6px] object-contain transition-opacity duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0"
-            />
-            <span className="absolute inset-0 grid place-items-center text-ink opacity-0 transition-opacity duration-150 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100">
-                <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
-            </span>
-        </button>
-    );
+
+    // Global Cmd/Ctrl+K search shortcut & Escape to dismiss floating history card.
+    useEffect(() => {
+        const handleKeyDown = (event) => {
+            if (
+                (event.metaKey || event.ctrlKey) &&
+                event.key.toLowerCase() === "k"
+            ) {
+                event.preventDefault();
+                setSearchOpen((current) => !current);
+                return;
+            }
+            if (event.key === "Escape" && historyOpen && !historyPinned) {
+                setHistoryOpen(false);
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [historyOpen, historyPinned]);
+
     const isViewActive = (view) => activeView === view;
     const chatIsActive = activeView === null && !activeConversationId;
     const newConversationClass = chatIsActive
-        ? "bg-surface-muted font-semibold text-ink"
-        : "text-ink-secondary hover:bg-surface-muted hover:text-ink";
-    const linkClass = (view) => {
-        const active = isViewActive(view);
-        return `group/nav relative flex h-11 items-center text-body transition-colors duration-200 ${
-            collapsed
-                ? "h-11 w-11 justify-center rounded-control"
-                : "w-full gap-3 rounded-control px-3"
-        } ${
-            active
-                ? "bg-surface-muted font-semibold text-ink"
-                : "text-ink-secondary hover:bg-surface-muted hover:text-ink"
-        }`;
-    };
-    const navIconClass = (view) => {
-        const active = isViewActive(view);
-        return `grid shrink-0 place-items-center ${
-            collapsed
-                ? "h-9 w-9"
-                : `h-8 w-8 rounded-lg transition-colors ${active ? "" : "group-hover/nav:bg-surface-muted"}`
-        }`;
-    };
+        ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
+        : "border border-transparent font-medium text-ink-secondary hover:text-ink";
+
     const primaryItems = [
         {
             view: "articles",
@@ -267,7 +281,7 @@ const WorkspaceSidebar = ({
         { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
     ];
 
-    const { pinnedSessions, recentSessions } = useMemo(() => {
+    const { pinnedSessions, recentSessions, hasRunningSession } = useMemo(() => {
         const sorted = [...(sessions || [])].sort((a, b) => {
             const timeDifference =
                 parseSessionTime(b.updatedAt || b.createdAt) -
@@ -280,6 +294,9 @@ const WorkspaceSidebar = ({
             ),
             recentSessions: sorted.filter(
                 (session) => Number(session.isPinned) !== 1,
+            ),
+            hasRunningSession: sorted.some(
+                (session) => session.status === "running",
             ),
         };
     }, [sessions]);
@@ -316,359 +333,245 @@ const WorkspaceSidebar = ({
         sessions.length,
     ]);
 
-    return (
-        <>
-            <aside
-                className={`hidden h-full min-h-0 shrink-0 flex-col rounded-panel border border-border bg-canvas transition-[width,padding] duration-200 motion-reduce:transition-none lg:flex ${collapsed ? "w-16 px-2 py-2" : "w-64 px-2 py-2"}`}
-                aria-label="DinQor Agent"
-            >
-                <div
-                    className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}
-                >
-                    <div className="flex min-w-0 items-center gap-3">
-                        {collapsed ? collapsedLogoButton : null}
-                        {!collapsed ? (
-                            <span className="min-w-0">
-                                <span className="block truncate text-title font-semibold text-ink">
-                                    DinQor
-                                </span>
-                            </span>
-                        ) : null}
-                    </div>
-                    {!collapsed ? (
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={openSearch}
-                                className="grid h-10 w-10 place-items-center rounded-control text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-                                title={t(
-                                    "workspace.agent.searchPlaceholder",
-                                    "搜索对话",
-                                )}
-                                aria-label={t(
-                                    "workspace.agent.searchPlaceholder",
-                                    "搜索对话",
-                                )}
-                            >
-                                <Search
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                />
-                            </button>
-                            {collapseSidebarButton}
-                        </div>
-                    ) : null}
-                </div>
+    const handleSelectSession = (sessionId) => {
+        onSelectConversation(sessionId);
+        if (!historyPinned) setHistoryOpen(false);
+    };
 
-                {collapsed ? (
-                    <div className="mt-2 flex flex-col items-center gap-1">
-                        <button
-                            type="button"
-                            onClick={onNewConversation}
-                            className={`grid h-10 w-10 place-items-center rounded-control transition-colors ${newConversationClass}`}
-                            title={t(
-                                "workspace.agent.newConversation",
-                                "新建对话",
-                            )}
-                            aria-label={t(
-                                "workspace.agent.newConversation",
-                                "新建对话",
-                            )}
-                        >
-                            <Plus className="h-5 w-5" aria-hidden="true" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={openSearch}
-                            className="grid h-10 w-10 place-items-center rounded-control text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
-                            title={t(
-                                "workspace.agent.searchPlaceholder",
-                                "搜索对话",
-                            )}
-                            aria-label={t(
-                                "workspace.agent.searchPlaceholder",
-                                "搜索对话",
-                            )}
-                        >
-                            <Search className="h-5 w-5" aria-hidden="true" />
-                        </button>
-                    </div>
+    const handleNewChat = () => {
+        onNewConversation();
+        if (!historyPinned) setHistoryOpen(false);
+    };
+
+    const renderIslandNavItem = ({ view, icon: Icon, label }) => {
+        const active = isViewActive(view);
+        const hovered = hoveredNav === view;
+        return (
+            <button
+                key={view}
+                type="button"
+                onClick={() => onSelectView(view)}
+                onMouseEnter={() => setHoveredNav(view)}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+                className={`group/nav relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-caption transition-all duration-150 active:scale-[0.97] xl:px-3 ${
+                    active
+                        ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
+                        : "border border-transparent font-medium text-ink-secondary hover:text-ink"
+                }`}
+            >
+                {hovered && !active ? (
+                    <motion.span
+                        layoutId="workspace-island-hover-pill"
+                        aria-hidden="true"
+                        transition={
+                            reduceMotion ? { duration: 0 } : FLUID_SPRING
+                        }
+                        className="pointer-events-none absolute inset-0 rounded-full bg-surface-hover"
+                    />
                 ) : null}
 
-                <div
-                    className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${collapsed ? "mt-2 items-center" : "mt-4"}`}
-                >
-                    {!collapsed ? (
-                        <button
-                            type="button"
-                            onClick={onNewConversation}
-                            aria-label={t(
-                                "workspace.agent.newConversation",
-                                "新建对话",
-                            )}
-                            aria-current={chatIsActive ? "page" : undefined}
-                            className={`group/new-conversation flex h-11 w-full items-center gap-3 rounded-control px-3 text-body transition-colors ${newConversationClass}`}
-                        >
+                <Icon
+                    className={`relative z-10 h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                        active
+                            ? "text-ink"
+                            : "text-ink-muted group-hover/nav:scale-110 group-hover/nav:text-ink"
+                    }`}
+                    aria-hidden="true"
+                />
+                <span className="relative z-10 whitespace-nowrap">{label}</span>
+
+                {active ? (
+                    <motion.span
+                        layoutId="workspace-island-active-dot"
+                        aria-hidden="true"
+                        transition={
+                            reduceMotion ? { duration: 0 } : FLUID_SPRING
+                        }
+                        className="pointer-events-none absolute -bottom-[1px] left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-brand"
+                    />
+                ) : null}
+            </button>
+        );
+    };
+
+    const totalSessions = pinnedSessions.length + recentSessions.length;
+
+    return (
+        <>
+            {/* Desktop Borderless Spatial Top Bar: Quiet edges + Single Hero Dynamic Island */}
+            <header
+                aria-label="DinQor Agent"
+                className="relative z-[var(--z-sticky,10)] hidden h-16 shrink-0 items-center justify-between gap-4 bg-canvas px-5 lg:flex"
+            >
+                {/* Left quiet anchor: Brand + History toggle (no heavy pill border) */}
+                <div className="flex shrink-0 items-center gap-1">
+                    <button
+                        type="button"
+                        onClick={handleNewChat}
+                        className="flex h-9 items-center gap-2 rounded-full px-2 text-left transition-colors hover:bg-surface-hover"
+                        title="DinQor"
+                    >
+                        <img
+                            src="/assets/workspace/workspace-logo.png"
+                            alt=""
+                            className="h-5 w-5 rounded-[5px] object-contain"
+                        />
+                        <span className="text-body font-semibold tracking-tight text-ink">
+                            DinQor
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setHistoryOpen((open) => !open)}
+                        aria-expanded={historyOpen}
+                        aria-label={t("blog.agentChat.recentChats")}
+                        title={t("blog.agentChat.recentChats")}
+                        className={`relative flex h-8 items-center gap-1.5 rounded-full px-2.5 text-caption font-medium transition-all duration-150 active:scale-[0.96] ${
+                            historyOpen
+                                ? "bg-surface-muted text-ink"
+                                : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                        }`}
+                    >
+                        <History className="h-3.5 w-3.5" aria-hidden="true" />
+                        {totalSessions > 0 ? (
+                            <span className="text-micro tabular-nums">
+                                {totalSessions}
+                            </span>
+                        ) : null}
+                        {hasRunningSession ? (
                             <span
-                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors ${chatIsActive ? "" : "group-hover/new-conversation:bg-surface-muted"}`}
-                            >
-                                <Plus className="h-4 w-4" aria-hidden="true" />
-                            </span>
-                            <span>
-                                {t(
-                                    "workspace.agent.newConversation",
-                                    "新建对话",
-                                )}
-                            </span>
-                        </button>
-                    ) : null}
+                                className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
+                                aria-hidden="true"
+                            />
+                        ) : null}
+                    </button>
+                </div>
+
+                {/* Center Hero: Single Floating Dynamic Pill Island (zero scrollbars, full rounded caps) */}
+                <div
+                    onMouseLeave={() => setHoveredNav(null)}
+                    className="spatial-island flex h-10 shrink-0 items-center gap-0.5 overflow-visible rounded-full p-1"
+                >
+                    <button
+                        type="button"
+                        onClick={handleNewChat}
+                        onMouseEnter={() => setHoveredNav("__new__")}
+                        aria-label={t(
+                            "workspace.agent.newConversation",
+                            "新建对话",
+                        )}
+                        aria-current={chatIsActive ? "page" : undefined}
+                        className={`group/new-chat relative flex h-8 shrink-0 items-center gap-1.5 rounded-full pl-2 pr-3 text-caption transition-all duration-150 active:scale-[0.97] ${newConversationClass}`}
+                    >
+                        {hoveredNav === "__new__" && !chatIsActive ? (
+                            <motion.span
+                                layoutId="workspace-island-hover-pill"
+                                aria-hidden="true"
+                                transition={
+                                    reduceMotion ? { duration: 0 } : FLUID_SPRING
+                                }
+                                className="pointer-events-none absolute inset-0 rounded-full bg-surface-hover"
+                            />
+                        ) : null}
+                        <span
+                            className={`relative z-10 grid h-5 w-5 shrink-0 place-items-center rounded-full transition-all duration-200 ${
+                                chatIsActive
+                                    ? "bg-brand text-brand-contrast"
+                                    : "bg-surface-muted text-ink-secondary group-hover/new-chat:bg-brand group-hover/new-chat:text-brand-contrast"
+                            }`}
+                        >
+                            <Plus
+                                className="h-3 w-3 transition-transform duration-200 group-hover/new-chat:rotate-90"
+                                aria-hidden="true"
+                            />
+                        </span>
+                        <span className="relative z-10 whitespace-nowrap">
+                            {t("workspace.agent.newConversation", "新建对话")}
+                        </span>
+                    </button>
+
+                    <span
+                        className="mx-1 h-4 w-px shrink-0 bg-border"
+                        aria-hidden="true"
+                    />
 
                     <nav
-                        className={`flex w-full shrink-0 flex-col ${collapsed ? "mt-2 items-center gap-1" : "mt-4 gap-1"}`}
                         aria-label={t("workspace.agent.tools")}
+                        className="flex shrink-0 items-center gap-0.5"
                     >
-                        {!collapsed ? (
-                            <div className="mb-1 px-3 pt-1 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">
-                                {t("workspace.agent.workspaceNav")}
-                            </div>
-                        ) : null}
-                        {primaryItems.map(({ view, icon: Icon, label }) => (
-                            <button
-                                key={view}
-                                type="button"
-                                onClick={() => onSelectView(view)}
-                                className={linkClass(view)}
-                                title={collapsed ? label : undefined}
-                                aria-label={label}
-                                aria-current={
-                                    isViewActive(view) ? "page" : undefined
-                                }
-                            >
-                                <span className={navIconClass(view)}>
-                                    <Icon
-                                        className={
-                                            collapsed ? "h-5 w-5" : "h-4 w-4"
-                                        }
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                {!collapsed ? <span>{label}</span> : null}
-                            </button>
-                        ))}
-                        <div
-                            className={`my-1 border-t border-border ${collapsed ? "w-9" : "mx-2"}`}
+                        {primaryItems.map(renderIslandNavItem)}
+                        <span
+                            className="mx-1 h-4 w-px shrink-0 bg-border"
+                            aria-hidden="true"
                         />
-                        {!collapsed ? (
-                            <div className="mb-1 px-3 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">
-                                {t("workspace.agent.tools")}
-                            </div>
-                        ) : null}
-                        {utilityItems.map(({ view, icon: Icon, label }) => (
-                            <button
-                                key={view}
-                                type="button"
-                                onClick={() => onSelectView(view)}
-                                className={linkClass(view)}
-                                title={collapsed ? label : undefined}
-                                aria-label={label}
-                                aria-current={
-                                    isViewActive(view) ? "page" : undefined
-                                }
-                            >
-                                <span className={navIconClass(view)}>
-                                    <Icon
-                                        className={
-                                            collapsed ? "h-5 w-5" : "h-4 w-4"
-                                        }
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                {!collapsed ? <span>{label}</span> : null}
-                            </button>
-                        ))}
+                        {utilityItems.map(renderIslandNavItem)}
                     </nav>
+                </div>
 
-                    {!collapsed ? (
+                {/* Right quiet utilities: Clean Search trigger + Account menu */}
+                <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={openSearch}
+                        className="group/search flex h-9 items-center gap-2 rounded-full px-2.5 text-caption text-ink-muted transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-[0.96]"
+                        title={`${t("workspace.agent.searchPlaceholder", "搜索对话")} (${shortcutLabel})`}
+                        aria-label={t(
+                            "workspace.agent.searchPlaceholder",
+                            "搜索对话",
+                        )}
+                    >
+                        <Search className="h-4 w-4" aria-hidden="true" />
+                        <span className="hidden rounded-md border border-border bg-surface-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-ink-secondary transition-colors group-hover/search:text-ink xl:inline">
+                            {shortcutLabel}
+                        </span>
+                    </button>
+
+                    <WorkspaceAccountMenu
+                        userInfo={userInfo}
+                        onOpenSettings={onOpenSettings}
+                        placement="bottom"
+                    />
+                </div>
+            </header>
+
+            {/* Mobile top bar */}
+            <div className="flex shrink-0 flex-col border-b border-border bg-canvas px-3 py-2 lg:hidden">
+                <div className="flex h-9 items-center justify-between">
+                    <div className="flex min-w-0 items-center gap-1.5">
                         <button
                             type="button"
                             onClick={() => setHistoryOpen((open) => !open)}
                             aria-expanded={historyOpen}
-                            className="mt-3 flex items-center justify-between border-t border-border px-2 pt-3 text-caption text-ink-muted"
+                            aria-label={t("blog.agentChat.recentChats")}
+                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-colors ${
+                                historyOpen
+                                    ? "bg-surface-muted text-ink"
+                                    : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                            }`}
                         >
-                            {t("blog.agentChat.recentChats")}
-                            <ChevronRight
-                                className={`h-3.5 w-3.5 transition-transform ${historyOpen ? "rotate-90" : ""}`}
-                            />
+                            <History className="h-4 w-4" aria-hidden="true" />
                         </button>
-                    ) : null}
-                    <div
-                        hidden={!historyOpen || collapsed}
-                        ref={sessionListRef}
-                        className="mt-2 min-h-24 flex-1 overflow-y-auto"
-                    >
-                        <div className="px-2 text-caption font-semibold text-ink-muted">
-                            {t("workspace.agent.groups.pinned", "置顶")}
-                        </div>
-                        <div className="mt-2 space-y-1">
-                            {pinnedSessions.length ? (
-                                pinnedSessions.map((session) => (
-                                    <SessionRow
-                                        key={session.id}
-                                        session={session}
-                                        active={
-                                            activeView === null &&
-                                            String(activeConversationId) ===
-                                                String(session.id)
-                                        }
-                                        onSelect={onSelectConversation}
-                                        onTogglePin={onTogglePin}
-                                        onRename={setRenaming}
-                                        t={t}
-                                    />
-                                ))
-                            ) : (
-                                <div className="px-2 py-1 text-micro text-ink-faint">
-                                    {t(
-                                        "workspace.agent.noPinned",
-                                        "暂无置顶对话",
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="mt-5 px-2">
-                            <span className="text-caption font-semibold text-ink-muted">
-                                {t("workspace.agent.groups.recent", "最近")}
-                            </span>
-                        </div>
-                        <div className="mt-2 space-y-1">
-                            {recentSessions.length ? (
-                                recentSessions.map((session) => (
-                                    <SessionRow
-                                        key={session.id}
-                                        session={session}
-                                        active={
-                                            activeView === null &&
-                                            String(activeConversationId) ===
-                                                String(session.id)
-                                        }
-                                        onSelect={onSelectConversation}
-                                        onTogglePin={onTogglePin}
-                                        onRename={setRenaming}
-                                        t={t}
-                                    />
-                                ))
-                            ) : sessionsLoadError && sessions.length === 0 ? (
-                                <button
-                                    type="button"
-                                    onClick={() => onLoadSessions?.()}
-                                    className="w-full px-2 py-1 text-left text-micro text-ink hover:underline"
-                                >
-                                    {t(
-                                        "workspace.agent.loadSessionsFailed",
-                                        "加载失败，点击重试",
-                                    )}
-                                </button>
-                            ) : sessionsLoading && sessions.length === 0 ? (
-                                <div className="flex items-center gap-2 px-2 py-1 text-micro text-ink-muted">
-                                    <Loader2
-                                        className="h-3.5 w-3.5 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                    {t(
-                                        "workspace.agent.loadingSessions",
-                                        "正在加载对话…",
-                                    )}
-                                </div>
-                            ) : (
-                                <div className="px-2 py-1 text-micro text-ink-faint">
-                                    {t(
-                                        "workspace.agent.noConversations",
-                                        "暂无会话",
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        <div
-                            ref={loadMoreSentinelRef}
-                            className="flex min-h-10 items-center justify-center px-2"
-                        >
-                            {sessionsLoadingMore ? (
-                                <span className="flex items-center gap-2 text-micro text-ink-muted">
-                                    <Loader2
-                                        className="h-3.5 w-3.5 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                    {t(
-                                        "workspace.agent.loadingSessions",
-                                        "正在加载对话…",
-                                    )}
-                                </span>
-                            ) : sessionsLoadMoreError ? (
-                                <button
-                                    type="button"
-                                    onClick={onLoadMoreSessions}
-                                    className="text-micro text-ink hover:underline"
-                                >
-                                    {t(
-                                        "workspace.agent.loadSessionsFailed",
-                                        "加载失败，点击重试",
-                                    )}
-                                </button>
-                            ) : sessionsHasMore ? (
-                                <button
-                                    type="button"
-                                    onClick={onLoadMoreSessions}
-                                    className="text-micro text-ink-muted hover:text-ink"
-                                >
-                                    {t(
-                                        "workspace.agent.loadMoreSessions",
-                                        "加载更多对话",
-                                    )}
-                                </button>
-                            ) : null}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="mt-3">
-                    <WorkspaceAccountMenu
-                        userInfo={userInfo}
-                        onOpenSettings={onOpenSettings}
-                        collapsed={collapsed}
-                    />
-                </div>
-                {renaming ? (
-                    <RenameConversationModal
-                        key={renaming.id}
-                        session={renaming}
-                        onClose={() => setRenaming(null)}
-                        onSave={onRenameConversation}
-                    />
-                ) : null}
-                <WorkspaceConversationSearchModal
-                    open={searchOpen}
-                    onClose={() => setSearchOpen(false)}
-                    onSelect={onSelectConversation}
-                />
-            </aside>
-            <div className="flex shrink-0 flex-col border-b border-border bg-canvas px-3 py-2 lg:hidden">
-                <div className="flex h-9 items-center justify-between">
-                    <div className="flex min-w-0 items-center gap-2">
-                        <img
-                            src="/assets/workspace/workspace-logo.png"
-                            alt="DinQor"
-                            className="h-7 w-7 rounded-[6px] object-contain"
-                        />
+                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-border bg-surface-elevated">
+                            <img
+                                src="/assets/workspace/workspace-logo.png"
+                                alt="DinQor"
+                                className="h-4 w-4 rounded-[3px] object-contain"
+                            />
+                        </span>
                         <span className="truncate text-caption font-semibold text-ink">
-                            DinQor Agent
+                            DinQor
                         </span>
                     </div>
                     <div className="flex items-center gap-1">
                         <button
                             type="button"
-                            onClick={onNewConversation}
-                            className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${newConversationClass}`}
+                            onClick={handleNewChat}
+                            className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${
+                                chatIsActive
+                                    ? "bg-surface-muted text-ink"
+                                    : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                            }`}
                             aria-label={t("workspace.agent.newConversation")}
                             aria-current={chatIsActive ? "page" : undefined}
                         >
@@ -677,7 +580,7 @@ const WorkspaceSidebar = ({
                         <button
                             type="button"
                             onClick={openSearch}
-                            className="grid h-8 w-8 place-items-center rounded-lg text-ink-muted hover:bg-surface-muted"
+                            className="grid h-8 w-8 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                             aria-label={t("workspace.agent.searchPlaceholder")}
                         >
                             <Search className="h-4 w-4" />
@@ -705,7 +608,11 @@ const WorkspaceSidebar = ({
                                     type="button"
                                     onClick={() => onSelectView(view)}
                                     aria-current={active ? "page" : undefined}
-                                    className={`flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-micro transition-colors ${active ? "bg-surface-muted font-semibold text-ink" : "text-ink-muted hover:bg-surface-muted hover:text-ink"}`}
+                                    className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors ${
+                                        active
+                                            ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
+                                            : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                                    }`}
                                 >
                                     <Icon
                                         className="h-3.5 w-3.5"
@@ -718,6 +625,255 @@ const WorkspaceSidebar = ({
                     )}
                 </nav>
             </div>
+
+            {/* Transparent click-away layer when floating glass history card is unpinned */}
+            {historyOpen && !historyPinned ? (
+                <div
+                    aria-hidden="true"
+                    onClick={() => setHistoryOpen(false)}
+                    className="fixed inset-0 z-[calc(var(--z-drawer,900)-1)] bg-scrim/35 lg:bg-transparent"
+                />
+            ) : null}
+
+            {/* Floating Glass History Card (Left suspended glass card, pinnable) */}
+            <aside
+                aria-label={t("blog.agentChat.recentChats")}
+                aria-hidden={!historyOpen}
+                className={`spatial-glass-card fixed bottom-3 left-3 top-[66px] z-[var(--z-drawer,900)] flex w-72 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-panel transition-all duration-200 ease-out motion-reduce:transition-none lg:top-[64px] ${
+                    historyOpen
+                        ? "pointer-events-auto translate-x-0 scale-100 opacity-100"
+                        : "pointer-events-none -translate-x-4 scale-[0.98] opacity-0"
+                }`}
+            >
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3.5 py-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-caption font-semibold text-ink">
+                            {t("blog.agentChat.recentChats")}
+                        </span>
+                        {totalSessions > 0 ? (
+                            <span className="rounded-full bg-surface-muted px-1.5 py-[1px] text-[10px] font-medium tabular-nums text-ink-muted">
+                                {totalSessions}
+                            </span>
+                        ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                            type="button"
+                            onClick={openSearch}
+                            className="grid h-7 w-7 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                            title={t(
+                                "workspace.agent.searchPlaceholder",
+                                "搜索对话",
+                            )}
+                            aria-label={t(
+                                "workspace.agent.searchPlaceholder",
+                                "搜索对话",
+                            )}
+                        >
+                            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setHistoryPinned((pinned) => !pinned)}
+                            aria-pressed={historyPinned}
+                            className={`hidden h-7 w-7 place-items-center rounded-lg transition-colors lg:grid ${
+                                historyPinned
+                                    ? "bg-surface-muted text-ink"
+                                    : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                            }`}
+                            title={
+                                historyPinned
+                                    ? t("workspace.agent.unpin", "取消置顶")
+                                    : t("workspace.agent.pin", "置顶")
+                            }
+                            aria-label={
+                                historyPinned
+                                    ? t("workspace.agent.unpin", "取消置顶")
+                                    : t("workspace.agent.pin", "置顶")
+                            }
+                        >
+                            {historyPinned ? (
+                                <PinOff
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <Pin
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                />
+                            )}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setHistoryPinned(false);
+                                setHistoryOpen(false);
+                            }}
+                            className="grid h-7 w-7 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                            aria-label={t("common.aria.close", "Close")}
+                            title={t("common.aria.close", "Close")}
+                        >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    ref={sessionListRef}
+                    onMouseLeave={() => setHoveredSessionId(null)}
+                    className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2 py-2.5"
+                >
+                    {pinnedSessions.length > 0 ? (
+                        <div className="mb-3">
+                            <div className="mb-1 px-2.5 text-micro font-medium text-ink-faint">
+                                {t("workspace.agent.groups.pinned", "置顶")}
+                            </div>
+                            <div className="space-y-0.5">
+                                {pinnedSessions.map((session) => (
+                                    <SessionRow
+                                        key={session.id}
+                                        session={session}
+                                        active={
+                                            activeView === null &&
+                                            String(activeConversationId) ===
+                                                String(session.id)
+                                        }
+                                        hovered={
+                                            String(hoveredSessionId) ===
+                                            String(session.id)
+                                        }
+                                        onHoverStart={() =>
+                                            setHoveredSessionId(session.id)
+                                        }
+                                        onSelect={handleSelectSession}
+                                        onTogglePin={onTogglePin}
+                                        onRename={setRenaming}
+                                        reduceMotion={reduceMotion}
+                                        t={t}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    ) : null}
+
+                    <div>
+                        <div className="mb-1 px-2.5 text-micro font-medium text-ink-faint">
+                            {t("workspace.agent.groups.recent", "最近")}
+                        </div>
+                        <div className="space-y-0.5">
+                            {recentSessions.length ? (
+                                recentSessions.map((session) => (
+                                    <SessionRow
+                                        key={session.id}
+                                        session={session}
+                                        active={
+                                            activeView === null &&
+                                            String(activeConversationId) ===
+                                                String(session.id)
+                                        }
+                                        hovered={
+                                            String(hoveredSessionId) ===
+                                            String(session.id)
+                                        }
+                                        onHoverStart={() =>
+                                            setHoveredSessionId(session.id)
+                                        }
+                                        onSelect={handleSelectSession}
+                                        onTogglePin={onTogglePin}
+                                        onRename={setRenaming}
+                                        reduceMotion={reduceMotion}
+                                        t={t}
+                                    />
+                                ))
+                            ) : sessionsLoadError && sessions.length === 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onLoadSessions?.()}
+                                    className="w-full rounded-lg px-2.5 py-1.5 text-left text-micro text-ink hover:bg-surface-hover"
+                                >
+                                    {t(
+                                        "workspace.agent.loadSessionsFailed",
+                                        "加载失败，点击重试",
+                                    )}
+                                </button>
+                            ) : sessionsLoading && sessions.length === 0 ? (
+                                <div className="flex items-center gap-2 px-2.5 py-1.5 text-micro text-ink-muted">
+                                    <Loader2
+                                        className="h-3.5 w-3.5 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                    {t(
+                                        "workspace.agent.loadingSessions",
+                                        "正在加载对话…",
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="px-2.5 py-1.5 text-micro text-ink-faint">
+                                    {t(
+                                        "workspace.agent.noConversations",
+                                        "暂无会话",
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div
+                        ref={loadMoreSentinelRef}
+                        className="flex min-h-8 items-center justify-center px-2"
+                    >
+                        {sessionsLoadingMore ? (
+                            <span className="flex items-center gap-2 text-micro text-ink-muted">
+                                <Loader2
+                                    className="h-3.5 w-3.5 animate-spin"
+                                    aria-hidden="true"
+                                />
+                                {t(
+                                    "workspace.agent.loadingSessions",
+                                    "正在加载对话…",
+                                )}
+                            </span>
+                        ) : sessionsLoadMoreError ? (
+                            <button
+                                type="button"
+                                onClick={onLoadMoreSessions}
+                                className="text-micro text-ink hover:underline"
+                            >
+                                {t(
+                                    "workspace.agent.loadSessionsFailed",
+                                    "加载失败，点击重试",
+                                )}
+                            </button>
+                        ) : sessionsHasMore ? (
+                            <button
+                                type="button"
+                                onClick={onLoadMoreSessions}
+                                className="rounded-full px-2.5 py-1 text-micro text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                            >
+                                {t(
+                                    "workspace.agent.loadMoreSessions",
+                                    "加载更多对话",
+                                )}
+                            </button>
+                        ) : null}
+                    </div>
+                </div>
+            </aside>
+
+            {renaming ? (
+                <RenameConversationModal
+                    key={renaming.id}
+                    session={renaming}
+                    onClose={() => setRenaming(null)}
+                    onSave={onRenameConversation}
+                />
+            ) : null}
+            <WorkspaceConversationSearchModal
+                open={searchOpen}
+                onClose={() => setSearchOpen(false)}
+                onSelect={handleSelectSession}
+            />
         </>
     );
 };

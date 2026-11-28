@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check } from "lucide-react";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
 import Button from "@shared/ui/primitives/Button";
 import TimezoneSelect from "@shared/ui/forms/TimezoneSelect";
 import TimeInput from "@shared/ui/forms/TimeInput";
@@ -225,7 +224,7 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
     ];
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={onClose}
             title={
@@ -233,11 +232,11 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
                     ? t("blogPlans.editTitle")
                     : t("blogPlans.createCustomTitle")
             }
-            width="max-w-4xl"
+            width="max-w-3xl"
             footer={footer}
             closeOnOutsideClick={!saving}
         >
-            <div className="grid min-h-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="grid min-h-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
                 <PlanFormFields
                     t={t}
                     form={form}
@@ -256,7 +255,7 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
                     planTypes={planTypes}
                 />
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

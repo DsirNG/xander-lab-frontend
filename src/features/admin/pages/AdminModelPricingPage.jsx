@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Coins, Pencil, Plus, Trash2 } from "lucide-react";
+import Button from "@shared/ui/primitives/Button";
 import DataTable from "@shared/ui/data-display/DataTable";
 import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import { useToast } from "@shared/hooks/useToast";
 import { isRequestCancelled } from "@api";
 import { adminService } from "../services/adminService";
+import { OperationsHeader } from "../components/OperationsUI";
 import PricingFormModal from "../components/PricingFormModal";
 import {
     milliPer1kToYuanPerM,
@@ -86,7 +88,7 @@ const AdminModelPricingPage = () => {
         headerClassName: "whitespace-nowrap",
         className: "whitespace-nowrap",
         render: (row) => (
-            <span className="text-caption font-medium text-ink-muted">
+            <span className="text-caption font-medium tabular-nums text-ink-secondary">
                 {row.billingMode === "REQUEST" ? "—" : formatPrice(row[key])}
             </span>
         ),
@@ -99,7 +101,7 @@ const AdminModelPricingPage = () => {
             width: "230px",
             render: (price) => (
                 <div className="min-w-0">
-                    <div className="truncate text-caption font-bold text-ink">
+                    <div className="truncate font-mono text-caption font-semibold text-ink">
                         {price.model}
                     </div>
                     {price.remark ? (
@@ -119,23 +121,29 @@ const AdminModelPricingPage = () => {
             width: "120px",
             headerClassName: "whitespace-nowrap",
             className: "whitespace-nowrap",
-            render: (row) =>
-                t(
-                    row.billingMode === "REQUEST"
-                        ? "admin.pricing.modeRequest"
-                        : "admin.pricing.modeToken",
-                ),
+            render: (row) => (
+                <span className="rounded-md bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-secondary">
+                    {t(
+                        row.billingMode === "REQUEST"
+                            ? "admin.pricing.modeRequest"
+                            : "admin.pricing.modeToken",
+                    )}
+                </span>
+            ),
         },
         {
             key: "milliPerRequest",
             title: t("admin.pricing.requestPrice"),
-            width: "160px",
+            width: "150px",
             headerClassName: "whitespace-nowrap",
             className: "whitespace-nowrap",
-            render: (row) =>
-                row.billingMode === "REQUEST"
-                    ? `¥${milliPerRequestToYuan(row.milliPerRequest ?? 0)}`
-                    : "—",
+            render: (row) => (
+                <span className="tabular-nums font-medium text-ink-secondary">
+                    {row.billingMode === "REQUEST"
+                        ? `¥${milliPerRequestToYuan(row.milliPerRequest ?? 0)}`
+                        : "—"}
+                </span>
+            ),
         },
         priceColumn("inputMilliPer1kToken", "admin.pricing.inputPrice"),
         priceColumn("outputMilliPer1kToken", "admin.pricing.outputPrice"),
@@ -165,7 +173,8 @@ const AdminModelPricingPage = () => {
         {
             key: "actions",
             title: t("admin.pricing.actions"),
-            width: "80px",
+            width: "76px",
+            sticky: "right",
             render: (price) => {
                 const items = [
                     {
@@ -190,55 +199,53 @@ const AdminModelPricingPage = () => {
     ];
 
     return (
-        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 sm:p-6">
-            <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
-                        <Coins
-                            className="h-4 w-4 text-ink"
-                            aria-hidden="true"
-                        />
-                        {t("admin.pricing.title")}
-                    </h1>
-                    <p className="mt-1 text-caption text-ink-muted">
-                        {t("admin.pricing.subtitle")}
-                    </p>
-                    <p className="mt-1 text-micro text-ink-faint">
-                        {t("admin.pricing.priceUnit")}
-                    </p>
-                </div>
-                <button
-                    type="button"
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
+            <OperationsHeader
+                title={t("admin.pricing.title")}
+                description={t("admin.pricing.subtitle")}
+                reload={loadPrices}
+                loading={loading}
+            >
+                <Button
+                    variant="ink"
+                    size="sm"
+                    icon={Plus}
                     onClick={openCreate}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-control bg-ink px-4 text-caption font-bold text-canvas transition hover:bg-ink-secondary active:scale-95"
                 >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("admin.pricing.add")}
-                </button>
-            </div>
+                </Button>
+            </OperationsHeader>
 
-            <div className="flex min-h-0 flex-1 flex-col">
-                <DataTable
-                    columns={columns}
-                    rows={prices.slice(
-                        (currentPage - 1) * pageSize,
-                        currentPage * pageSize,
-                    )}
-                    page={currentPage}
-                    pageSize={pageSize}
-                    total={prices.length}
-                    onPageChange={setPage}
-                    onPageSizeChange={(size) => {
-                        setPageSize(size);
-                        setPage(1);
-                    }}
-                    loading={loading}
-                    emptyTitle={t("admin.pricing.empty")}
-                    emptyHint={t("admin.pricing.emptyHint")}
-                    emptyIcon={Coins}
-                    minWidth="1170px"
-                    rowKey={(row) => row.model}
-                />
+            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-6">
+                <div className="shrink-0 text-micro text-ink-faint">
+                    {t("admin.pricing.priceUnit")}
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col">
+                    <DataTable
+                        columns={columns}
+                        rows={prices.slice(
+                            (currentPage - 1) * pageSize,
+                            currentPage * pageSize,
+                        )}
+                        page={currentPage}
+                        pageSize={pageSize}
+                        total={prices.length}
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => {
+                            setPageSize(size);
+                            setPage(1);
+                        }}
+                        onRowClick={(price) => {
+                            if (busyModel !== price.model) openEdit(price);
+                        }}
+                        loading={loading}
+                        emptyTitle={t("admin.pricing.empty")}
+                        emptyHint={t("admin.pricing.emptyHint")}
+                        emptyIcon={Coins}
+                        minWidth="1120px"
+                        rowKey={(row) => row.model}
+                    />
+                </div>
             </div>
 
             <PricingFormModal

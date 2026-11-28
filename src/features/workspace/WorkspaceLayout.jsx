@@ -13,18 +13,25 @@ import {
     useParams,
     useSearchParams,
 } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
-import { agentPluginService, useAgentConversation } from "@features/agent";
-import { BlogManagePage, BlogPlansPage, BlogPlanDetailPage, BlogPublishPage } from "@features/blog";
+import { agentPluginService, useAgentConversation, AgentImagesPage } from "@features/agent";
+import {
+    BlogManagePage,
+    BlogPlansPage,
+    BlogPlanDetailPage,
+    BlogPublishPage,
+} from "@features/blog";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceShell from "./components/WorkspaceShell";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
-import { AgentImagesPage } from "@features/agent";
 import WorkspacePluginsPage from "./pages/WorkspacePluginsPage";
 
 const THEME_STORAGE_KEY = "dinqor.workspace.theme";
+const ACCENT_STORAGE_KEY = "dinqor.workspace.accent";
+const VALID_ACCENTS = ["mono", "blue", "emerald", "violet", "amber", "rose"];
 const readThemePreference = () => {
     try {
         const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -33,12 +40,23 @@ const readThemePreference = () => {
         return "system";
     }
 };
+const readAccentPreference = () => {
+    try {
+        const stored = window.localStorage.getItem(ACCENT_STORAGE_KEY);
+        return VALID_ACCENTS.includes(stored) ? stored : "mono";
+    } catch {
+        return "mono";
+    }
+};
 
 const WorkspaceLayoutInner = () => {
     const { userInfo } = useAuthSession();
     const navigate = useNavigate();
     const location = useLocation();
     const toast = useToast();
+    const reduceMotion = useReducedMotion();
+    const skipMotion =
+        Boolean(reduceMotion) || import.meta.env.MODE === "test";
     const { conversationId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedView = searchParams.get("view");
@@ -57,6 +75,7 @@ const WorkspaceLayoutInner = () => {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [settingsTab, setSettingsTab] = useState("account");
     const [themeMode, setThemeMode] = useState(readThemePreference);
+    const [accentColor, setAccentColor] = useState(readAccentPreference);
     const [systemPrefersDark, setSystemPrefersDark] = useState(
         () =>
             window.matchMedia?.("(prefers-color-scheme: dark)").matches ??
@@ -81,6 +100,14 @@ const WorkspaceLayoutInner = () => {
     }, [themeMode]);
 
     useEffect(() => {
+        try {
+            window.localStorage.setItem(ACCENT_STORAGE_KEY, accentColor);
+        } catch {
+            // Keep the current selection for this session if storage is unavailable.
+        }
+    }, [accentColor]);
+
+    useEffect(() => {
         const media = window.matchMedia?.("(prefers-color-scheme: dark)");
         if (!media) return undefined;
         const updateSystemTheme = () => setSystemPrefersDark(media.matches);
@@ -91,8 +118,9 @@ const WorkspaceLayoutInner = () => {
 
     useLayoutEffect(() => {
         document.documentElement.dataset.theme = resolvedTheme;
+        document.documentElement.dataset.accent = accentColor;
         document.documentElement.style.colorScheme = resolvedTheme;
-    }, [resolvedTheme]);
+    }, [accentColor, resolvedTheme]);
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -197,6 +225,35 @@ const WorkspaceLayoutInner = () => {
         [agent, toast],
     );
 
+    const stageKey =
+        activeView === "plans" && searchParams.get("planId")
+            ? `plan-${searchParams.get("planId")}`
+            : activeView || "chat";
+
+    const mainContent = ["articles", "plans", "publish"].includes(
+        activeView,
+    ) ? (
+        <Suspense fallback={<LoadingSpinner fullScreen />}>
+            {activeView === "articles" ? (
+                <BlogManagePage />
+            ) : activeView === "publish" ? (
+                <BlogPublishPage />
+            ) : searchParams.get("planId") ? (
+                <BlogPlanDetailPage key={searchParams.get("planId")} />
+            ) : (
+                <BlogPlansPage />
+            )}
+        </Suspense>
+    ) : activeView === "images" ? (
+        <Suspense fallback={<LoadingSpinner fullScreen />}>
+            <AgentImagesPage />
+        </Suspense>
+    ) : activeView === "plugins" ? (
+        <WorkspacePluginsPage />
+    ) : (
+        <Outlet context={{ ...agent, plugins }} />
+    );
+
     return (
         <>
             <WorkspaceShell
@@ -216,7 +273,10 @@ const WorkspaceLayoutInner = () => {
                         onRenameConversation={agent.renameConversation}
                         onLoadSessions={agent.loadSessions}
                         onLoadMoreSessions={agent.loadMoreSessions}
-                        onOpenSettings={(tab = "account") => { setSettingsTab(tab); setSettingsOpen(true); }}
+                        onOpenSettings={(tab = "account") => {
+                            setSettingsTab(tab);
+                            setSettingsOpen(true);
+                        }}
                         activeView={
                             activeView === "publish" ? "articles" : activeView
                         }
@@ -224,26 +284,21 @@ const WorkspaceLayoutInner = () => {
                     />
                 }
             >
-                {["articles", "plans", "publish"].includes(activeView) ? (
-                    <Suspense fallback={<LoadingSpinner fullScreen />}>
-                        {activeView === "articles" ? (
-                            <BlogManagePage />
-                        ) : activeView === "publish" ? (
-                            <BlogPublishPage />
-                        ) : searchParams.get("planId") ? (
-                            <BlogPlanDetailPage
-                                key={searchParams.get("planId")}
-                            />
-                        ) : (
-                            <BlogPlansPage />
-                        )}
-                    </Suspense>
-                ) : activeView === "images" ? (
-                    <Suspense fallback={<LoadingSpinner fullScreen />}><AgentImagesPage /></Suspense>
-                ) : activeView === "plugins" ? (
-                    <WorkspacePluginsPage />
+                {skipMotion ? (
+                    mainContent
                 ) : (
-                    <Outlet context={{ ...agent, plugins }} />
+                    <motion.div
+                        key={stageKey}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                            duration: 0.22,
+                            ease: [0.22, 1, 0.36, 1],
+                        }}
+                        className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+                    >
+                        {mainContent}
+                    </motion.div>
                 )}
             </WorkspaceShell>
 
@@ -254,6 +309,8 @@ const WorkspaceLayoutInner = () => {
                 themeMode={themeMode}
                 resolvedTheme={resolvedTheme}
                 onThemeModeChange={setThemeMode}
+                accentColor={accentColor}
+                onAccentColorChange={setAccentColor}
             />
         </>
     );

@@ -1,12 +1,17 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CheckCircle2 } from "lucide-react";
 import Modal from "@shared/ui/overlays/Modal";
 import Button from "@shared/ui/primitives/Button";
 import { blogService } from "../../services/blogService";
 
 const PLATFORMS = [
     { id: "csdn", name: "CSDN", sync: blogService.syncToCsdn },
-    { id: "juejin", labelKey: "blogPlans.juejin", sync: blogService.syncToJuejin },
+    {
+        id: "juejin",
+        labelKey: "blogPlans.juejin",
+        sync: blogService.syncToJuejin,
+    },
 ];
 
 const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
@@ -18,7 +23,9 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     const syncingRef = useRef(false);
     const isSynced = (id) => Boolean(post[`${id}Synced`] || completed[id]);
     const pending = selected.filter((id) => !isSynced(id));
-    const close = () => { if (!syncingRef.current) onClose(); };
+    const close = () => {
+        if (!syncingRef.current) onClose();
+    };
     const confirm = async () => {
         if (syncingRef.current || !pending.length) return;
         syncingRef.current = true;
@@ -34,7 +41,13 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                     changed = true;
                     onSynced?.(id);
                 } catch (error) {
-                    setErrors((current) => ({ ...current, [id]: error?.response?.data?.message || error?.message || t("articleSync.failed") }));
+                    setErrors((current) => ({
+                        ...current,
+                        [id]:
+                            error?.response?.data?.message ||
+                            error?.message ||
+                            t("articleSync.failed"),
+                    }));
                 }
             }
             if (changed) await onCompleted?.();
@@ -43,26 +56,89 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
             setBusy(false);
         }
     };
+
     return (
-        <Modal isOpen onClose={close} title={t("articleSync.title")} height={420} footer={
-            <div className="flex justify-end gap-2">
-                <Button variant="outline" disabled={busy} onClick={close}>{t("common.close")}</Button>
-                <Button variant="ink" loading={busy} disabled={!pending.length} onClick={confirm}>{t("articleSync.confirm")}</Button>
+        <Modal
+            isOpen
+            onClose={close}
+            title={t("articleSync.title")}
+            width="max-w-md"
+            height={380}
+            footer={
+                <>
+                    <Button variant="ghost" disabled={busy} onClick={close}>
+                        {t("common.close")}
+                    </Button>
+                    <Button
+                        variant="ink"
+                        loading={busy}
+                        disabled={!pending.length}
+                        onClick={confirm}
+                    >
+                        {t("articleSync.confirm")}
+                    </Button>
+                </>
+            }
+        >
+            <div className="truncate text-body font-semibold text-ink" title={post.title}>
+                {post.title}
             </div>
-        }>
-            <p className="truncate text-body font-medium text-ink" title={post.title}>{post.title}</p>
-            <p className="mt-2 text-caption text-ink-muted">{t("articleSync.hint")}</p>
-            <div className="mt-5 space-y-3">
+            <div className="mt-1.5 text-caption text-ink-muted">
+                {t("articleSync.hint")}
+            </div>
+            <div className="mt-5 space-y-2.5">
                 {PLATFORMS.map(({ id, name, labelKey }) => {
                     const synced = isSynced(id);
-                    return <div key={id}>
-                        <label className={`flex items-center gap-3 rounded-xl border border-border p-4 ${synced ? "bg-surface-muted text-ink-faint" : "text-ink"}`}>
-                            <input type="checkbox" checked={synced || selected.includes(id)} disabled={synced || busy} onChange={(event) => setSelected((current) => event.target.checked ? [...current, id] : current.filter((value) => value !== id))} className="h-4 w-4 accent-ink" />
-                            <span className="flex-1 text-body font-medium">{name || t(labelKey)}</span>
-                            {synced ? <span className="text-caption">{t("articleSync.synced")}</span> : null}
-                        </label>
-                        {errors[id] ? <p role="alert" className="mt-2 text-caption text-danger">{errors[id]}</p> : null}
-                    </div>;
+                    const checked = synced || selected.includes(id);
+                    return (
+                        <div key={id}>
+                            <label
+                                className={`flex cursor-pointer items-center gap-3 rounded-card border px-4 py-3.5 transition-colors ${
+                                    synced
+                                        ? "cursor-default border-border-subtle bg-surface-muted/70 text-ink-muted"
+                                        : checked
+                                          ? "border-border-strong bg-surface text-ink shadow-subtle"
+                                          : "border-border bg-canvas text-ink hover:border-border-strong hover:bg-surface/60"
+                                }`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={synced || busy}
+                                    onChange={(event) =>
+                                        setSelected((current) =>
+                                            event.target.checked
+                                                ? [...current, id]
+                                                : current.filter(
+                                                      (value) => value !== id,
+                                                  ),
+                                        )
+                                    }
+                                    className="h-4 w-4 rounded border-border accent-ink"
+                                />
+                                <span className="flex-1 text-body font-medium">
+                                    {name || t(labelKey)}
+                                </span>
+                                {synced ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                                        <CheckCircle2
+                                            className="h-3 w-3"
+                                            aria-hidden="true"
+                                        />
+                                        {t("articleSync.synced")}
+                                    </span>
+                                ) : null}
+                            </label>
+                            {errors[id] ? (
+                                <div
+                                    role="alert"
+                                    className="mt-1.5 text-caption text-danger-fg"
+                                >
+                                    {errors[id]}
+                                </div>
+                            ) : null}
+                        </div>
+                    );
                 })}
             </div>
         </Modal>

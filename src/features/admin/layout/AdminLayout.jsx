@@ -1,6 +1,7 @@
 import { useState, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import {
     Activity,
     ArrowLeft,
@@ -20,7 +21,16 @@ import {
     Image,
 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
+import Drawer from "@shared/ui/overlays/Drawer";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+
+const FLUID_SPRING = {
+    type: "spring",
+    stiffness: 520,
+    damping: 38,
+    mass: 0.75,
+};
+
 const groups = [
     {
         key: "operations",
@@ -50,77 +60,175 @@ const groups = [
         key: "integrations",
         items: [
             ["wechat-credential", "admin.wechatCredential.title", KeyRound],
-            ["miniprogram-release", "admin.miniprogramRelease.title", Smartphone],
+            [
+                "miniprogram-release",
+                "admin.miniprogramRelease.title",
+                Smartphone,
+            ],
             ["mcp-servers", "admin.mcpServers.title", PanelsTopLeft],
         ],
     },
 ];
+
+const AdminNavGroups = ({ t, onNavigate, layoutPrefix = "desktop" }) => {
+    const [hoveredTo, setHoveredTo] = useState(null);
+    const reduceMotion = useReducedMotion();
+
+    return (
+        <div
+            onMouseLeave={() => setHoveredTo(null)}
+            className="flex flex-col gap-5"
+        >
+            {groups.map((group) => (
+                <div key={group.key}>
+                    <div className="px-2.5 pb-1.5 text-micro font-medium uppercase tracking-[0.12em] text-ink-faint">
+                        {t(`admin.ops.group.${group.key}`)}
+                    </div>
+                    <div className="space-y-0.5">
+                        {group.items.map(([to, label, Icon]) => (
+                            <NavLink
+                                key={to}
+                                to={to}
+                                onClick={onNavigate}
+                                onMouseEnter={() => setHoveredTo(to)}
+                                className={({ isActive }) =>
+                                    `group relative flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-2.5 text-body transition-all duration-150 active:scale-[0.985] ${
+                                        isActive
+                                            ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
+                                            : "border border-transparent text-ink-secondary hover:text-ink"
+                                    }`
+                                }
+                            >
+                                {({ isActive }) => (
+                                    <>
+                                        {hoveredTo === to && !isActive ? (
+                                            <motion.span
+                                                layoutId={`admin-nav-hover-${layoutPrefix}`}
+                                                aria-hidden="true"
+                                                transition={
+                                                    reduceMotion
+                                                        ? { duration: 0 }
+                                                        : FLUID_SPRING
+                                                }
+                                                className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
+                                            />
+                                        ) : null}
+                                        {isActive ? (
+                                            <motion.span
+                                                layoutId={`admin-nav-active-${layoutPrefix}`}
+                                                aria-hidden="true"
+                                                transition={
+                                                    reduceMotion
+                                                        ? { duration: 0 }
+                                                        : FLUID_SPRING
+                                                }
+                                                className="pointer-events-none absolute left-1 top-1/2 z-10 h-4 w-[2.5px] -translate-y-1/2 rounded-full bg-brand"
+                                            />
+                                        ) : null}
+                                        <Icon
+                                            className={`relative z-10 h-4 w-4 shrink-0 transition-all duration-150 ${
+                                                isActive
+                                                    ? "text-ink"
+                                                    : "text-ink-muted group-hover:scale-105 group-hover:text-ink"
+                                            }`}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="relative z-10 truncate">
+                                            {t(label)}
+                                        </span>
+                                    </>
+                                )}
+                            </NavLink>
+                        ))}
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+};
+
 export default function AdminLayout() {
     const { t } = useTranslation();
-    const [expanded, setExpanded] = useState(false);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
     return (
         <div className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-canvas md:flex-row">
-            <aside className="flex w-full shrink-0 flex-col border-b border-border bg-surface md:h-full md:w-60 md:border-b-0 md:border-r">
-                <div className="flex shrink-0 items-center justify-between px-5 py-4 md:px-6 md:py-6">
-                    <div>
-                        <div className="text-title text-ink">
-                            {t("admin.menuLabel")}
-                        </div>
-                        <div className="mt-1 text-micro text-ink-faint">
-                            {t("admin.ops.workspace")}
-                        </div>
+            {/* Mobile top header */}
+            <header className="flex shrink-0 items-center justify-between border-b border-border-subtle bg-canvas px-4 py-3 md:hidden">
+                <div className="min-w-0">
+                    <div className="truncate text-title font-semibold text-ink">
+                        {t("admin.menuLabel")}
                     </div>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={Menu}
-                        aria-label={t("admin.ops.toggleMenu")}
-                        aria-expanded={expanded}
-                        className="md:hidden"
-                        onClick={() => setExpanded((value) => !value)}
+                    <div className="truncate text-micro text-ink-faint">
+                        {t("admin.ops.workspace")}
+                    </div>
+                </div>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={Menu}
+                    aria-label={t("admin.ops.toggleMenu")}
+                    aria-expanded={mobileMenuOpen}
+                    onClick={() => setMobileMenuOpen(true)}
+                />
+            </header>
+
+            {/* Mobile navigation drawer */}
+            <Drawer
+                isOpen={mobileMenuOpen}
+                onClose={() => setMobileMenuOpen(false)}
+                side="left"
+                width="max-w-xs"
+                title={t("admin.menuLabel")}
+                description={t("admin.ops.workspace")}
+                footer={
+                    <Link
+                        to="/app"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-caption font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink"
+                    >
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        {t("admin.ops.backWorkspace")}
+                    </Link>
+                }
+            >
+                <nav aria-label={t("admin.menuLabel")}>
+                    <AdminNavGroups
+                        t={t}
+                        layoutPrefix="mobile"
+                        onNavigate={() => setMobileMenuOpen(false)}
                     />
+                </nav>
+            </Drawer>
+
+            {/* Desktop sidebar */}
+            <aside className="hidden h-full w-56 shrink-0 flex-col border-r border-border-subtle bg-surface px-2.5 py-3 md:flex">
+                <div className="shrink-0 px-2.5 pb-4 pt-1">
+                    <div className="text-title font-semibold tracking-tight text-ink">
+                        {t("admin.menuLabel")}
+                    </div>
+                    <div className="mt-0.5 text-micro text-ink-faint">
+                        {t("admin.ops.workspace")}
+                    </div>
                 </div>
                 <nav
                     aria-label={t("admin.menuLabel")}
-                    className={`${expanded ? "flex" : "hidden"} max-h-[55dvh] min-h-0 flex-col gap-5 overflow-y-auto px-3 pb-4 md:flex md:max-h-none md:flex-1`}
+                    className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pb-3 pr-0.5"
                 >
-                    {groups.map((group) => (
-                        <div key={group.key}>
-                            <div className="px-3 pb-2 text-micro text-ink-faint">
-                                {t(`admin.ops.group.${group.key}`)}
-                            </div>
-                            <div className="space-y-1">
-                                {group.items.map(([to, label, Icon]) => (
-                                    <NavLink
-                                        key={to}
-                                        to={to}
-                                        onClick={() => setExpanded(false)}
-                                        className={({ isActive }) =>
-                                            `flex min-w-0 items-center gap-3 rounded-control px-3 py-2.5 text-body transition-colors ${isActive ? "bg-surface-muted font-semibold text-ink" : "text-ink-muted hover:bg-surface-muted hover:text-ink"}`
-                                        }
-                                    >
-                                        <Icon
-                                            className="h-4 w-4 shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <span className="truncate">
-                                            {t(label)}
-                                        </span>
-                                    </NavLink>
-                                ))}
-                            </div>
-                        </div>
-                    ))}
+                    <AdminNavGroups t={t} layoutPrefix="desktop" />
                 </nav>
-                <Link
-                    to="/app"
-                    className="hidden shrink-0 items-center gap-2 border-t border-border px-6 py-4 text-caption text-ink-muted hover:text-ink md:flex"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    {t("admin.ops.backWorkspace")}
-                </Link>
+                <div className="shrink-0 border-t border-border-subtle pt-2.5">
+                    <Link
+                        to="/app"
+                        className="flex h-9 items-center gap-2 rounded-xl px-2.5 text-caption font-medium text-ink-muted transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-[0.985]"
+                    >
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        {t("admin.ops.backWorkspace")}
+                    </Link>
+                </div>
             </aside>
-            <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+
+            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas">
                 <Suspense fallback={<LoadingSpinner fullScreen />}>
                     <Outlet />
                 </Suspense>

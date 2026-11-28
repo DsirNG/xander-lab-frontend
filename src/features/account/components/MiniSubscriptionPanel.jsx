@@ -39,26 +39,43 @@ function SubscriptionContent({ userInfo, refresh }) {
     return (
         <section className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><div className="text-caption text-ink-muted">{t("webAccount.currentPlan")}</div><div className="text-display text-ink">{tier}</div><div className="text-caption text-ink-muted">{tier !== "FREE" && userInfo?.tierExpiresAt ? t("webAccount.expires", { date: userInfo.tierExpiresAt.slice(0, 10) }) : t("webAccount.freePlan")}</div></div>
-                <Button variant="ghost" loading={loading} onClick={onPaid}>{t("webAccount.refresh")}</Button>
+                <div>
+                    <div className="text-caption text-ink-muted">{t("webAccount.currentPlan")}</div>
+                    <div className="mt-1 flex items-center gap-2.5">
+                        <span className="text-display font-bold tracking-tight text-ink">{tier}</span>
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium text-ink-secondary">
+                            {tier !== "FREE" && userInfo?.tierExpiresAt ? t("webAccount.expires", { date: userInfo.tierExpiresAt.slice(0, 10) }) : t("webAccount.freePlan")}
+                        </span>
+                    </div>
+                </div>
+                <Button variant="ghost" size="sm" loading={loading} onClick={onPaid} className="rounded-full">{t("webAccount.refresh")}</Button>
             </div>
             {error ? <div role="alert" className="text-caption text-danger-fg">{t("webAccount.loadFailed")}</div> : null}
-            <div className="grid gap-3 sm:grid-cols-3">
-                {[ ["balance", data.wallet.balance], ["subscriptionBalance", data.wallet.subscriptionBalance], ["permanentBalance", data.wallet.permanentBalance] ].map(([key, value]) => <div key={key} className="rounded-card border border-border p-3"><div className="text-caption text-ink-muted">{t(`webAccount.${key}`)}</div><div className="text-title text-ink">{formatPoints(value)}</div></div>)}
+            <div className="grid overflow-hidden rounded-card border border-border-subtle bg-surface/60 divide-y divide-border-subtle sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                {[ ["balance", data.wallet.balance], ["subscriptionBalance", data.wallet.subscriptionBalance], ["permanentBalance", data.wallet.permanentBalance] ].map(([key, value]) => (
+                    <div key={key} className="px-4 py-3.5">
+                        <div className="text-micro font-medium text-ink-muted">{t(`webAccount.${key}`)}</div>
+                        <div className="mt-1 text-title font-semibold tabular-nums text-ink">{formatPoints(value)}</div>
+                    </div>
+                ))}
             </div>
-            {data.wallet.nextExpiry ? <div className="text-caption text-ink-muted">{t("webAccount.pointsExpiry", { date: data.wallet.nextExpiry.slice(0, 10) })}</div> : null}
-            {!data.catalog.enabled ? <div role="status" className="text-body text-ink-muted">{t("webAccount.unavailable")}</div> : null}
+            {data.wallet.nextExpiry ? <div className="text-micro text-ink-muted">{t("webAccount.pointsExpiry", { date: data.wallet.nextExpiry.slice(0, 10) })}</div> : null}
+            {!data.catalog.enabled ? <div role="status" className="rounded-control bg-surface-muted px-3.5 py-2.5 text-caption text-ink-muted">{t("webAccount.unavailable")}</div> : null}
             {["subscription", "points"].map(kind => <div key={kind} className="space-y-3">
-                <div className="text-title text-ink">{t(kind === "points" ? "webAccount.pointsCards" : "webAccount.choosePlan")}</div>
-                {kind === "points" ? <div className="text-caption text-ink-muted">{t("webAccount.pointsRule")}</div> : null}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <div className="text-title text-ink">{t(kind === "points" ? "webAccount.pointsCards" : "webAccount.choosePlan")}</div>
+                    {kind === "points" ? <div className="mt-0.5 text-caption text-ink-muted">{t("webAccount.pointsRule")}</div> : null}
+                </div>
+                <div className="grid gap-3.5 sm:grid-cols-2">
                     {data.catalog.products.filter(product => (product.kind || "subscription") === kind).map(product => {
                         const allowed = kind === "points" ? tier !== "FREE" : canBuyTier(tier, product.tier);
-                        return <article key={product.productId} className="min-w-0 space-y-3 rounded-card border border-border bg-canvas p-4">
-                            <div className="text-title text-ink">{kind === "points" ? t("webAccount.pointsQuantity", { points: product.points ?? 0 }) : product.tier}</div>
-                            <div className="text-display text-ink">{money(product.goodsPrice, i18n.language)}</div>
-                            {kind !== "points" ? <><div className="text-caption text-ink-muted">{t("webAccount.duration", { days: product.durationDays })}</div><div className="text-caption text-ink-muted">{t("webAccount.planPoints", { points: product.points ?? 0 })}</div></> : null}
-                            <Button block disabled={!allowed || !data.catalog.enabled} onClick={() => setTarget({ productId: product.productId })}>{!allowed ? t(kind === "points" ? "webAccount.subscriberOnly" : tier === product.tier ? "webAccount.currentPlan" : "webAccount.upgradeOnly") : t("webAccount.scanPay")}</Button>
+                        return <article key={product.productId} className="flex min-w-0 flex-col justify-between gap-4 rounded-card border border-border bg-surface-elevated p-4 shadow-subtle transition-colors hover:border-border-strong">
+                            <div className="space-y-1.5">
+                                <div className="text-caption font-semibold uppercase tracking-wide text-ink-secondary">{kind === "points" ? t("webAccount.pointsQuantity", { points: product.points ?? 0 }) : product.tier}</div>
+                                <div className="text-display font-bold tabular-nums text-ink">{money(product.goodsPrice, i18n.language)}</div>
+                                {kind !== "points" ? <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-micro text-ink-muted"><span>{t("webAccount.duration", { days: product.durationDays })}</span><span>·</span><span>{t("webAccount.planPoints", { points: product.points ?? 0 })}</span></div> : null}
+                            </div>
+                            <Button variant={allowed ? "ink" : "outline"} size="sm" block disabled={!allowed || !data.catalog.enabled} onClick={() => setTarget({ productId: product.productId })} className="rounded-full">{!allowed ? t(kind === "points" ? "webAccount.subscriberOnly" : tier === product.tier ? "webAccount.currentPlan" : "webAccount.upgradeOnly") : t("webAccount.scanPay")}</Button>
                         </article>;
                     })}
                 </div>

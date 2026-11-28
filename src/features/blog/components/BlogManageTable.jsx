@@ -36,30 +36,23 @@ const BlogManageTable = ({
             {
                 key: "article",
                 title: t("profile.blogManage.articleColumn", "文章信息"),
-                width: "30%",
-                render: (post) => {
-                    return (
-                        <div className="flex min-w-0 items-start gap-3 py-1">
-                            <div
-                                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-muted`}
-                            >
-                                <FileText className="h-4 w-4 text-ink-muted" />
+                width: "34%",
+                render: (post) => (
+                    <div className="flex min-w-0 items-start gap-3 py-0.5">
+                        <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-ink-muted">
+                            <FileText className="h-4 w-4" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="truncate text-body font-medium text-ink">
+                                {post.title ||
+                                    t("profile.blogManage.untitled", "未命名")}
                             </div>
-                            <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-medium text-ink">
-                                    {post.title ||
-                                        t(
-                                            "profile.blogManage.untitled",
-                                            "未命名",
-                                        )}
-                                </div>
-                                <div className="mt-1 line-clamp-1 text-[11px] text-ink-faint">
-                                    {post.summary || post.categoryName || "—"}
-                                </div>
+                            <div className="mt-0.5 line-clamp-1 text-micro text-ink-faint">
+                                {post.summary || post.categoryName || "—"}
                             </div>
                         </div>
-                    );
-                },
+                    </div>
+                ),
             },
             {
                 key: "tags",
@@ -73,7 +66,7 @@ const BlogManageTable = ({
                         ).map((tag, index) => (
                             <span
                                 key={index}
-                                className="rounded-md border border-border bg-surface-muted px-2 py-0.5 text-caption text-ink-muted"
+                                className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium text-ink-secondary"
                             >
                                 {tag}
                             </span>
@@ -84,14 +77,14 @@ const BlogManageTable = ({
             {
                 key: "status",
                 title: t("profile.blogManage.statusLabel", "状态"),
-                width: "10%",
+                width: "11%",
                 render: (post) =>
                     Number(post.status) === BLOG_STATUS.PUBLISHED ? (
-                        <span className="inline-flex rounded border border-green-100 bg-green-50 px-1.5 py-0.5 text-[11px] font-medium text-green-600">
+                        <span className="inline-flex rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
                             {t("profile.blogManage.status.published", "已发布")}
                         </span>
                     ) : (
-                        <span className="inline-flex rounded border border-orange-100 bg-orange-50 px-1.5 py-0.5 text-[11px] font-medium text-orange-600">
+                        <span className="inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-micro font-medium text-warning-fg">
                             {t("profile.blogManage.status.draft", "待发布")}
                         </span>
                     ),
@@ -103,17 +96,17 @@ const BlogManageTable = ({
                 render: (post) => (
                     <div className="flex flex-wrap gap-1.5">
                         {post.csdnSynced ? (
-                            <span className="rounded border border-border px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                            <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
                                 CSDN
                             </span>
                         ) : null}
                         {post.juejinSynced ? (
-                            <span className="rounded border border-border px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                            <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
                                 {t("profile.blogManage.platformJuejin", "掘金")}
                             </span>
                         ) : null}
                         {!post.csdnSynced && !post.juejinSynced ? (
-                            <span className="rounded border border-border px-1.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                            <span className="text-micro text-ink-faint">
                                 {t("contentLibrary.notSynced")}
                             </span>
                         ) : null}
@@ -123,9 +116,9 @@ const BlogManageTable = ({
             {
                 key: "time",
                 title: t("profile.blogManage.updatedAt", "更新时间"),
-                width: "15%",
+                width: "16%",
                 render: (post) => (
-                    <span className="text-[12px] font-medium text-ink-muted">
+                    <span className="text-caption tabular-nums text-ink-muted">
                         {post.updatedAt || post.createdAt
                             ? new Date(
                                   post.updatedAt || post.createdAt,
@@ -144,7 +137,8 @@ const BlogManageTable = ({
             {
                 key: "actions",
                 title: t("profile.blogManage.actionsColumn", "操作"),
-                width: "10%",
+                width: "76px",
+                sticky: "right",
                 render: (post) => {
                     const status = Number(post.status);
                     const menuItems = [
@@ -223,10 +217,11 @@ const BlogManageTable = ({
                     );
                     return (
                         <div
-                            className="ml-2 flex items-center justify-start"
+                            className="flex items-center justify-end"
                             onClick={(event) => event.stopPropagation()}
                         >
                             <RowActionsMenu
+                                align="right"
                                 actions={menuItems.map((item) => ({
                                     ...item,
                                     disabled: busy,
@@ -248,14 +243,14 @@ const BlogManageTable = ({
         error={loadError ? t("profile.blogManage.loadError") : ""}
         onRetry={loadPosts}
         onRetryLabel={t("profile.blogManage.retry")}
-        minWidth="840px"
+        minWidth="820px"
         page={page}
         pageSize={pageSize}
         total={total}
         onPageChange={onPageChange}
         onPageSizeChange={onPageSizeChange}
         paginationDisabled={loading}
-        className="!bg-transparent [&_th]:!bg-transparent [&_th]:!border-b [&_th]:!border-border/40 [&_td]:!border-b [&_td]:!border-border/20 [&_tr:last-child_td]:!border-b-0 [&_tr]:!bg-transparent hover:[&_tr]:!bg-surface-muted/20"
+        className="bg-surface-elevated"
     />
 );
 

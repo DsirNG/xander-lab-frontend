@@ -50,3 +50,15 @@ it('wraps tool-only delivery in an assistant reply without attaching it to the n
  expect(items[1].presentationDeliveries[0].id).toBe(2);
  expect(items[2]).toBe(next);
 });
+
+it('deduplicates replayed presentation progress entries by invocationId and consecutive text',()=>{
+ const fromSnapshot={id:-10,kind:'tool_result',invocationId:'inv-1',content:JSON.stringify({tool:'report_presentation_progress',invocationId:'inv-1',result:{message:'Preparing 6 navy slides'}})};
+ const fromTrace={id:11,kind:'trace',type:'trace',invocationId:'inv-1',tool:'report_presentation_progress',result:{ok:true,data:{message:'Preparing 6 navy slides'}}};
+ const duplicateText={id:12,kind:'trace',type:'trace',invocationId:'inv-2',tool:'report_presentation_progress',result:{ok:true,data:{message:'Preparing 6 navy slides'}}};
+ const nextStep={id:13,kind:'trace',type:'trace',invocationId:'inv-3',tool:'report_presentation_progress',result:{ok:true,data:{message:'Checking slide previews'}}};
+ const items=arrangePresentationTimeline([user,fromSnapshot,fromTrace,duplicateText,nextStep],true);
+ expect(items.filter(item=>item.presentationProgress).map(item=>item.presentationProgress)).toEqual([
+  'Preparing 6 navy slides',
+  'Checking slide previews',
+ ]);
+});

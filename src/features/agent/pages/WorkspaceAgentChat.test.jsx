@@ -22,7 +22,6 @@ vi.mock("react-router-dom", () => ({
 
 vi.mock("@shared/hooks/useToast", () => ({ useToast: () => toastMock }));
 vi.mock("@shared/hooks/useIsMobile", () => ({ default: () => false }));
-vi.mock("@shared/hooks/useClickOutside", () => ({ default: vi.fn() }));
 
 vi.mock("@features/auth", () => ({
     useAuthSession: () => ({
