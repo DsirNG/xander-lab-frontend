@@ -199,6 +199,7 @@ const AgentConversationTimeline = memo(
                                     key={message.id}
                                     url={result.url}
                                     title={result.title}
+                                    images={result.images}
                                 />
                             ) : <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                         }
@@ -323,7 +324,7 @@ const AgentConversationTimeline = memo(
                         if (step.type === "image_preview") {
                             if (step.invocationId && steps.some(item => item.type === "tool" && item.phase === "end" && item.tool === "image_generate" && item.invocationId === step.invocationId)) return null;
                             return <ImageToolResult key={`live-${index}`} url={step.result.url}
-                                title={step.result.title} storageStatus={errorMessage ? "failed" : "saving"} />;
+                                title={step.result.title} images={step.result.images} storageStatus={errorMessage ? "failed" : "saving"} />;
                         }
                         if (step.type === "tool") {
                             const result = liveImageStepResult(step);
@@ -332,6 +333,7 @@ const AgentConversationTimeline = memo(
                                     key={`live-${index}`}
                                     url={result.url}
                                     title={result.title}
+                                    images={result.images}
                                 />
                             ) : step.phase === 'error' ? <AgentResultCard key={`live-${index}`} tool={step.tool} result={{ ok: false, error: step.error }} onPrompt={onCardPrompt} disabled={cardsDisabled} /> : null;
                         }
@@ -393,6 +395,9 @@ const AgentConversationTimeline = memo(
                         <ImageToolProgressPanel
                             message={activeImageGeneration.message}
                             progress={activeImageGeneration.progress}
+                            requestedCount={activeImageGeneration.requestedCount}
+                            currentIndex={activeImageGeneration.currentIndex}
+                            completedCount={activeImageGeneration.completedCount}
                         />
                     ) : null}
                     {(isActive || creating || (loading && steps.length > 0)) &&

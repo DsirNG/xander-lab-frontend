@@ -145,6 +145,7 @@ const AgentSharedView = () => {
                                     key={message.id}
                                     url={result.url}
                                     title={result.title}
+                                    images={result.images}
                                 />
                             ) : null;
                         }

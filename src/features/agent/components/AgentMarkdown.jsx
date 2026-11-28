@@ -12,6 +12,7 @@ import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import CodeBlock from "@shared/ui/data-display/CodeBlock";
 import Modal from "@shared/ui/overlays/Modal";
+import { useAgentImagePreview } from "./AgentImagePreview";
 import { HtmlSandboxPreview } from "@features/htmlPreview";
 
 /** 对话正文无需额外公式边框；展开模型常用的 \boxed{...}，避免流式渲染时出现残缺框线。 */
@@ -235,6 +236,7 @@ const STREAMING_PARSE_INTERVAL_MS = 180;
 const AgentMarkdown = memo(
     ({ content, codeAppearance = "conversation", isStreaming = false }) => {
         const [previewSrc, setPreviewSrc] = useState(null);
+        const imagePreview = useAgentImagePreview();
         const markdownRef = useRef(null);
         const [streamingCursorPosition, setStreamingCursorPosition] =
             useState(null);
@@ -259,9 +261,9 @@ const AgentMarkdown = memo(
             return {
                 ...base,
                 img: (props) =>
-                    base.img({ ...props, onImageClick: setPreviewSrc }),
+                    base.img({ ...props, onImageClick: imagePreview ? (url) => imagePreview.openImage({ url, title: props.alt || "" }) : setPreviewSrc }),
             };
-        }, [codeAppearance]);
+        }, [codeAppearance, imagePreview]);
 
         const rendered = React.useMemo(
             () => normalizeAnswer(parseContent || ""),

@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { formatPoints } from "@features/account";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ban, RotateCcw, Search, Users } from "lucide-react";
 import { twMerge } from "tailwind-merge";
@@ -16,8 +18,19 @@ import { adminService } from "../services/adminService";
  */
 const AdminUsersPage = () => {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const toast = useToast();
     const [keyword, setKeyword] = useState("");
+    const [searchKeyword, setSearchKeyword] = useState("");
+    const request = useRef(null);
+    const mutationLock = useRef(false);
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setSearchKeyword(keyword);
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [keyword]);
     const [users, setUsers] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -27,28 +40,38 @@ const AdminUsersPage = () => {
     const [busyId, setBusyId] = useState(null);
 
     const loadUsers = useCallback(async () => {
+        request.current?.abort();
+        const controller = new AbortController();
+        request.current = controller;
         try {
             setLoading(true);
-            const data = await adminService.listUsers({
-                keyword: keyword || undefined,
-                page,
-                size: pageSize,
-            }, { _silent: true });
+            const data = await adminService.listUsers(
+                {
+                    keyword: searchKeyword || undefined,
+                    page,
+                    size: pageSize,
+                },
+                { _silent: true, signal: controller.signal },
+            );
+            if (controller.signal.aborted) return;
             setUsers(data?.records || []);
             setTotal(Number(data?.total) || 0);
         } catch (error) {
-            if (isRequestCancelled(error)) return;
+            if (controller.signal.aborted || isRequestCancelled(error)) return;
             toast.error(error?.message || t("admin.users.loadFailed"));
         } finally {
-            setLoading(false);
+            if (!controller.signal.aborted) setLoading(false);
         }
-    }, [toast, t, keyword, page, pageSize]);
+    }, [toast, t, searchKeyword, page, pageSize]);
 
     useEffect(() => {
         loadUsers();
+        return () => request.current?.abort();
     }, [loadUsers]);
 
     const handleToggleStatus = async (user) => {
+        if (mutationLock.current) return;
+        mutationLock.current = true;
         const nextStatus = user.status === 1 ? 0 : 1;
         try {
             setBusyId(user.id);
@@ -62,6 +85,7 @@ const AdminUsersPage = () => {
         } catch {
             // HTTP 层已统一提示
         } finally {
+            mutationLock.current = false;
             setBusyId(null);
             setPendingTarget(null);
         }
@@ -74,12 +98,15 @@ const AdminUsersPage = () => {
         {
             key: "username",
             title: t("admin.users.username"),
-            width: "20%",
+            width: "14%",
             render: (user) => (
                 <div className="min-w-0">
-                    <div className="truncate text-caption font-bold text-ink">
+                    <Link
+                        to={`/admin/users/${user.id}`}
+                        className="block truncate text-caption font-bold text-ink underline"
+                    >
                         {user.username}
-                    </div>
+                    </Link>
                     {user.nickname && (
                         <div className="mt-0.5 truncate text-micro text-ink-faint">
                             {user.nickname}
@@ -91,7 +118,7 @@ const AdminUsersPage = () => {
         {
             key: "email",
             title: t("admin.users.email"),
-            width: "24%",
+            width: "17%",
             render: (user) => (
                 <span
                     className="block truncate text-caption font-medium text-ink-muted"
@@ -104,7 +131,7 @@ const AdminUsersPage = () => {
         {
             key: "role",
             title: t("admin.users.role"),
-            width: "10%",
+            width: "7%",
             render: (user) => (
                 <span
                     className={`inline-flex rounded-full px-2 py-0.5 text-micro font-medium ${
@@ -122,7 +149,7 @@ const AdminUsersPage = () => {
         {
             key: "status",
             title: t("admin.users.status"),
-            width: "10%",
+            width: "7%",
             render: (user) => {
                 const banned = user.status === 0;
                 return (
@@ -143,7 +170,7 @@ const AdminUsersPage = () => {
         {
             key: "createdAt",
             title: t("admin.users.createdAt"),
-            width: "22%",
+            width: "11%",
             render: (user) => (
                 <span className="block truncate text-caption font-medium text-ink-muted">
                     {formatWhen(user.createdAt)}
@@ -153,7 +180,7 @@ const AdminUsersPage = () => {
         {
             key: "actions",
             title: t("admin.users.actions"),
-            width: "14%",
+            width: "8%",
 
             render: (user) => {
                 if (user.role === "ADMIN") {
@@ -165,6 +192,10 @@ const AdminUsersPage = () => {
                 }
                 const banned = user.status === 0;
                 const items = [
+                    { key: "details", label: t("admin.ops.userDetail"), onClick: () => navigate(`/admin/users/${user.id}`) },
+                    { key: "grant", label: t("admin.ops.grantPoints"), onClick: () => navigate(`/admin/users/${user.id}?action=grant`) },
+                    { key: "deduct", label: t("admin.ops.deductPoints"), danger: true, onClick: () => navigate(`/admin/users/${user.id}?action=deduct`) },
+                    { key: "ledger", label: t("admin.ops.usage"), onClick: () => navigate(`/admin/usage?userId=${user.id}`) },
                     {
                         key: banned ? "unban" : "ban",
                         label: banned
@@ -185,8 +216,13 @@ const AdminUsersPage = () => {
         },
     ];
 
+    columns.splice(4, 0,
+        { key: "tier", title: t("admin.ops.tier"), width: "10%", headerClassName: "whitespace-nowrap", className: "whitespace-nowrap", render: (user) => <div>{user.tier || "—"}<div className="text-micro text-ink-muted">{formatWhen(user.tierExpiresAt)}</div></div> },
+        { key: "balance", title: t("admin.ops.balance"), width: "14%", headerClassName: "whitespace-nowrap", className: "whitespace-nowrap", render: (user) => <div>{formatPoints(user.balanceMilli)}<div className="text-micro text-ink-muted">{t("admin.ops.subscriptionPoints")}: {formatPoints(user.subscriptionMilli)}</div><div className="text-micro text-ink-muted">{t("admin.ops.permanentPoints")}: {formatPoints(user.permanentMilli)}</div></div> },
+        { key: "usage", title: t("admin.ops.usage30Days"), width: "12%", headerClassName: "whitespace-nowrap", className: "whitespace-nowrap", render: (user) => <div>{formatPoints(user.consumedMilli)}<div className="text-micro text-ink-muted">{t("admin.ops.lastBilledAt")}: {formatWhen(user.lastBilledAt)}</div></div> },
+    );
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden p-4 sm:p-6">
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 sm:p-6">
             <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
@@ -212,7 +248,10 @@ const AdminUsersPage = () => {
                             setPage(1);
                         }}
                         placeholder={t("admin.users.keywordPlaceholder")}
-                        className={twMerge(formInputSmCls, "w-full rounded-control pl-8 sm:w-64")}
+                        className={twMerge(
+                            formInputSmCls,
+                            "w-full rounded-control pl-8 sm:w-64",
+                        )}
                     />
                 </div>
             </div>
@@ -225,7 +264,7 @@ const AdminUsersPage = () => {
                     emptyTitle={t("admin.users.empty")}
                     emptyHint={t("admin.users.emptyHint")}
                     emptyIcon={Users}
-                    minWidth="920px"
+                    minWidth="2200px"
                     page={page}
                     pageSize={pageSize}
                     total={total}

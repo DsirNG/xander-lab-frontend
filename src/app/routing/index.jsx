@@ -11,20 +11,42 @@ import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
 const LoginPage = React.lazy(() => import("@features/auth/pages/LoginPage"));
-const AlipayReturnPage = React.lazy(() => import("@features/account/pages/AlipayReturnPage"));
+const AlipayReturnPage = React.lazy(
+    () => import("@features/account/pages/AlipayReturnPage"),
+);
 const WorkspaceLayout = React.lazy(
     () => import("@features/workspace/WorkspaceLayout"),
 );
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
 );
-const AdminLayout = React.lazy(() => import("@features/admin/layout/AdminLayout"));
+const AdminLayout = React.lazy(
+    () => import("@features/admin/layout/AdminLayout"),
+);
 const RequireAdmin = React.lazy(() =>
     import("@features/admin").then(({ RequireAdmin: Component }) => ({
         default: Component,
     })),
 );
 
+const AdminOverviewPage = React.lazy(
+    () => import("@features/admin/pages/AdminOverviewPage"),
+);
+const AdminOperationsPage = React.lazy(
+    () => import("@features/admin/pages/AdminOperationsPage"),
+);
+const AdminGenerationTasksPage = React.lazy(
+    () => import("@features/admin/pages/AdminGenerationTasksPage"),
+);
+const AdminUserDetailPage = React.lazy(
+    () => import("@features/admin/pages/AdminUserDetailPage"),
+);
+const AdminRuntimeSettingsPage = React.lazy(
+    () => import("@features/admin/pages/AdminRuntimeSettingsPage"),
+);
+const AdminMailPage = React.lazy(
+    () => import("@features/admin/pages/AdminMailPage"),
+);
 const AdminUsersPage = React.lazy(
     () => import("@features/admin/pages/AdminUsersPage"),
 );
@@ -56,7 +78,14 @@ export const createRouter = () =>
             element: <RouteSEOLayout />,
             errorElement: <RouteErrorPage />,
             children: [
-                { path: "/payment/alipay/return", element: <LazyPage><AlipayReturnPage /></LazyPage> },
+                {
+                    path: "/payment/alipay/return",
+                    element: (
+                        <LazyPage>
+                            <AlipayReturnPage />
+                        </LazyPage>
+                    ),
+                },
                 { path: "/", element: <Navigate to="/app" replace /> },
                 {
                     path: "/login",
@@ -90,8 +119,91 @@ export const createRouter = () =>
                         </LazyPage>
                     ),
                     children: [
-                        { index: true, element: <Navigate to="users" replace /> },
-                        { path: "agent-web-search", element: <LazyPage><AdminAgentWebSearchPage /></LazyPage> },
+                        {
+                            index: true,
+                            element: <Navigate to="overview" replace />,
+                        },
+                        {
+                            path: "overview",
+                            element: (
+                                <LazyPage>
+                                    <AdminOverviewPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "usage",
+                            element: (
+                                <LazyPage>
+                                    <AdminOperationsPage
+                                        key="usage"
+                                        kind="usage"
+                                    />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "orders",
+                            element: (
+                                <LazyPage>
+                                    <AdminOperationsPage
+                                        key="orders"
+                                        kind="orders"
+                                    />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "tasks",
+                            element: (
+                                <LazyPage>
+                                    <AdminOperationsPage
+                                        key="tasks"
+                                        kind="tasks"
+                                    />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "generation-tasks",
+                            element: (
+                                <LazyPage>
+                                    <AdminGenerationTasksPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "users/:id",
+                            element: (
+                                <LazyPage>
+                                    <AdminUserDetailPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "runtime-settings",
+                            element: (
+                                <LazyPage>
+                                    <AdminRuntimeSettingsPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "mail",
+                            element: (
+                                <LazyPage>
+                                    <AdminMailPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "agent-web-search",
+                            element: (
+                                <LazyPage>
+                                    <AdminAgentWebSearchPage />
+                                </LazyPage>
+                            ),
+                        },
                         {
                             path: "users",
                             element: <AdminUsersPage />,
@@ -102,7 +214,11 @@ export const createRouter = () =>
                         },
                         {
                             path: "model-playground",
-                            element: <LazyPage><AdminModelPlaygroundPage /></LazyPage>,
+                            element: (
+                                <LazyPage>
+                                    <AdminModelPlaygroundPage />
+                                </LazyPage>
+                            ),
                         },
                         {
                             path: "model-pricing",
@@ -122,10 +238,22 @@ export const createRouter = () =>
                         },
                     ],
                 },
-                { path: "/workspace/blog-manage", element: <LegacyContentRedirect view="articles" /> },
-                { path: "/workspace/plans", element: <LegacyContentRedirect view="plans" /> },
-                { path: "/workspace/plans/:id", element: <LegacyContentRedirect view="plans" /> },
-                { path: "/workspace/publish", element: <LegacyContentRedirect view="publish" /> },
+                {
+                    path: "/workspace/blog-manage",
+                    element: <LegacyContentRedirect view="articles" />,
+                },
+                {
+                    path: "/workspace/plans",
+                    element: <LegacyContentRedirect view="plans" />,
+                },
+                {
+                    path: "/workspace/plans/:id",
+                    element: <LegacyContentRedirect view="plans" />,
+                },
+                {
+                    path: "/workspace/publish",
+                    element: <LegacyContentRedirect view="publish" />,
+                },
                 { path: "*", element: <Navigate to="/app" replace /> },
             ],
         },

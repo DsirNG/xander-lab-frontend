@@ -10,14 +10,38 @@ export const FEATURE_KEYS = [
     "agent",
     "blog_agent",
     "blog_agent_image",
+    "blog_agent_gif",
     "img2three_vision",
     "recitation_asr",
 ];
 
 export const adminService = {
-    getAgentWebSearch: (config) => get("/api/admin/agent-web-search", undefined, config),
-    saveAgentWebSearch: (payload, config) => put("/api/admin/agent-web-search", payload, config),
-    testAgentWebSearch: (config) => post("/api/admin/agent-web-search/test", {}, config),
+    getRuntimeSettings: ({ owner }, config) =>
+        get(`/api/admin/runtime-settings/${owner}`, undefined, config),
+    saveRuntimeSettings: (owner, payload, config) =>
+        put(`/api/admin/runtime-settings/${owner}`, payload, config),
+    getBillingSettings: (_params, config) =>
+        get("/api/admin/billing/settings", undefined, config),
+    operations: (owner, params, config) =>
+        get(`/api/admin/operations/${owner}`, params, config),
+    generationTasks: (params, config) =>
+        get("/api/admin/operations/agent", { ...params, view: "generations" }, config),
+    getUserOverview: ({ id }, config) =>
+        get(`/api/admin/users/${id}/overview`, undefined, config),
+    grantUserPoints: (id, payload, config) =>
+        post(`/api/admin/users/${id}/points-grants`, payload, config),
+    deductUserPoints: (id, payload, config) =>
+        post(`/api/admin/users/${id}/points-deductions`, payload, config),
+    getMail: (_params, config) => get("/api/admin/mail", undefined, config),
+    saveMail: (payload, config) => put("/api/admin/mail", payload, config),
+    getMailLogs: (params, config) =>
+        get("/api/admin/mail/logs", params, config),
+    getAgentWebSearch: (config) =>
+        get("/api/admin/agent-web-search", undefined, config),
+    saveAgentWebSearch: (payload, config) =>
+        put("/api/admin/agent-web-search", payload, config),
+    testAgentWebSearch: (config) =>
+        post("/api/admin/agent-web-search/test", {}, config),
     /* ---------- 用户封禁/解封 ---------- */
     listUsers: ({ keyword, page = 1, size = 10 } = {}, config) =>
         get("/api/admin/users", { keyword, page, size }, config),
@@ -30,7 +54,11 @@ export const adminService = {
     testProvider: (payload, config) =>
         post("/api/admin/model-providers/test", payload, config),
     testFeatureModel: (featureKey, payload, config) =>
-        post(`/api/admin/feature-model-configs/${featureKey}/test`, payload, config),
+        post(
+            `/api/admin/feature-model-configs/${featureKey}/test`,
+            payload,
+            config,
+        ),
     createProvider: (payload, config) =>
         post("/api/admin/model-providers", payload, config),
     updateProvider: (id, payload, config) =>

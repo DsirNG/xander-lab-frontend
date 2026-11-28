@@ -34,6 +34,7 @@ import WorkspaceAgentConversationMessage, {
 import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
 import AgentPresentationDialog from "../components/AgentPresentationDialog";
+import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
     imageUrlsFromMessages,
@@ -46,7 +47,8 @@ import {
 
 const EMPTY_ITEMS = [];
 
-const WorkspaceAgentChat = () => {
+const WorkspaceAgentChatContent = () => {
+    const { image } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -686,9 +688,9 @@ const WorkspaceAgentChat = () => {
                     </>
                 )}
             </main>
-            <AgentPresentationDialog />
+            {image ? <AgentImagePreviewPanel /> : <AgentPresentationDialog />}
             <AnimatePresence>
-                {blogTaskId && !searchParams.has("presentation") ? (
+                {blogTaskId && !image && !searchParams.has("presentation") ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
@@ -980,6 +982,11 @@ const WorkspaceAgentChat = () => {
             </Modal>
         </div>
     );
+};
+
+const WorkspaceAgentChat = () => {
+    const { conversationId } = useParams();
+    return <AgentImagePreviewProvider key={conversationId}><WorkspaceAgentChatContent /></AgentImagePreviewProvider>;
 };
 
 export default WorkspaceAgentChat;

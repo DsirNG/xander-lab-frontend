@@ -156,7 +156,7 @@ const AdminFeatureModelConfigsPage = () => {
     ];
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden p-4 sm:p-6">
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 sm:p-6">
             <div className="mb-4 shrink-0">
                 <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
                     <SlidersHorizontal

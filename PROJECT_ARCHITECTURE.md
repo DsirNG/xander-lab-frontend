@@ -195,3 +195,18 @@ lint / tests / build
 ## Agent PPT
 
 Agent presentation cards restore owner-scoped durable tasks from the `presentation` URL parameter. The existing Agent model plans structured slide content; an independent pinned ppt-master renderer exports native editable PPTX and PNG previews. The Web side panel keeps chat available while providing thumbnails, fit-to-window preview, fullscreen, progress, cancellation, retry, downloads and single-page revision. See `docs/agent-presentations.md`.
+
+## Admin operations
+
+`/admin` opens `/admin/overview` inside the standalone AdminLayout and RequireAdmin.
+The grouped sidebar owns navigation; content fills the remaining viewport. Each
+lazy child has a Suspense boundary. Operations overview loads Core, Agent,
+Payment and Content data independently. New pages include user details,
+usage/quota ledger, orders, tasks and encrypted mail settings/logs. Feature
+requests stay in adminService on the shared transport; useAdminResource binds
+responses to request parameters and aborts on unmount. UI text is maintained in
+Chinese and English. No synthetic metrics substitute for unavailable services.
+
+## 图片能力配置
+
+功能模型配置包含普通生图 `blog_agent_image` 和原生 GIF `blog_agent_gif` 两个能力。GIF 只使用 Images API，支持独立主备模型；模型测试对话提供帧数、帧间隔并以原始 GIF 展示结果，调用继续使用统一 HTTP 封装。

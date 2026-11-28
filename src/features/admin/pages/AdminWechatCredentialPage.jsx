@@ -94,7 +94,10 @@ const AdminWechatCredentialPage = () => {
         if (credentialSaveLock.current || !dataReady) return;
         const trimmedId = appId.trim();
         const trimmedSecret = appSecret.trim();
-        if (!trimmedId || (!trimmedSecret && (!configured || trimmedId !== savedAppId))) {
+        if (
+            !trimmedId ||
+            (!trimmedSecret && (!configured || trimmedId !== savedAppId))
+        ) {
             setFormError(t("admin.wechatCredential.formRequired"));
             return;
         }
@@ -190,12 +193,14 @@ const AdminWechatCredentialPage = () => {
         return (
             <div className="space-y-4 p-6 text-body text-ink">
                 <div role="alert">{t("admin.wechatCredential.loadFailed")}</div>
-                <Button onClick={() => load()}>{t("admin.wechatCredential.pointsCardsRetry")}</Button>
+                <Button onClick={() => load()}>
+                    {t("admin.wechatCredential.pointsCardsRetry")}
+                </Button>
             </div>
         );
 
     return (
-        <div className="mx-auto h-full min-h-0 w-full max-w-2xl space-y-6 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
+        <div className="h-full min-h-0 min-w-0 w-full space-y-6 overflow-y-auto overscroll-y-contain p-4 sm:p-6">
             <div>
                 <div className="flex items-center gap-2">
                     <h2 className="text-heading text-ink">
@@ -565,13 +570,21 @@ const AdminWechatCredentialPage = () => {
                             hint={t("admin.wechatCredential.envVersionHint")}
                         >
                             <CustomSelect
-                                placeholder={t("admin.wechatCredential.envVersion")}
+                                placeholder={t(
+                                    "admin.wechatCredential.envVersion",
+                                )}
                                 value={envVersion}
-                                onChange={(value) => { if (!saving) setEnvVersion(value); }}
-                                options={["trial", "develop", "release"].map((value) => ({
-                                    value,
-                                    label: t(`admin.wechatCredential.env${value}`),
-                                }))}
+                                onChange={(value) => {
+                                    if (!saving) setEnvVersion(value);
+                                }}
+                                options={["trial", "develop", "release"].map(
+                                    (value) => ({
+                                        value,
+                                        label: t(
+                                            `admin.wechatCredential.env${value}`,
+                                        ),
+                                    }),
+                                )}
                             />
                         </FormField>
 

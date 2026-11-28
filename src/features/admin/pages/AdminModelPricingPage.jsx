@@ -8,7 +8,10 @@ import { useToast } from "@shared/hooks/useToast";
 import { isRequestCancelled } from "@api";
 import { adminService } from "../services/adminService";
 import PricingFormModal from "../components/PricingFormModal";
-import { milliPer1kToYuanPerM, milliPerRequestToYuan } from "../utils/pricingUnits";
+import {
+    milliPer1kToYuanPerM,
+    milliPerRequestToYuan,
+} from "../utils/pricingUnits";
 
 const formatPrice = (milli) => {
     if (milli === null || milli === undefined) return "—";
@@ -31,7 +34,10 @@ const AdminModelPricingPage = () => {
     const [busyModel, setBusyModel] = useState(null);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
-    const currentPage = Math.min(page, Math.max(1, Math.ceil(prices.length / pageSize)));
+    const currentPage = Math.min(
+        page,
+        Math.max(1, Math.ceil(prices.length / pageSize)),
+    );
 
     const loadPrices = useCallback(async () => {
         try {
@@ -113,7 +119,12 @@ const AdminModelPricingPage = () => {
             width: "120px",
             headerClassName: "whitespace-nowrap",
             className: "whitespace-nowrap",
-            render: (row) => t(row.billingMode === "REQUEST" ? "admin.pricing.modeRequest" : "admin.pricing.modeToken"),
+            render: (row) =>
+                t(
+                    row.billingMode === "REQUEST"
+                        ? "admin.pricing.modeRequest"
+                        : "admin.pricing.modeToken",
+                ),
         },
         {
             key: "milliPerRequest",
@@ -121,7 +132,10 @@ const AdminModelPricingPage = () => {
             width: "160px",
             headerClassName: "whitespace-nowrap",
             className: "whitespace-nowrap",
-            render: (row) => row.billingMode === "REQUEST" ? `¥${milliPerRequestToYuan(row.milliPerRequest ?? 0)}` : "—",
+            render: (row) =>
+                row.billingMode === "REQUEST"
+                    ? `¥${milliPerRequestToYuan(row.milliPerRequest ?? 0)}`
+                    : "—",
         },
         priceColumn("inputMilliPer1kToken", "admin.pricing.inputPrice"),
         priceColumn("outputMilliPer1kToken", "admin.pricing.outputPrice"),
@@ -176,7 +190,7 @@ const AdminModelPricingPage = () => {
     ];
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden p-4 sm:p-6">
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 sm:p-6">
             <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
@@ -206,12 +220,18 @@ const AdminModelPricingPage = () => {
             <div className="flex min-h-0 flex-1 flex-col">
                 <DataTable
                     columns={columns}
-                    rows={prices.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+                    rows={prices.slice(
+                        (currentPage - 1) * pageSize,
+                        currentPage * pageSize,
+                    )}
                     page={currentPage}
                     pageSize={pageSize}
                     total={prices.length}
                     onPageChange={setPage}
-                    onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+                    onPageSizeChange={(size) => {
+                        setPageSize(size);
+                        setPage(1);
+                    }}
                     loading={loading}
                     emptyTitle={t("admin.pricing.empty")}
                     emptyHint={t("admin.pricing.emptyHint")}

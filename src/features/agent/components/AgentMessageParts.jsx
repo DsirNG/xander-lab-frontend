@@ -93,9 +93,12 @@ export const PlanCard = ({ items = [] }) => {
     );
 };
 
-export const ImageToolProgressPanel = ({ message, progress = 5 }) => {
+export const ImageToolProgressPanel = ({ message, progress = 5, requestedCount = 1, currentIndex = 1, completedCount = 0 }) => {
     const { t } = useTranslation();
     const percentage = Number.isFinite(progress) ? Math.min(100, Math.max(0, Math.round(progress))) : 5;
+    const generationLabel = requestedCount > 1
+        ? t("blog.agentChat.generatingImageBatch", { current: Math.min(currentIndex || completedCount + 1, requestedCount), total: requestedCount, completed: completedCount })
+        : message || t("blog.agentChat.generatingImage");
     return (
         <div
             className="relative flex h-64 w-64 flex-col overflow-hidden rounded-panel bg-surface-muted p-5 sm:h-80 sm:w-80 sm:p-6 motion-reduce:[&_*]:animate-none"
@@ -117,7 +120,7 @@ export const ImageToolProgressPanel = ({ message, progress = 5 }) => {
                     className="h-4 w-4 animate-pulse text-ink-muted"
                     aria-hidden="true"
                 />
-                <span>{message || t("blog.agentChat.generatingImage")}</span>
+                <span>{generationLabel}</span>
                 <span
                     className="ml-1 mt-1 flex items-center gap-0.5"
                     aria-hidden="true"

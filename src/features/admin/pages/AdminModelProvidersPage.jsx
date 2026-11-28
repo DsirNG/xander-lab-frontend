@@ -124,7 +124,7 @@ const AdminModelProvidersPage = () => {
     if (loading) return <LoadingSpinner fullScreen />;
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden p-4 sm:p-6">
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 sm:p-6">
             <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
@@ -144,7 +144,12 @@ const AdminModelProvidersPage = () => {
                 </Button>
             </div>
 
-            <Link to="/workspace/admin/feature-model-configs" className="mb-4 text-caption text-ink-muted underline underline-offset-4">{t("admin.configs.title")}</Link>
+            <Link
+                to="/workspace/admin/feature-model-configs"
+                className="mb-4 text-caption text-ink-muted underline underline-offset-4"
+            >
+                {t("admin.configs.title")}
+            </Link>
             <div className="mb-4 shrink-0">
                 <input
                     className={formInputCls}

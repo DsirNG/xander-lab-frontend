@@ -87,13 +87,14 @@ export function useModelPlayground(initialSelection) {
         }
     };
 
-    const send = async ({ imageDataUrl, maxOutputTokens, imageSize }) => {
+    const send = async ({ imageDataUrl, maxOutputTokens, imageSize, frameCount, frameDurationMs }) => {
         if (requestRef.current || !prompt.trim() || !selection.providerId || !selection.model.trim()) return;
         const controller = new AbortController();
         requestRef.current = controller;
         const id = ++turnId.current;
         const text = prompt.trim();
-        const image = selection.featureKey === "blog_agent_image";
+        const gif = selection.featureKey === "blog_agent_gif";
+        const image = selection.featureKey === "blog_agent_image" || gif;
         const messages = image ? [] : turns.filter((turn) => turn.result?.ok && turn.result.output?.text).slice(-8)
             .flatMap((turn) => [{ role: "user", content: turn.prompt }, { role: "assistant", content: turn.result.output.text }]);
         setPending(true);
@@ -104,7 +105,8 @@ export function useModelPlayground(initialSelection) {
                 prompt: text, messages, ...(imageDataUrl ? { imageDataUrl } : {}),
                 ...(maxOutputTokens ? { maxOutputTokens: Number(maxOutputTokens) } : {}),
                 ...(imageSize ? { imageSize } : {}),
-            }, { signal: controller.signal, _silent: true, timeout: 100_000 });
+                ...(gif ? { frameCount, frameDurationMs } : {}),
+            }, { signal: controller.signal, _silent: true, timeout: gif ? 190_000 : 100_000 });
             if (requestRef.current !== controller) return;
             setTurns((current) => current.map((turn) => turn.id === id ? { ...turn, result } : turn));
             if (result.ok) setPrompt("");

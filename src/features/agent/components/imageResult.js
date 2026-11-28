@@ -25,13 +25,13 @@ export const imageToolResult = (message) => {
     const payload = parseToolPayload(message.content);
     const tool = payload?.tool || message.toolName;
     const result = payload?.result || payload;
-    return isImageTool(tool) && result?.url ? result : null;
+    return isImageTool(tool) && (result?.url || Array.isArray(result?.images)) ? result : null;
 };
 
 /** 流式步骤里的图片工具结果，与持久化路径共用同一套工具判定。 */
 export const liveImageStepResult = (step) => {
     if (step?.type !== "tool" || step.phase !== "end") return null;
-    return isImageTool(step.tool) && step.result?.url ? step.result : null;
+    return isImageTool(step.tool) && (step.result?.url || Array.isArray(step.result?.images)) ? step.result : null;
 };
 
 /** 本会话已出现过的全部图片地址，用来判断某段正文是否只是在复述图片。 */
@@ -40,6 +40,7 @@ export const imageUrlsFromMessages = (messages = []) => {
     messages.forEach((message) => {
         const result = imageToolResult(message);
         if (result?.url) urls.add(result.url);
+        result?.images?.forEach((image) => { if (image?.url) urls.add(image.url); });
     });
     return urls;
 };
@@ -49,6 +50,7 @@ export const imageUrlsFromSteps = (steps = []) => {
     steps.forEach((step) => {
         const result = liveImageStepResult(step);
         if (result?.url) urls.add(result.url);
+        result?.images?.forEach((image) => { if (image?.url) urls.add(image.url); });
     });
     return urls;
 };

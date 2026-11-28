@@ -1,5 +1,7 @@
 # 组件能力目录
 
+- 工作台聊天图片与 GIF 使用 AgentImagePreviewProvider / AgentImagePreviewPanel，在右侧非模态预览；复用 PPT 面板响应式尺寸和图片解码加载态，支持关闭与 Escape，切换会话清空。
+
 ## 账户与对话管理
 
 - `MiniSubscriptionPanel` / `MiniOrdersPanel`：从 `@features/account` 懒加载，提供与小程序一致的套餐、积分包、订单与退款能力；按当前账号隔离请求生命周期。
@@ -177,3 +179,14 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 
 - `PresentationCanvas` / `PresentationCanvasEditor`（agent 内部）：按页面元素直接显示文字、形状、SVG 与图片。支持选择、拖动、缩放、文字/字体/颜色编辑、图层、上传替换、撤销重做；只有保存才调用原版本修订接口。字体和图片加载完成后显示画布；历史非 canvas 页面继续兼容原预览。
 - PPT 聊天交付由 `presentationTimeline` 按轮次归并：制作期间保留自然进度与活动状态，最终回复后显示唯一交付卡，重连结果按任务去重。
+
+## Admin operational pages
+
+- `features/admin/components/OperationsUI.jsx` is admin-private composition:
+  period selector, metric card, metadata status, retry panel, and daily chart
+  with expandable accessible table. It is not a second shared UI system.
+- `/admin/overview`, `/usage`, `/orders`, `/tasks`, `/mail`, `/users/:id` reuse
+  Button, CustomSelect, FormField, DataTable, ConfirmModal and LoadingSpinner.
+  Point grants retain an idempotency key on uncertain failures. Mail credentials
+  remain write-only. MCP's existing panel uses the full content width in admin
+  mode while retaining the user mode reading width.

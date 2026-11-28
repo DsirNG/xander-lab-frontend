@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import ModelPlaygroundLink from "./ModelPlaygroundLink";
@@ -43,6 +43,8 @@ const FeatureConfigModal = ({
     const [fallbackApiStyle, setFallbackApiStyle] = useState("");
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState("");
+    const savingRef = useRef(false);
+    const isGif = config?.featureKey === "blog_agent_gif";
 
     const providerOptions = useMemo(
         () =>
@@ -65,7 +67,7 @@ const FeatureConfigModal = ({
         // agent / blog_agent / img2three_vision 的客户端已按 apiStyle 分流：配成
         // CHAT_COMPLETIONS 就发 /chat/completions，否则发 /responses。所以文本功能
         // 这里可以如实给出两个选项，选中哪个就真的走哪个。
-        const options = isSpeech
+        const options = isGif ? [API_STYLE_IMAGES] : isSpeech
             ? [API_STYLE_DASHSCOPE_ASR]
             : isImage
               ? [API_STYLE_CHAT, API_STYLE_CHAT_PROMPT, API_STYLE_IMAGES]
@@ -83,7 +85,7 @@ const FeatureConfigModal = ({
                           ? t("admin.configs.apiStyleDashscopeAsr")
                           : t("admin.configs.apiStyleResponses"),
         }));
-    }, [config?.featureKey, t]);
+    }, [config?.featureKey, isGif, t]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -107,7 +109,7 @@ const FeatureConfigModal = ({
             setFallbackApiStyle("");
         }
         setFormError("");
-    }, [isOpen, config]);
+    }, [isOpen, config, isGif]);
 
     const handlePrimaryProviderChange = (providerId) => {
         setPrimaryProviderId(providerId);
@@ -119,6 +121,7 @@ const FeatureConfigModal = ({
     };
 
     const handleSubmit = async () => {
+        if (savingRef.current) return;
         const primaryModelTrimmed = primaryModel.trim();
         const fallbackModelTrimmed = fallbackModel.trim();
         const fallbackActive = Boolean(fallbackProviderId);
@@ -156,6 +159,7 @@ const FeatureConfigModal = ({
             return;
         }
         try {
+            savingRef.current = true;
             setSaving(true);
             await adminService.updateFeatureConfig(config.featureKey, {
                 enabled,
@@ -178,6 +182,7 @@ const FeatureConfigModal = ({
                 err?.response?.data?.message || t("admin.configs.saveFailed"),
             );
         } finally {
+            savingRef.current = false;
             setSaving(false);
         }
     };
@@ -209,7 +214,7 @@ const FeatureConfigModal = ({
     return (
         <Modal
             isOpen={isOpen}
-            onClose={onClose}
+            onClose={() => { if (!savingRef.current) onClose(); }}
             title={t("admin.configs.editTitle", {
                 feature: t(`admin.configs.feature.${config?.featureKey}`),
             })}
@@ -261,13 +266,14 @@ const FeatureConfigModal = ({
                     />
                     {t("admin.configs.formEnabled")}
                     <span className="text-micro font-normal text-ink-faint">
-                        {t("admin.configs.formEnabledHint")}
+                        {t(isGif ? "admin.configs.gifEnabledHint" : "admin.configs.formEnabledHint")}
                     </span>
                 </label>
 
                 <p className="rounded-control bg-surface-muted px-3 py-2.5 text-micro leading-relaxed text-ink-muted">
                     {t("admin.configs.configHint")}
                 </p>
+                {isGif && <div className="rounded-control bg-surface-muted px-3 py-2.5 text-caption text-ink-muted">{t("admin.configs.gifHint")}</div>}
 
                 <div>
                     <p className="mb-2 text-caption font-bold text-ink-secondary">

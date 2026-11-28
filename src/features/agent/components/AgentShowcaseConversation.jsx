@@ -165,6 +165,7 @@ export default function AgentShowcaseConversation({
                                 key={message.id}
                                 url={result.url}
                                 title={result.title}
+                                images={result.images}
                             />
                         ) : null;
                     }
@@ -246,7 +247,7 @@ export default function AgentShowcaseConversation({
                     }
                     if (step.type === "image_preview") {
                         return <ImageToolResult key={`live-${index}`} url={step.result.url}
-                            title={step.result.title} storageStatus={errorMessage ? "failed" : "saving"} />;
+                            title={step.result.title} images={step.result.images} storageStatus={errorMessage ? "failed" : "saving"} />;
                     }
                     if (step.type === "tool") {
                         const result = liveImageStepResult(step);
@@ -255,6 +256,7 @@ export default function AgentShowcaseConversation({
                                 key={`live-${index}`}
                                 url={result.url}
                                 title={result.title}
+                                images={result.images}
                             />
                         ) : null;
                     }

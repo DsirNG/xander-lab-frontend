@@ -22,14 +22,18 @@ function PlaygroundSession({ initialSelection }) {
     const [imageError, setImageError] = useState("");
     const [maxOutputTokens, setMaxOutputTokens] = useState("");
     const [imageSize, setImageSize] = useState("");
+    const [frameCount, setFrameCount] = useState(9);
+    const [frameDurationMs, setFrameDurationMs] = useState(200);
     const readerRef = useRef(null);
     const endRef = useRef(null);
-    const image = selection.featureKey === "blog_agent_image";
+    const gif = selection.featureKey === "blog_agent_gif";
+    const image = selection.featureKey === "blog_agent_image" || gif;
     const vision = selection.featureKey === "img2three_vision";
     const speech = selection.featureKey === "recitation_asr";
     const provider = providers.find((row) => row.id === selection.providerId);
     const invalidTokens = maxOutputTokens !== "" && (!Number.isInteger(Number(maxOutputTokens)) || Number(maxOutputTokens) < 1 || Number(maxOutputTokens) > 8192);
-    const ready = provider?.enabled && provider.apiKeyConfigured && selection.model.trim() && selection.apiStyle && state.prompt.trim() && !speech && (!vision || imageDataUrl) && (!invalidTokens || image);
+    const invalidAnimation = gif && (!Number.isInteger(Number(frameCount)) || Number(frameCount) < 2 || Number(frameCount) > 16 || !Number.isInteger(Number(frameDurationMs)) || Number(frameDurationMs) < 20 || Number(frameDurationMs) > 2000);
+    const ready = provider?.enabled && provider.apiKeyConfigured && selection.model.trim() && selection.apiStyle && state.prompt.trim() && !speech && (!vision || imageDataUrl) && (!invalidTokens || image) && !invalidAnimation;
 
     useEffect(() => () => { readerRef.current?.abort(); readerRef.current = null; }, []);
     useEffect(() => { endRef.current?.scrollIntoView?.({ block: "end" }); }, [turns, pending]);
@@ -43,7 +47,7 @@ function PlaygroundSession({ initialSelection }) {
     })), [configs, t]);
     const selectedPreset = presets.find((preset) => ["featureKey", "providerId", "model", "apiStyle"].every((key) => preset[key] === selection[key]))?.value || CUSTOM;
     const availableModels = [...new Set([...state.models, ...presets.filter((preset) => preset.providerId === selection.providerId).map((preset) => preset.model)])];
-    const styleOptions = (speech ? ["DASHSCOPE_ASR"] : image ? ["IMAGES_GENERATIONS", "CHAT_COMPLETIONS", "CHAT_PROMPT"] : ["CHAT_COMPLETIONS", "RESPONSES"]).map((value) => ({ value, label: value }));
+    const styleOptions = (gif ? ["IMAGES_GENERATIONS"] : speech ? ["DASHSCOPE_ASR"] : image ? ["IMAGES_GENERATIONS", "CHAT_COMPLETIONS", "CHAT_PROMPT"] : ["CHAT_COMPLETIONS", "RESPONSES"]).map((value) => ({ value, label: value }));
 
     const chooseImage = (event) => {
         const file = event.target.files?.[0];
@@ -62,7 +66,8 @@ function PlaygroundSession({ initialSelection }) {
     const send = (event) => {
         event?.preventDefault();
         if (!ready || pending) return;
-        state.send({ imageDataUrl: vision ? imageDataUrl : undefined, maxOutputTokens: image ? undefined : maxOutputTokens, imageSize: image ? imageSize : undefined });
+        state.send({ imageDataUrl: vision ? imageDataUrl : undefined, maxOutputTokens: image ? undefined : maxOutputTokens, imageSize: gif ? "auto" : image ? imageSize : undefined,
+            ...(gif ? { frameCount: Number(frameCount), frameDurationMs: Number(frameDurationMs) } : {}) });
     };
 
     if (state.loading) return <LoadingSpinner fullScreen text={t("admin.playground.loading")} />;
@@ -101,12 +106,20 @@ function PlaygroundSession({ initialSelection }) {
                         {state.modelsResult?.ok && !state.models.length && <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.emptyModels")}</div>}
                     </FormField>
                     <FormField label={t("admin.playground.feature")}>
-                        <CustomSelect value={selection.featureKey} options={FEATURE_KEYS.map((value) => ({ value, label: t(`admin.configs.feature.${value}`) }))} placeholder={t("admin.playground.feature")} onChange={(featureKey) => state.changeSelection({ featureKey, apiStyle: featureKey === "recitation_asr" ? "DASHSCOPE_ASR" : featureKey === "blog_agent_image" ? "IMAGES_GENERATIONS" : "CHAT_COMPLETIONS" })} />
+                        <CustomSelect value={selection.featureKey} options={FEATURE_KEYS.map((value) => ({ value, label: t(`admin.configs.feature.${value}`) }))} placeholder={t("admin.playground.feature")} onChange={(featureKey) => state.changeSelection({ featureKey, apiStyle: featureKey === "recitation_asr" ? "DASHSCOPE_ASR" : ["blog_agent_image", "blog_agent_gif"].includes(featureKey) ? "IMAGES_GENERATIONS" : "CHAT_COMPLETIONS" })} />
                     </FormField>
                     <FormField label={t("admin.playground.apiStyle")}>
                         <CustomSelect value={selection.apiStyle} options={styleOptions} placeholder={t("admin.playground.apiStyle")} onChange={(apiStyle) => state.changeSelection({ apiStyle })} />
                     </FormField>
-                    {image ? <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
+                    {gif ? <>
+                        <div className="text-caption text-ink-muted">{t("admin.configs.gifHint")}</div>
+                        <FormField label={t("admin.configs.gifFrameCount")} htmlFor="gif-frame-count">
+                            <input id="gif-frame-count" type="number" min="2" max="16" value={frameCount} onChange={(event) => setFrameCount(event.target.value)} className={formInputCls} />
+                        </FormField>
+                        <FormField label={t("admin.configs.gifFrameDuration")} htmlFor="gif-frame-duration">
+                            <input id="gif-frame-duration" type="number" min="20" max="2000" step="10" value={frameDurationMs} onChange={(event) => setFrameDurationMs(event.target.value)} className={formInputCls} />
+                        </FormField>
+                    </> : image ? <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
                         <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
                     </FormField> : !speech && <FormField label={t("admin.playground.maxTokens")} htmlFor="admin-test-max-tokens" hint={t("admin.playground.optionalHint")}>
                         <input id="admin-test-max-tokens" type="number" min="1" max="8192" value={maxOutputTokens} onChange={(event) => setMaxOutputTokens(event.target.value)} placeholder={t("admin.playground.providerDefault")} className={formInputCls} />

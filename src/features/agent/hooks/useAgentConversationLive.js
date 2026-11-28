@@ -173,6 +173,7 @@ export function useAgentConversationLive({
                     invocationId: data?.invocationId,
                     phase: "start",
                     args: data?.args,
+                    requestedCount: data?.requestedCount,
                     startedAt: epochFrom(data?.startedAt, data?.eventAt) ?? receivedAt,
                 });
             } else if (event === "tool_progress") {
@@ -196,6 +197,9 @@ export function useAgentConversationLive({
                         separator >= 0
                             ? rawMessage.slice(separator + 1)
                             : rawMessage,
+                    requestedCount: data?.requestedCount,
+                    currentIndex: data?.currentIndex,
+                    completedCount: data?.completedCount,
                 });
             } else if (event === "tool_delta") {
                 const key = toolTraceKey(data);

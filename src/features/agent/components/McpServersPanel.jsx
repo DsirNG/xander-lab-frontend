@@ -333,7 +333,9 @@ const McpServersPanel = ({ service, variant = "user" }) => {
     ];
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden p-4 py-short-tight sm:p-6">
+        <div
+            className={`flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden p-4 py-short-tight sm:p-6 ${variant === "admin" ? "" : "mx-auto max-w-5xl"}`}
+        >
             <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2 text-title text-ink">

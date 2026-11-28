@@ -12,7 +12,7 @@ vi.mock("@shared/ui/forms/CustomSelect", () => ({ default: ({ options, value, on
         {options.map((option) => <option key={option.value} value={String(option.value)}>{option.label}</option>)}
     </select> }));
 vi.mock("../services/adminService", () => ({
-    FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "img2three_vision", "recitation_asr"],
+    FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "blog_agent_gif", "img2three_vision", "recitation_asr"],
     adminService: { listProviders: vi.fn(), listFeatureConfigs: vi.fn(), testProvider: vi.fn(), testFeatureModel: vi.fn() },
 }));
 const providers = [
@@ -36,6 +36,30 @@ beforeEach(() => {
 });
 
 describe("administrator test chat", () => {
+    it("tests GIF with chosen frame controls and renders the returned animation", async () => {
+        const gif = "data:image/gif;base64,R0lGODlh";
+        adminService.testFeatureModel.mockResolvedValue({ ok: true, reason: "success", output: { images: [gif] } });
+        renderPage("?providerId=2&model=gpt-image-2.6-flare&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_gif");
+        await promptInput();
+        expect(screen.getByRole("combobox", { name: "admin.playground.apiStyle" }).options).toHaveLength(1);
+        fireEvent.change(screen.getByRole("spinbutton", { name: "admin.configs.gifFrameCount" }), { target: { value: "2" } });
+        fireEvent.change(screen.getByRole("spinbutton", { name: "admin.configs.gifFrameDuration" }), { target: { value: "300" } });
+        await enterAndSend("A waving cat GIF");
+        expect(await screen.findByRole("img", { name: "admin.playground.outputImage" })).toHaveAttribute("src", gif);
+        expect(adminService.testFeatureModel).toHaveBeenCalledWith("blog_agent_gif", {
+            providerId: 2, model: "gpt-image-2.6-flare", apiStyle: "IMAGES_GENERATIONS", prompt: "A waving cat GIF", messages: [],
+            imageSize: "auto", frameCount: 2, frameDurationMs: 300,
+        }, expect.objectContaining({ timeout: 190_000 }));
+    });
+
+    it("blocks invalid GIF controls before calling the provider", async () => {
+        renderPage("?providerId=2&model=gpt-image-2.6-flare&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_gif");
+        await promptInput();
+        fireEvent.change(screen.getByRole("spinbutton", { name: "admin.configs.gifFrameCount" }), { target: { value: "17" } });
+        fireEvent.change(await promptInput(), { target: { value: "cat GIF" } });
+        expect(screen.getByRole("button", { name: "admin.playground.send" })).toBeDisabled();
+        expect(adminService.testFeatureModel).not.toHaveBeenCalled();
+    });
     it("loads presets without generating anything and requires an explicit prompt", async () => {
         renderPage();
         expect(await promptInput()).toHaveValue("");
