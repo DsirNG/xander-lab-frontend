@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
 import FormField from "@shared/ui/forms/FormField";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import Button from "@shared/ui/primitives/Button";
-import { formInputCls } from "@shared/ui/forms/formStyles";
 import { changePassword } from "@features/auth";
 
 const PasswordSettingsPanel = () => {
@@ -53,9 +53,8 @@ const PasswordSettingsPanel = () => {
                     label={t("profile.security.currentPassword")}
                     htmlFor="security-current-password"
                 >
-                    <input
+                    <PasswordInput
                         id="security-current-password"
-                        type="password"
                         autoComplete="current-password"
                         required
                         maxLength={256}
@@ -63,7 +62,6 @@ const PasswordSettingsPanel = () => {
                         onChange={(event) =>
                             setCurrentPassword(event.target.value)
                         }
-                        className={formInputCls}
                     />
                 </FormField>
                 <FormField
@@ -71,25 +69,22 @@ const PasswordSettingsPanel = () => {
                     htmlFor="security-new-password"
                     hint={t("profile.security.passwordLength")}
                 >
-                    <input
+                    <PasswordInput
                         id="security-new-password"
-                        type="password"
                         autoComplete="new-password"
                         required
                         minLength={6}
                         maxLength={72}
                         value={newPassword}
                         onChange={(event) => setNewPassword(event.target.value)}
-                        className={formInputCls}
                     />
                 </FormField>
                 <FormField
                     label={t("profile.security.confirmPassword")}
                     htmlFor="security-confirm-password"
                 >
-                    <input
+                    <PasswordInput
                         id="security-confirm-password"
-                        type="password"
                         autoComplete="new-password"
                         required
                         minLength={6}
@@ -98,7 +93,6 @@ const PasswordSettingsPanel = () => {
                         onChange={(event) =>
                             setConfirmPassword(event.target.value)
                         }
-                        className={formInputCls}
                     />
                 </FormField>
                 <Button type="submit" loading={saving} disabled={saving}>

@@ -25,7 +25,9 @@
         "test": "node --test src/**/*.test.js && vitest run",
         "test:unit": "vitest run",
         "test:unit:watch": "vitest",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "deploy:pages": "node scripts/deploy-pages.mjs",
+        "deploy:pages:dry-run": "node scripts/deploy-pages.mjs --dry-run"
     },
     "dependencies": {
         "@babel/standalone": "^7.29.1",

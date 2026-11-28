@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import FormField from "@shared/ui/forms/FormField";
-import { formInputCls } from "@shared/ui/forms/formStyles";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { adminService } from "../services/adminService";
 
 const searchParams = { days: 30, size: 1, scope: "search" };
@@ -195,15 +195,16 @@ export default function AdminAgentWebSearchPage() {
                                     : "webResearchAdmin.needKey",
                             )}
                         >
-                            <input
+                            <PasswordInput
                                 id="agent-web-api-key"
-                                type="password"
                                 autoComplete="new-password"
                                 spellCheck={false}
                                 value={apiKey}
                                 maxLength={1000}
                                 disabled={!!pending || clearApiKey}
-                                className={formInputCls}
+                                maskedHint={
+                                    !clearApiKey ? settings.apiKeyHint : null
+                                }
                                 placeholder={t(
                                     settings.apiKeyConfigured
                                         ? "webResearchAdmin.keySaved"

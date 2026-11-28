@@ -41,6 +41,9 @@ const AdminGenerationTasksPage = React.lazy(
 const AdminUserDetailPage = React.lazy(
     () => import("@features/admin/pages/AdminUserDetailPage"),
 );
+const AdminServicesPage = React.lazy(
+    () => import("@features/admin/pages/AdminServicesPage"),
+);
 const AdminRuntimeSettingsPage = React.lazy(
     () => import("@features/admin/pages/AdminRuntimeSettingsPage"),
 );
@@ -64,6 +67,9 @@ const AdminFeatureModelConfigsPage = React.lazy(
 );
 const AdminWechatCredentialPage = React.lazy(
     () => import("@features/admin/pages/AdminWechatCredentialPage"),
+);
+const AdminMiniprogramReleasePage = React.lazy(
+    () => import("@features/admin/pages/AdminMiniprogramReleasePage"),
 );
 const AdminMcpServersPage = React.lazy(
     () => import("@features/admin/pages/AdminMcpServersPage"),
@@ -181,6 +187,14 @@ export const createRouter = () =>
                             ),
                         },
                         {
+                            path: "services",
+                            element: (
+                                <LazyPage>
+                                    <AdminServicesPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
                             path: "runtime-settings",
                             element: (
                                 <LazyPage>
@@ -231,6 +245,14 @@ export const createRouter = () =>
                         {
                             path: "wechat-credential",
                             element: <AdminWechatCredentialPage />,
+                        },
+                        {
+                            path: "miniprogram-release",
+                            element: (
+                                <LazyPage>
+                                    <AdminMiniprogramReleasePage />
+                                </LazyPage>
+                            ),
                         },
                         {
                             path: "mcp-servers",

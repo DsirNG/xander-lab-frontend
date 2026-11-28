@@ -95,6 +95,7 @@ export function LoadError({ reload }) {
 export function StatusLabel({ value }) {
     const { t } = useTranslation();
     const known = [
+        "QUEUED",
         "PENDING",
         "ACCEPTED",
         "FAILED",

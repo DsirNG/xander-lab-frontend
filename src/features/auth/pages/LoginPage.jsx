@@ -12,6 +12,7 @@ import { authService } from "../services/authService";
 import { useToast } from "@shared/hooks/useToast";
 import Button from "@shared/ui/primitives/Button";
 import FormField from "@shared/ui/forms/FormField";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { twMerge } from "tailwind-merge";
 import styles from "./LoginPage.module.css";
@@ -510,9 +511,8 @@ const LoginPage = () => {
                                     htmlFor="reset-new-password"
                                     hint={t("auth.login.passwordLength")}
                                 >
-                                    <input
+                                    <PasswordInput
                                         id="reset-new-password"
-                                        type="password"
                                         autoComplete="new-password"
                                         required
                                         minLength={6}
@@ -533,9 +533,8 @@ const LoginPage = () => {
                                     label={t("auth.login.confirmPasswordLabel")}
                                     htmlFor="reset-confirm-password"
                                 >
-                                    <input
+                                    <PasswordInput
                                         id="reset-confirm-password"
-                                        type="password"
                                         autoComplete="new-password"
                                         required
                                         minLength={6}
@@ -663,28 +662,27 @@ const LoginPage = () => {
                                         label={t("auth.login.passwordLabel")}
                                         htmlFor="password"
                                     >
-                                        <div className="relative">
-                                            <LockKeyhole
-                                                aria-hidden="true"
-                                                className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-faint"
-                                            />
-                                            <input
-                                                type="password"
-                                                id="password"
-                                                name="password"
-                                                autoComplete="current-password"
-                                                required
-                                                value={formData.password}
-                                                onChange={handleChange}
-                                                className={twMerge(
-                                                    inputClassName,
-                                                    "pl-11",
-                                                )}
-                                                placeholder={t(
-                                                    "auth.login.passwordPlaceholder",
-                                                )}
-                                            />
-                                        </div>
+                                        <PasswordInput
+                                            id="password"
+                                            name="password"
+                                            autoComplete="current-password"
+                                            required
+                                            value={formData.password}
+                                            onChange={handleChange}
+                                            leading={
+                                                <LockKeyhole
+                                                    aria-hidden="true"
+                                                    className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-faint"
+                                                />
+                                            }
+                                            className={twMerge(
+                                                inputClassName,
+                                                "pl-11",
+                                            )}
+                                            placeholder={t(
+                                                "auth.login.passwordPlaceholder",
+                                            )}
+                                        />
                                     </FormField>
                                 )}
                                 {!isCodeFlow && authMode === "login" && (

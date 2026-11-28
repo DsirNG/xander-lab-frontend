@@ -125,7 +125,7 @@ export default {
         "provider": "Search service",
         "enabled": "Enable web search and page reading",
         "apiKey": "Tavily API Key",
-        "keepKey": "A key is saved. Leave blank to keep it or enter a replacement. Saved keys are never shown.",
+        "keepKey": "Key saved (only a masked summary is shown). Leave blank to keep it or enter a replacement.",
         "needKey": "Enter a Tavily API Key before enabling. Keys are encrypted on the server.",
         "keySaved": "Saved; leave blank to keep",
         "keyPlaceholder": "Enter a Tavily API Key",
@@ -1507,6 +1507,11 @@ export default {
         close: "Close",
         save: "Save",
         refresh: "Refresh",
+        passwordInput: {
+            show: "Show value",
+            hide: "Hide value",
+            currentHint: "Saved key summary:",
+        },
         pagination: {
             pageInfo: "{{from}}-{{to}} of {{total}}",
             pageSizeOption: "{{size}} per page",
@@ -3313,7 +3318,7 @@ export default {
             "title": "Runtime settings",
             "description": "Manage business settings per service for subsequent requests and background jobs.",
             "owner": "Select service",
-            "explanation": "Secrets are write-only. Untouched fields are preserved; clearing a secret explicitly overrides the environment credential.",
+            "explanation": "Secrets show only a masked summary and never return full plaintext. Untouched fields are preserved; clearing a secret explicitly overrides the environment credential.",
             "specialized": "Dedicated model, mail, search and WeChat settings take priority over these fallback settings. Encryption roots, login signing keys, internal authentication and deployment bindings remain deployment-managed.",
             "units": "Billing amounts use milli-points (1000 = 1 point). Other units are shown in field labels. Billing or payment changes affect subsequent operations; verify before saving.",
             "revision": "Settings revision: {{revision}}",
@@ -3328,20 +3333,34 @@ export default {
             "save": "Save service settings",
             "discard": "Discard changes and refresh",
             "saved": "Saved. Subsequent requests will use the new settings.",
+            "synced": "Shared settings synced to all downstream services.",
+            "syncFailed": "One or more services failed to sync. Check service connectivity and retry.",
+            "syncAll": "Sync to all services",
+            "sharedRevision": "Shared baseline revision: {{revision}}",
+            "sharedHint": "Configure shared OSS and mail credentials once here; saving automatically encrypts and pushes them to Core, Agent, Content, Platform Integration, and Preview. Service-specific overrides take precedence.",
             "conflict": "Another administrator changed these settings. Discard changes and refresh before retrying.",
             "saveFailed": "Save failed. Your input is retained; verify settings and retry.",
+            "syncState": {
+                "ok": "Synced",
+                "unconfigured": "Unbound",
+                "failed": "Failed"
+            },
             "owners": {
+                "shared": "Global shared (OSS & mail)",
+                "gateway": "API Gateway & CORS",
                 "core": "Accounts and billing",
                 "agent": "Agent and PPT",
                 "payment": "Payment",
                 "content-automation": "Content and automation",
-                "platform-integration": "Mail and platform integration"
+                "platform-integration": "Mail and platform integration",
+                "bloghtml-preview": "HTML sandbox preview"
             },
             "source": {
-                "admin": "Admin-managed",
+                "admin": "Service override",
+                "shared": "Inherited from global shared profile",
                 "environment": "Deployment or application default",
                 "draft": "Unsaved change",
-                "reset": "Will restore deployment value on save"
+                "reset": "Will restore inherited or deployment value"
             }
         },
         runtimeFields: {
@@ -3430,7 +3449,112 @@ export default {
             "MCP_OAUTH_PUBLIC_BASE_URL": "MCP Oauth Public Base Url",
             "JUEJIN_API_BASE_URL": "Juejin API Base Url",
             "JUEJIN_DEFAULT_AID": "Juejin Default Aid",
-            "JUEJIN_CATALOG_FRESHNESS_HOURS": "Juejin Catalog Freshness Hours"
+            "JUEJIN_CATALOG_FRESHNESS_HOURS": "Juejin Catalog Freshness Hours",
+            "CORS_ALLOWED_ORIGINS": "Allowed CORS origins (comma-separated)",
+            "GATEWAY_RATE_LIMIT_ENABLED": "Enable Gateway rate-limiter binding",
+            "GATEWAY_SOFT_RATE_LIMIT_PER_MINUTE": "Soft rate limit per actor/minute",
+            "GATEWAY_MAINTENANCE_SERVICES": "Service maintenance & routing rules (JSON)",
+            "GATEWAY_MAINTENANCE_MESSAGE": "Default maintenance notice",
+            "BLOG_HTML_PREVIEW_STORAGE_MODE": "Preview storage mode (oss / local-inline)",
+            "BLOG_HTML_PREVIEW_PAGE_URL_PATTERN": "Preview page URL pattern (must contain %s)",
+            "BLOG_HTML_PREVIEW_FRAME_ANCESTORS": "Allowed iframe frame-ancestors",
+            "BLOG_HTML_PREVIEW_TTL_SECONDS": "Preview session TTL (seconds)",
+            "BLOG_HTML_PREVIEW_MAX_CODE_BYTES": "Max preview code size (bytes)",
+            "BLOG_HTML_PREVIEW_RATE_LIMIT_MAX_REQUESTS": "Max creations per IP window",
+            "BLOG_HTML_PREVIEW_RATE_LIMIT_WINDOW_SECONDS": "Preview rate-limit window (seconds)",
+            "BLOG_HTML_PREVIEW_OSS_PREFIX": "Preview OSS object prefix"
+        },
+        servicesHub: {
+            "navTitle": "Services & traffic",
+            "title": "Service topology & traffic governance",
+            "description": "Auto-discover all cluster services, probe live D1 and secret readiness, inspect Gateway traffic metrics, and toggle service maintenance or configuration.",
+            "openFromOverview": "Open service topology & health checks",
+            "windowLabel": "Traffic window",
+            "openSharedConfig": "Global shared settings",
+            "window": {
+                "1": "Last 1 hour",
+                "6": "Last 6 hours",
+                "24": "Last 24 hours",
+                "168": "Last 7 days"
+            },
+            "metrics": {
+                "readyServices": "Ready services",
+                "readyServicesHint": "{{total}} total nodes · {{maintenance}} in maintenance",
+                "publicRoutes": "Public Gateway routes",
+                "publicRoutesHint": "Shared config baseline v{{sharedRev}}",
+                "totalRequests": "Gateway requests",
+                "totalRequestsHint": "Avg Gateway latency {{avgMs}} ms",
+                "errors5xx": "5xx errors",
+                "errors5xxHint": "{{rate}}% 5xx rate · {{status4xx}} client 4xx"
+            },
+            "topologyTitle": "Service health & binding matrix",
+            "topologyHint": "Synthesized from the generated manifest and live internal diagnostics without exposing secrets.",
+            "serviceNames": {
+                "gateway": "API Gateway",
+                "core": "Core Identity & Billing",
+                "agent": "Agent & Presentations",
+                "payment": "Payment & Reconciliation",
+                "platform-integration": "Platform & Mail Integration",
+                "content-automation": "Content & Automation",
+                "bloghtml-preview": "BlogHTML Sandbox Preview",
+                "ppt-renderer": "PPT Container Renderer"
+            },
+            "status": {
+                "ready": "Healthy",
+                "external_managed": "On-demand via Agent",
+                "maintenance": "Maintenance",
+                "degraded": "Degraded",
+                "unavailable": "Unreachable",
+                "unconfigured": "Unconfigured",
+                "unknown": "Unknown"
+            },
+            "card": {
+                "database": "Storage & migrations",
+                "stateless": "Stateless edge Worker",
+                "routesAndCron": "Routes & schedules",
+                "routesCount": "{{count}} routes",
+                "traffic24h": "24h traffic & 5xx",
+                "trafficSummary": "{{requests}} req · 5xx {{errors}}"
+            },
+            "badges": {
+                "sharedInherited": "Shared v{{rev}}",
+                "configRevision": "Local config v{{rev}}",
+                "bindings": "Bindings: {{targets}}",
+                "customUpstream": "Custom HTTPS upstream"
+            },
+            "actions": {
+                "configure": "Configure",
+                "viewRoutes": "Routes",
+                "governance": "Governance"
+            },
+            "errorsTitle": "Recent 5xx & upstream error samples",
+            "errorsHint": "Stores sanitized route patterns, status codes, durations, and trace IDs without payloads or credentials.",
+            "errorCols": {
+                "time": "Time",
+                "service": "Service",
+                "route": "Route pattern",
+                "status": "Status & reason",
+                "latency": "Latency",
+                "traceId": "Trace ID"
+            },
+            "noErrors": "No 5xx or upstream connectivity errors recorded in the selected window.",
+            "routesModalTitle": "{{service}} — Public Gateway routes",
+            "routeSearchPlaceholder": "Filter routes by path or HTTP method…",
+            "noMatchingRoutes": "No matching routes.",
+            "close": "Close",
+            "governanceModalTitle": "{{service}} — Traffic governance & circuit breaker",
+            "cancel": "Cancel",
+            "saveGovernance": "Save governance",
+            "governanceSaveFailed": "Failed to save governance rules. Verify input and retry.",
+            "maintenanceModeLabel": "Traffic state",
+            "maintenanceModeHint": "When enabled, Gateway intercepts non-admin requests to this service with HTTP 503 while keeping admin endpoints reachable.",
+            "normalTraffic": "Normal traffic forwarding",
+            "maintenanceTraffic": "Maintenance circuit breaker (block public/user traffic)",
+            "maintenanceMessageLabel": "Custom maintenance notice (optional)",
+            "maintenanceMessageHint": "Leave blank to use the localized default maintenance notice.",
+            "maintenanceMessagePlaceholder": "e.g. Payment service is upgrading and will return in 10 minutes",
+            "upstreamOverrideLabel": "Cross-account HTTPS upstream URL override (optional)",
+            "upstreamOverrideHint": "Set a root HTTPS origin only for cross-account cutover; leave blank to use default Service Bindings."
         },
         ops: {
             "registerGrant": "Registration grant (points)",
@@ -3474,6 +3598,7 @@ export default {
                 "SUCCEEDED": "Succeeded",
                 "SENT": "Sent",
                 "SENDING": "Sending",
+                "QUEUED": "Queued",
                 "RUNNING": "Running",
                 "WAITING_APPROVAL": "Awaiting approval",
                 "CANCELLED": "Cancelled",
@@ -3591,7 +3716,7 @@ export default {
             "mailEnabled": "Enable mail delivery",
             "sender": "Sender (email or name <email>)",
             "apiKey": "API key",
-            "keyHint": "Keys are encrypted and never returned. Leave blank to retain the current key.",
+            "keyHint": "Keys are encrypted and show only a masked summary. Leave blank to retain the current key.",
             "keySaved": "Configured; leave blank to retain",
             "keyMissing": "Not configured",
             "clearKey": "Remove key and disable channel",
@@ -3670,7 +3795,7 @@ export default {
 
             title: "Model Providers",
             subtitle:
-                "Manage model endpoints. API keys are encrypted at rest and never shown again.",
+                "Manage model endpoints. API keys are encrypted at rest and show only a masked summary.",
             add: "Add provider",
             createTitle: "New model provider",
             editTitle: "Edit model provider",
@@ -3681,7 +3806,7 @@ export default {
             baseUrl: "Base URL",
             apiKey: "API Key",
             apiKeyHint:
-                "Stored encrypted; never displayed in the UI or API responses.",
+                "Stored encrypted; only a masked summary is shown, never full plaintext.",
             apiKeyPlaceholder: "sk-...",
             apiKeyEditPlaceholder: "Leave blank to keep the existing key",
             description: "Notes",
@@ -3758,6 +3883,82 @@ export default {
             emptyHint:
                 "Once added, billing matches by exact model name; others use the server default",
         },
+        miniprogramRelease: {
+            title: "Mini Program Release",
+            subtitle:
+                "Store encrypted WeChat upload keys and GitHub tokens in the admin console to build via GitHub Actions, generate preview QR codes, and update trial builds without local machine keys.",
+            triggerTitle: "Cloud Build & Upload",
+            triggerHint:
+                "Triggers GitHub Actions to build with Taro and run miniprogram-ci. Disable WeChat's upload IP whitelist before using cloud runners.",
+            branch: "Branch",
+            version: "Version (Trial Upload)",
+            robot: "CI Robot",
+            description: "Build / Release Notes",
+            descriptionPlaceholder:
+                "e.g. Polish chat card layout and presentation preview",
+            generatePreview: "Generate Preview QR Code",
+            uploadTrial: "Upload Trial Build (CI Robot)",
+            setupRequired:
+                "Save both the WeChat upload private key and GitHub token below first",
+            previewTriggered:
+                "Preview build queued. The QR code will appear automatically in 1–2 minutes.",
+            uploadTriggered:
+                "Trial upload queued. Once finished, the trial QR code updates automatically if this CI robot is selected as the trial version.",
+            triggerFailed:
+                "Failed to trigger cloud build. Check settings and try again",
+            wechatLimitNotice:
+                "Note: Preview QR codes expire after ~25 minutes (developer WeChat account required). Once CI Robot 1 is set as the trial version in WeChat MP Console, every Robot 1 upload updates the trial version automatically. Official audit submission and production release still require the WeChat MP Console due to WeChat platform rules.",
+            qrPanelTitle: "Scan QR Codes",
+            qrPanelHint:
+                "Latest cloud-generated development preview QR on the left; static trial QR on the right.",
+            previewQrLabel: "Dev Preview QR",
+            trialQrLabel: "Static Trial QR",
+            noPreviewQr: "No preview QR yet",
+            noTrialQr: "No trial QR uploaded",
+            settingsTitle: "Repository & Build Settings",
+            appid: "Mini Program AppID",
+            githubRepo: "GitHub Repository (owner/repo)",
+            githubWorkflow: "Workflow File",
+            defaultBranch: "Default Branch",
+            defaultRobot: "Default CI Robot",
+            callbackBaseUrl: "Callback API Base URL",
+            callbackBaseUrlHint:
+                "Public HTTPS API origin used by GitHub Actions to claim the one-time key and report preview QR codes (e.g. https://api.dinqor.com).",
+            experienceQrInput: "Static Trial QR Code Image",
+            experienceQrHint:
+                "Upload the trial QR downloaded from WeChat MP Console once so your team can always scan the latest build here.",
+            uploadQrImage: "Choose QR Image",
+            clearQr: "Clear QR",
+            secretsTitle: "Encrypted Credentials (Masked Summary)",
+            privateKey: "WeChat Upload Private Key (private.wx...key)",
+            privateKeyHint:
+                "Leave blank to keep the saved key. Stored with AES-GCM encryption and claimed once in memory by GitHub Actions.",
+            keySaved: "Encrypted and saved (leave blank to keep)",
+            keyMissing: "Paste private key PEM or import a .key file below",
+            importKeyFile: "Import .key File",
+            clearPrivateKey: "Clear saved WeChat upload private key",
+            githubToken: "GitHub Fine-Grained PAT",
+            githubTokenHint:
+                "Grant Actions: Read and write on the target repository to trigger workflow_dispatch.",
+            tokenSaved: "Encrypted and saved (leave blank to keep)",
+            tokenMissing: "Enter GitHub Personal Access Token",
+            clearGithubToken: "Clear saved GitHub token",
+            saved: "Mini program release settings saved",
+            saveFailed: "Save failed. Check field formats",
+            historyTitle: "Cloud Release History",
+            pollingHint:
+                "Active job in progress — refreshing automatically every 6 seconds…",
+            emptyHint:
+                "Trigger a preview build or trial upload to see job history and QR codes here.",
+            actionCol: "Action",
+            actionPreview: "Dev Preview",
+            actionUpload: "Trial Upload",
+            versionRobot: "Version / Robot",
+            summaryCol: "Summary",
+            resultCol: "Artifacts",
+            viewQr: "View QR",
+            viewLog: "Build Log",
+        },
         wechatCredential: {
             envVersion: "QR code target version",
             envVersionHint: "Shared by login and payment QR codes. Defaults to trial; the selected version must include the scan pages. Leave AppSecret blank to keep it; changing AppID requires a new secret.",
@@ -3766,13 +3967,13 @@ export default {
             envrelease: "Release (release)",
             title: "WeChat Login Credential",
             subtitle:
-                "Manage the WeChat Mini Program AppID / AppSecret used for login. The secret is encrypted at rest and never shown again.",
+                "Manage the WeChat Mini Program AppID / AppSecret used for login. The secret is encrypted at rest and shows only a masked summary.",
             appId: "AppID",
             appIdPlaceholder: "Mini Program AppID",
             appSecret: "AppSecret",
             appSecretPlaceholder: "Mini Program AppSecret",
             appSecretHint:
-                "Stored encrypted; never displayed in the UI or API responses.",
+                "Stored encrypted; only a masked summary is shown, never full plaintext.",
             formRequired: "AppID and AppSecret are required",
             saveFailed: "Failed to save the credential",
             loadFailed: "Failed to load the credential",

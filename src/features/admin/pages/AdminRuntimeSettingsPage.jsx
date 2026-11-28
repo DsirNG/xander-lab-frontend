@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useAdminResource } from "../hooks/useAdminResource";
@@ -10,12 +11,22 @@ import { adminService } from "../services/adminService";
 import { OperationsHeader, LoadError } from "../components/OperationsUI";
 
 const owners = [
+    "shared",
+    "gateway",
     "core",
     "agent",
     "payment",
     "content-automation",
     "platform-integration",
+    "bloghtml-preview",
 ];
+
+function readInitialOwner() {
+    if (typeof window === "undefined") return "core";
+    const candidate = new URLSearchParams(window.location.search).get("owner");
+    return candidate && owners.includes(candidate) ? candidate : "core";
+}
+
 function SettingsForm({ owner, onDirty }) {
     const { t } = useTranslation();
     const params = useMemo(() => ({ owner }), [owner]);
@@ -23,7 +34,9 @@ function SettingsForm({ owner, onDirty }) {
     const [values, setValues] = useState({});
     const [reset, setReset] = useState([]);
     const [pending, setPending] = useState(false);
+    const [syncing, setSyncing] = useState(false);
     const [notice, setNotice] = useState("");
+    const [syncSummary, setSyncSummary] = useState(null);
     const lock = useRef(false),
         lifetime = useRef(null);
     const dirty = Object.keys(values).length > 0 || reset.length > 0;
@@ -62,9 +75,10 @@ function SettingsForm({ owner, onDirty }) {
         lock.current = true;
         setPending(true);
         setNotice("");
+        setSyncSummary(null);
         const signal = lifetime.current.signal;
         try {
-            await adminService.saveRuntimeSettings(
+            const response = await adminService.saveRuntimeSettings(
                 owner,
                 { revision: resource.data.revision, values, reset },
                 { signal, _silent: true },
@@ -73,6 +87,9 @@ function SettingsForm({ owner, onDirty }) {
             setValues({});
             setReset([]);
             setNotice("saved");
+            if (response?.syncResults) {
+                setSyncSummary(response.syncResults);
+            }
             resource.reload();
         } catch (error) {
             if (!signal.aborted)
@@ -82,6 +99,27 @@ function SettingsForm({ owner, onDirty }) {
         } finally {
             lock.current = false;
             if (!signal.aborted) setPending(false);
+        }
+    };
+    const manualSync = async () => {
+        if (lock.current || syncing) return;
+        lock.current = true;
+        setSyncing(true);
+        setNotice("");
+        const signal = lifetime.current.signal;
+        try {
+            const result = await adminService.syncSharedRuntimeSettings({
+                signal,
+                _silent: true,
+            });
+            if (signal.aborted) return;
+            if (result?.syncResults) setSyncSummary(result.syncResults);
+            setNotice("synced");
+        } catch {
+            if (!signal.aborted) setNotice("syncFailed");
+        } finally {
+            lock.current = false;
+            if (!signal.aborted) setSyncing(false);
         }
     };
     if (!resource.data && resource.loading)
@@ -94,9 +132,40 @@ function SettingsForm({ owner, onDirty }) {
                 {t("admin.runtime.explanation")}
                 <div className="mt-2">{t("admin.runtime.specialized")}</div>
                 <div className="mt-2">{t("admin.runtime.units")}</div>
-                <div className="mt-2">
-                    {t("admin.runtime.revision", { revision: data.revision })}
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span>
+                        {t("admin.runtime.revision", { revision: data.revision })}
+                    </span>
+                    {data.sharedRevision > 0 && owner !== "shared" && owner !== "gateway" && (
+                        <span>
+                            {t("admin.runtime.sharedRevision", {
+                                revision: data.sharedRevision,
+                            })}
+                        </span>
+                    )}
                 </div>
+                {owner === "shared" && (
+                    <div className="mt-2 text-ink-secondary">
+                        {t("admin.runtime.sharedHint")}
+                    </div>
+                )}
+                {syncSummary && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {Object.entries(syncSummary).map(([svc, state]) => (
+                            <span
+                                key={svc}
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-micro ${
+                                    state === "ok"
+                                        ? "bg-success-soft text-success-fg"
+                                        : "bg-warning-soft text-warning-fg"
+                                }`}
+                            >
+                                {t(`admin.runtime.owners.${svc}`)}:{" "}
+                                {t(`admin.runtime.syncState.${state}`)}
+                            </span>
+                        ))}
+                    </div>
+                )}
                 {(!data.enabled || !data.encryptionReady) && (
                     <div role="alert" className="mt-2 text-error">
                         {t("admin.runtime.unavailable")}
@@ -165,37 +234,49 @@ function SettingsForm({ owner, onDirty }) {
                                             )
                                         }
                                     />
+                                ) : field.type === "secret" ? (
+                                    <PasswordInput
+                                        id={field.key}
+                                        aria-label={label}
+                                        autoComplete="new-password"
+                                        spellCheck={false}
+                                        maxLength={8000}
+                                        value={value}
+                                        disabled={pending || isReset}
+                                        maskedHint={
+                                            !isReset &&
+                                            !Object.hasOwn(values, field.key)
+                                                ? field.maskedValue
+                                                : null
+                                        }
+                                        placeholder={t(
+                                            field.configured
+                                                ? "admin.runtime.keepSecret"
+                                                : "admin.runtime.noSecret",
+                                        )}
+                                        onChange={(event) =>
+                                            change(
+                                                field.key,
+                                                event.target.value,
+                                            )
+                                        }
+                                    />
                                 ) : (
                                     <input
                                         id={field.key}
                                         aria-label={label}
                                         className={formInputCls}
                                         type={
-                                            field.type === "secret"
-                                                ? "password"
-                                                : field.type === "integer"
-                                                  ? "number"
-                                                  : "text"
+                                            field.type === "integer"
+                                                ? "number"
+                                                : "text"
                                         }
-                                        autoComplete={
-                                            field.type === "secret"
-                                                ? "new-password"
-                                                : "off"
-                                        }
+                                        autoComplete="off"
                                         min={field.min}
                                         max={field.max}
                                         maxLength={8000}
                                         value={value}
                                         disabled={pending || isReset}
-                                        placeholder={
-                                            field.type === "secret"
-                                                ? t(
-                                                      field.configured
-                                                          ? "admin.runtime.keepSecret"
-                                                          : "admin.runtime.noSecret",
-                                                  )
-                                                : ""
-                                        }
                                         onChange={(event) =>
                                             change(
                                                 field.key,
@@ -251,11 +332,27 @@ function SettingsForm({ owner, onDirty }) {
                 <Button
                     type="button"
                     variant="secondary"
-                    disabled={pending}
+                    disabled={pending || syncing}
                     onClick={discard}
                 >
                     {t("admin.runtime.discard")}
                 </Button>
+                {owner === "shared" && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        loading={syncing}
+                        disabled={
+                            pending ||
+                            dirty ||
+                            !data.encryptionReady ||
+                            !data.enabled
+                        }
+                        onClick={manualSync}
+                    >
+                        {t("admin.runtime.syncAll")}
+                    </Button>
+                )}
                 {notice && (
                     <span role="status" className="text-caption text-ink-muted">
                         {t(`admin.runtime.${notice}`)}
@@ -267,7 +364,7 @@ function SettingsForm({ owner, onDirty }) {
 }
 export default function AdminRuntimeSettingsPage() {
     const { t } = useTranslation();
-    const [owner, setOwner] = useState("core"),
+    const [owner, setOwner] = useState(readInitialOwner),
         [dirty, setDirty] = useState(false);
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">

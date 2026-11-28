@@ -20,6 +20,18 @@ export const adminService = {
         get(`/api/admin/runtime-settings/${owner}`, undefined, config),
     saveRuntimeSettings: (owner, payload, config) =>
         put(`/api/admin/runtime-settings/${owner}`, payload, config),
+    syncSharedRuntimeSettings: (config) =>
+        post("/api/admin/runtime-settings/shared/sync", {}, config),
+    getServiceTopology: (_params, config) =>
+        get("/api/admin/services/topology", undefined, config),
+    getServiceTraffic: ({ hours = 24 } = {}, config) =>
+        get("/api/admin/services/traffic", { hours }, config),
+    updateServiceGovernance: (service, payload, config) =>
+        put(
+            `/api/admin/services/${encodeURIComponent(service)}/governance`,
+            payload,
+            config,
+        ),
     getBillingSettings: (_params, config) =>
         get("/api/admin/billing/settings", undefined, config),
     operations: (owner, params, config) =>
@@ -101,4 +113,14 @@ export const adminService = {
         get("/api/admin/virtual-pay-settings", undefined, config),
     saveVirtualPaySettings: (payload, config) =>
         put("/api/admin/virtual-pay-settings", payload, config),
+
+    /* ---------- 小程序云端构建与发布（GitHub Actions + miniprogram-ci） ---------- */
+    getMiniprogramReleaseSettings: (_params, config) =>
+        get("/api/admin/miniprogram-release/settings", undefined, config),
+    saveMiniprogramReleaseSettings: (payload, config) =>
+        put("/api/admin/miniprogram-release/settings", payload, config),
+    listMiniprogramReleaseJobs: (params, config) =>
+        get("/api/admin/miniprogram-release/jobs", params, config),
+    triggerMiniprogramReleaseJob: (payload, config) =>
+        post("/api/admin/miniprogram-release/jobs", payload, config),
 };

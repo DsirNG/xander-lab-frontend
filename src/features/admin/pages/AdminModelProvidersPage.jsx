@@ -202,15 +202,25 @@ const AdminModelProvidersPage = () => {
                             )}
                         </span>
                         <span
-                            title={t(
-                                provider.apiKeyConfigured
-                                    ? "admin.providers.keyConfigured"
-                                    : "admin.providers.keyMissing",
-                            )}
+                            className="inline-flex items-center gap-1.5"
+                            title={
+                                provider.apiKeyHint
+                                    ? `${t("admin.providers.keyConfigured")}: ${provider.apiKeyHint}`
+                                    : t(
+                                          provider.apiKeyConfigured
+                                              ? "admin.providers.keyConfigured"
+                                              : "admin.providers.keyMissing",
+                                      )
+                            }
                         >
                             <KeyRound
                                 className={`h-4 w-4 ${provider.apiKeyConfigured ? "text-success-fg" : "text-ink-faint"}`}
                             />
+                            {provider.apiKeyHint ? (
+                                <span className="hidden rounded bg-surface-muted px-1.5 py-0.5 font-mono text-micro text-ink-muted sm:inline">
+                                    {provider.apiKeyHint}
+                                </span>
+                            ) : null}
                         </span>
                         <RowActionsMenu
                             actions={actions(provider)}

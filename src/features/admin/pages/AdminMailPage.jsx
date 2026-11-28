@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import FormField from "@shared/ui/forms/FormField";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import DataTable from "@shared/ui/data-display/DataTable";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useAdminResource } from "../hooks/useAdminResource";
@@ -163,15 +164,17 @@ export default function AdminMailPage() {
                                 label={t("admin.ops.apiKey")}
                                 hint={t("admin.ops.keyHint")}
                             >
-                                <input
+                                <PasswordInput
                                     id="mail-key"
-                                    type="password"
                                     autoComplete="new-password"
-                                    className={formInputCls}
+                                    spellCheck={false}
                                     maxLength={1000}
                                     value={apiKey}
                                     disabled={
                                         pending || clearKey || settings.loading
+                                    }
+                                    maskedHint={
+                                        !clearKey ? value.apiKeyHint : null
                                     }
                                     placeholder={t(
                                         value.apiKeyConfigured

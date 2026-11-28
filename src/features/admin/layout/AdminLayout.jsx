@@ -13,6 +13,7 @@ import {
     PanelsTopLeft,
     Server,
     SlidersHorizontal,
+    Smartphone,
     Users,
     Globe,
     Workflow,
@@ -35,6 +36,7 @@ const groups = [
     {
         key: "services",
         items: [
+            ["services", "admin.servicesHub.navTitle", Server],
             ["runtime-settings", "admin.runtime.title", SlidersHorizontal],
             ["mail", "admin.ops.mail", Mail],
             ["agent-web-search", "webResearchAdmin.title", Globe],
@@ -48,6 +50,7 @@ const groups = [
         key: "integrations",
         items: [
             ["wechat-credential", "admin.wechatCredential.title", KeyRound],
+            ["miniprogram-release", "admin.miniprogramRelease.title", Smartphone],
             ["mcp-servers", "admin.mcpServers.title", PanelsTopLeft],
         ],
     },

@@ -7,7 +7,7 @@ import zh from "@/locales/zh";
 import { adminService } from "../services/adminService";
 import AdminRuntimeSettingsPage from "./AdminRuntimeSettingsPage";
 const settings = { enabled: true, encryptionReady: true, revision: 3, fields: [
-    { key: "ALIYUN_OSS_ACCESS_KEY_SECRET", type: "secret", configured: true, value: "", source: "environment" },
+    { key: "ALIYUN_OSS_ACCESS_KEY_SECRET", type: "secret", configured: true, maskedValue: "envi••••cret", value: "", source: "environment" },
     { key: "BILLING_GRANT_REGISTER", type: "integer", configured: true, value: "2000000", source: "environment", min: 0, max: 1000000000 },
 ] };
 async function mount() {
@@ -25,6 +25,7 @@ it("loads once, preserves secrets, submits only edited fields and blocks duplica
     const i18n = await mount();
     expect(get).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText(en.admin.runtimeFields.ALIYUN_OSS_ACCESS_KEY_SECRET)).toHaveValue("");
+    expect(screen.getByText("envi••••cret")).toBeInTheDocument();
     await act(() => i18n.changeLanguage("zh"));
     expect(get).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText(zh.admin.runtimeFields.BILLING_GRANT_REGISTER), { target: { value: "9000" } });

@@ -167,7 +167,13 @@ export default function AdminOverviewPage() {
                             )}
                         </div>
                         <div className="mt-5 border-t border-border pt-4 text-caption text-ink-muted">
-                            {t("admin.ops.missingMetrics")}
+                            <div>{t("admin.ops.missingMetrics")}</div>
+                            <Link
+                                to="/admin/services"
+                                className="mt-2 inline-block text-ink underline"
+                            >
+                                {t("admin.servicesHub.openFromOverview")}
+                            </Link>
                         </div>
                     </section>
                 </div>

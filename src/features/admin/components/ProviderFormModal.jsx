@@ -6,6 +6,7 @@ import ProviderPresetPicker from "./ProviderPresetPicker";
 import ModelProbeButton from "./ModelProbeButton";
 import Modal from "@shared/ui/overlays/Modal";
 import FormField from "@shared/ui/forms/FormField";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useToast } from "@shared/hooks/useToast";
 import { adminService } from "../services/adminService";
@@ -213,17 +214,17 @@ const ProviderFormModal = ({
                         }
                         htmlFor="admin-provider-api-key"
                     >
-                        <input
+                        <PasswordInput
                             id="admin-provider-api-key"
-                            type="password"
                             value={apiKey}
                             onChange={(e) => setApiKey(e.target.value)}
+                            maskedHint={editing ? provider?.apiKeyHint : null}
                             placeholder={
                                 editing
                                     ? t("admin.providers.apiKeyEditPlaceholder")
                                     : t("admin.providers.apiKeyPlaceholder")
                             }
-                            className={formInputCls}
+                            spellCheck={false}
                             autoComplete="new-password"
                         />
                     </FormField>

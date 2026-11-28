@@ -6,6 +6,7 @@ import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { pointsCardSlots, pointsCardsPayload } from "../utils/pointsProducts";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
+import PasswordInput from "@shared/ui/forms/PasswordInput";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useToast } from "@shared/hooks/useToast";
@@ -32,6 +33,7 @@ const AdminWechatCredentialPage = () => {
     const [appId, setAppId] = useState("");
     const [appSecret, setAppSecret] = useState("");
     const [configured, setConfigured] = useState(false);
+    const [secretHint, setSecretHint] = useState(null);
     const [saving, setSaving] = useState(false);
     const [clearOpen, setClearOpen] = useState(false);
     const [clearing, setClearing] = useState(false);
@@ -61,6 +63,7 @@ const AdminWechatCredentialPage = () => {
                 setSavedAppId(data?.appId || "");
                 setEnvVersion(data?.envVersion || "trial");
                 setConfigured(Boolean(data?.secretConfigured));
+                setSecretHint(data?.secretHint || null);
                 setVirtualPay((current) => ({
                     ...current,
                     ...payData,
@@ -279,17 +282,17 @@ const AdminWechatCredentialPage = () => {
                         }
                         htmlFor="admin-virtual-pay-app-key"
                     >
-                        <input
+                        <PasswordInput
                             id="admin-virtual-pay-app-key"
-                            type="password"
                             value={virtualPay.appKey}
+                            maskedHint={virtualPay.appKeyHint}
                             onChange={(e) =>
                                 setVirtualPay((current) => ({
                                     ...current,
                                     appKey: e.target.value,
                                 }))
                             }
-                            className={formInputCls}
+                            spellCheck={false}
                             autoComplete="new-password"
                         />
                     </FormField>
@@ -552,15 +555,15 @@ const AdminWechatCredentialPage = () => {
                             }
                             htmlFor="admin-wechat-app-secret"
                         >
-                            <input
+                            <PasswordInput
                                 id="admin-wechat-app-secret"
-                                type="password"
                                 value={appSecret}
+                                maskedHint={secretHint}
                                 onChange={(e) => setAppSecret(e.target.value)}
                                 placeholder={t(
                                     "admin.wechatCredential.appSecretPlaceholder",
                                 )}
-                                className={formInputCls}
+                                spellCheck={false}
                                 autoComplete="new-password"
                             />
                         </FormField>
