@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import DataTable from "@shared/ui/data-display/DataTable";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { formInputSmCls } from "@shared/ui/forms/formStyles";
@@ -180,7 +180,7 @@ export default function AdminOperationsPage({ kind }) {
             ),
         },
     ];
-    if (!data && loading) return <LoadingSpinner fullScreen />;
+    if (!data && loading) return <PageSkeleton variant="table" />;
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col">
             <OperationsHeader

@@ -37,14 +37,14 @@ const SQUARE_CLASSES = {
 };
 
 const VARIANT_CLASSES = {
-    primary: "bg-accent text-canvas shadow-subtle hover:bg-accent-700",
+    primary: "bg-accent text-brand-contrast shadow-subtle hover:bg-accent-700",
     ink: "bg-ink text-canvas shadow-subtle hover:bg-ink-secondary",
     outline:
         "border border-border bg-surface-elevated text-ink-secondary shadow-subtle hover:border-border-strong hover:bg-surface-hover hover:text-ink",
     ghost: "text-ink-muted hover:bg-surface-hover hover:text-ink",
     danger: "bg-danger text-white shadow-subtle hover:bg-danger-fg",
     dangerOutline:
-        "border border-danger/35 bg-surface-elevated text-danger hover:border-danger/60 hover:bg-danger-soft",
+        "border border-danger/30 bg-surface-elevated text-danger hover:border-danger/55 hover:bg-danger-soft",
     link: "text-accent hover:text-brand hover:underline underline-offset-4",
 };
 

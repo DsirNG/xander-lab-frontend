@@ -1,0 +1,78 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Download, X } from "lucide-react";
+import Button from "@shared/ui/primitives/Button";
+import { agentConversationService } from "../services/agentConversationService";
+import { useAgentImagePreview } from "./AgentImagePreview";
+import { renderWordHtml } from "./wordHtmlPreview";
+import styles from "./AgentPresentationPanel.module.css";
+
+const fileKind = (file) => {
+    if (/\.docx$/i.test(file.name) || file.contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "word";
+    if (/\.pdf$/i.test(file.name) || file.contentType === "application/pdf") return "pdf";
+    if (/\.(txt|md|json|html|xml|csv|tsv|java|js|jsx|ts|tsx|py|css)$/i.test(file.name) || file.contentType?.startsWith("text/")) return "text";
+    return "unsupported";
+};
+
+export default function AgentDocumentPreviewPanel({ file }) {
+    const { t } = useTranslation();
+    const { openFile } = useAgentImagePreview();
+    const kind = fileKind(file);
+    const [attempt, setAttempt] = useState(0);
+    const [preview, setPreview] = useState({ status: "loading", text: "", html: "", url: null, original: null });
+    useEffect(() => {
+        const controller = new AbortController();
+        const urls = [];
+        const blobUrl = (bytes, type) => {
+            const url = URL.createObjectURL(new Blob([bytes], { type }));
+            urls.push(url);
+            return url;
+        };
+        const load = async () => {
+            // Begin asynchronously so retry clears state without resetting other page state.
+            await Promise.resolve();
+            if (controller.signal.aborted) return;
+            setPreview({ status: "loading", text: "", html: "", url: null, original: null });
+            if (!file.id) {
+                setPreview(current => ({ ...current, status: "failed" }));
+                return;
+            }
+            const config = { signal: controller.signal };
+            try {
+                const bytes = await agentConversationService.readAttachment(file.id, config);
+                if (controller.signal.aborted) return;
+                const url = blobUrl(bytes, kind === "pdf" ? "application/pdf" : file.contentType || "application/octet-stream");
+                setPreview(current => ({ ...current, original: url }));
+                const html = kind === "word" ? await renderWordHtml(bytes) : "";
+                if (controller.signal.aborted) return;
+                setPreview(current => ({ ...current, status: "ready", url, html,
+                    text: kind === "text" ? new TextDecoder().decode(bytes) : "" }));
+            } catch {
+                if (!controller.signal.aborted) setPreview(current => ({ ...current, status: "failed" }));
+            }
+        };
+        load();
+        return () => {
+            controller.abort();
+            urls.forEach(url => URL.revokeObjectURL(url));
+        };
+    }, [file.id, file.contentType, kind, attempt]);
+
+    return <aside aria-label={t("blog.preview")} className={`${styles.panel} bg-canvas text-ink`} onKeyDown={event => {
+        if (event.key === "Escape") { event.stopPropagation(); openFile(null); }
+    }}>
+        <header className="flex min-w-0 shrink-0 items-center gap-2 border-b border-border px-4 py-3">
+            <div className="min-w-0 flex-1 truncate text-title">{file.name}</div>
+            <a href={preview.original || undefined} aria-disabled={!preview.original} download={file.name} target="_blank" rel="noopener noreferrer" aria-label={t("attachmentPreview.download")} className="shrink-0 rounded-control p-2 text-ink-muted hover:bg-surface-hover"><Download size={18} /></a>
+            <Button size="sm" variant="ghost" aria-label={t("presentation.close")} onClick={() => openFile(null)} autoFocus><X size={18} /></Button>
+        </header>
+        <div className={`min-h-0 min-w-0 flex-1 overflow-auto ${kind === "word" || kind === "pdf" ? "" : "p-4 sm:p-6"}`}>
+            {preview.status === "loading" ? <div role="status" className="p-4 text-body text-ink-muted">{t(kind === "word" ? "attachmentPreview.converting" : "attachmentPreview.loading")}</div>
+                : preview.status === "failed" ? <div className="p-4"><div role="alert" className="mb-3 text-body text-danger-fg">{t("attachmentPreview.failed")}</div><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{t("attachmentPreview.retry")}</Button></div>
+                : kind === "word" ? <iframe title={file.name} srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" className="h-full w-full border-0" />
+                : kind === "pdf" ? <iframe title={file.name} src={`${preview.url}#view=FitH`} referrerPolicy="no-referrer" className="h-full w-full border-0" />
+                : kind === "unsupported" ? <div className="text-body text-ink-muted">{t("attachmentPreview.unsupported")}</div>
+                : <div className="whitespace-pre-wrap break-words text-body leading-7">{preview.text}</div>}
+        </div>
+    </aside>;
+}

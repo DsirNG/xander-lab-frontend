@@ -9,7 +9,7 @@ import usePublishForm from "../hooks/usePublishForm";
 import usePublishSubmit from "../hooks/usePublishSubmit";
 import { useToast } from "@shared/hooks/useToast";
 import useIsMobile from "@shared/hooks/useIsMobile";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 
 /**
@@ -119,7 +119,7 @@ const BlogPublish = () => {
     };
 
     if (pageLoading) {
-        return <LoadingSpinner fullScreen text={t("blog.loading")} />;
+        return <PageSkeleton variant="editor" text={t("blog.loading")} />;
     }
 
     return (

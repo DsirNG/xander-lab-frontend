@@ -6,6 +6,7 @@ const WorkspaceAgentWelcome = ({
     displayName,
     input,
     attachments,
+    attachmentItems,
     locked,
     uploadingAttachments,
     canSend,
@@ -16,6 +17,7 @@ const WorkspaceAgentWelcome = ({
     onInputChange,
     onFilesSelected,
     onRemoveAttachment,
+    onRetryAttachment,
     onSubmit,
     onCancel,
     deepThinking,
@@ -45,6 +47,7 @@ const WorkspaceAgentWelcome = ({
                 <AgentComposer
                     input={input}
                     attachments={attachments}
+                    attachmentItems={attachmentItems}
                     locked={locked}
                     uploadingAttachments={uploadingAttachments}
                     canSend={canSend}
@@ -75,6 +78,7 @@ const WorkspaceAgentWelcome = ({
                     onInputChange={onInputChange}
                     onFilesSelected={onFilesSelected}
                     onRemoveAttachment={onRemoveAttachment}
+                    onRetryAttachment={onRetryAttachment}
                     onSubmit={onSubmit}
                     onCancel={onCancel}
                     deepThinking={deepThinking}

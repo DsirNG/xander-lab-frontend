@@ -24,10 +24,8 @@ const WorkspaceAgentChat = React.lazy(
 const AdminLayout = React.lazy(
     () => import("@features/admin/layout/AdminLayout"),
 );
-const RequireAdmin = React.lazy(() =>
-    import("@features/admin").then(({ RequireAdmin: Component }) => ({
-        default: Component,
-    })),
+const RequireAdmin = React.lazy(
+    () => import("@features/admin/components/RequireAdmin"),
 );
 
 const AdminOverviewPage = React.lazy(
@@ -39,9 +37,14 @@ const AdminOperationsPage = React.lazy(
 const AdminGenerationTasksPage = React.lazy(
     () => import("@features/admin/pages/AdminGenerationTasksPage"),
 );
+const AdminConversationDiagnosticsPage = React.lazy(
+    () => import("@features/admin/pages/AdminConversationDiagnosticsPage"),
+);
 const AdminUserDetailPage = React.lazy(
     () => import("@features/admin/pages/AdminUserDetailPage"),
 );
+const AdminStoragePage = React.lazy(() => import("@features/admin/pages/AdminStoragePage"));
+const AdminDomainsPage = React.lazy(() => import("@features/admin/pages/AdminDomainsPage"));
 const AdminServicesPage = React.lazy(
     () => import("@features/admin/pages/AdminServicesPage"),
 );
@@ -87,7 +90,7 @@ export const appRoutes = [
                 {
                     path: "/payment/alipay/return",
                     element: (
-                        <LazyPage>
+                        <LazyPage variant="auth">
                             <AlipayReturnPage />
                         </LazyPage>
                     ),
@@ -96,7 +99,7 @@ export const appRoutes = [
                 {
                     path: "/login",
                     element: (
-                        <LazyPage>
+                        <LazyPage variant="auth">
                             <LoginPage />
                         </LazyPage>
                     ),
@@ -104,7 +107,7 @@ export const appRoutes = [
                 {
                     path: "/app/:conversationId?",
                     element: (
-                        <LazyPage>
+                        <LazyPage variant="workspace">
                             <WorkspaceLayout />
                         </LazyPage>
                     ),
@@ -118,7 +121,7 @@ export const appRoutes = [
                 {
                     path: "/admin",
                     element: (
-                        <LazyPage>
+                        <LazyPage variant="dashboard">
                             <RequireAdmin>
                                 <AdminLayout />
                             </RequireAdmin>
@@ -132,7 +135,7 @@ export const appRoutes = [
                         {
                             path: "overview",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="dashboard">
                                     <AdminOverviewPage />
                                 </LazyPage>
                             ),
@@ -140,7 +143,7 @@ export const appRoutes = [
                         {
                             path: "usage",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="table">
                                     <AdminOperationsPage
                                         key="usage"
                                         kind="usage"
@@ -151,7 +154,7 @@ export const appRoutes = [
                         {
                             path: "orders",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="table">
                                     <AdminOperationsPage
                                         key="orders"
                                         kind="orders"
@@ -162,7 +165,7 @@ export const appRoutes = [
                         {
                             path: "tasks",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="table">
                                     <AdminOperationsPage
                                         key="tasks"
                                         kind="tasks"
@@ -173,15 +176,19 @@ export const appRoutes = [
                         {
                             path: "generation-tasks",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="table">
                                     <AdminGenerationTasksPage />
                                 </LazyPage>
                             ),
                         },
                         {
+                            path: "agent-conversations",
+                            element: <LazyPage variant="detail"><AdminConversationDiagnosticsPage /></LazyPage>,
+                        },
+                        {
                             path: "users/:id",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="detail">
                                     <AdminUserDetailPage />
                                 </LazyPage>
                             ),
@@ -189,15 +196,23 @@ export const appRoutes = [
                         {
                             path: "services",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="dashboard">
                                     <AdminServicesPage />
                                 </LazyPage>
                             ),
                         },
                         {
+                            path: "storage",
+                            element: <LazyPage variant="dashboard"><AdminStoragePage /></LazyPage>,
+                        },
+                        {
+                            path: "domains",
+                            element: <LazyPage variant="table"><AdminDomainsPage /></LazyPage>,
+                        },
+                        {
                             path: "runtime-settings",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="form">
                                     <AdminRuntimeSettingsPage />
                                 </LazyPage>
                             ),
@@ -205,7 +220,7 @@ export const appRoutes = [
                         {
                             path: "mail",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="form">
                                     <AdminMailPage />
                                 </LazyPage>
                             ),
@@ -213,7 +228,7 @@ export const appRoutes = [
                         {
                             path: "agent-web-search",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="form">
                                     <AdminAgentWebSearchPage />
                                 </LazyPage>
                             ),
@@ -229,7 +244,7 @@ export const appRoutes = [
                         {
                             path: "model-playground",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="split">
                                     <AdminModelPlaygroundPage />
                                 </LazyPage>
                             ),
@@ -249,7 +264,7 @@ export const appRoutes = [
                         {
                             path: "miniprogram-release",
                             element: (
-                                <LazyPage>
+                                <LazyPage variant="form">
                                     <AdminMiniprogramReleasePage />
                                 </LazyPage>
                             ),

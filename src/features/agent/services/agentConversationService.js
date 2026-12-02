@@ -18,6 +18,14 @@ export const agentConversationService = {
             onProgress,
             config: { _silent: true, timeout: 90_000, ...config },
         }),
+    /** Read owner-checked file bytes through the API, independent of OSS browser CORS. */
+    readAttachment: (id, config) => get(`${BASE}/attachments/${id}/content`, undefined, {
+        responseType: "arraybuffer", dedupe: false, _silent: true, ...config,
+    }),
+    /** Convert owner-checked Word bytes to a PDF; keep the original download endpoint separate. */
+    previewAttachment: (id, config) => post(`${BASE}/attachments/${id}/preview`, undefined, {
+        responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, _skipRetry: true, ...config,
+    }),
     /** 会话分页列表，可选按标题搜索。 */
     list: ({ page = 1, size = 30, search, ...config } = {}) => {
         const params = { ...config.params, page, size };

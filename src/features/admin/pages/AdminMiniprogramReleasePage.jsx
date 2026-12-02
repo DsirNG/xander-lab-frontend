@@ -9,7 +9,7 @@ import {
     Upload,
 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
 import DataTable from "@shared/ui/data-display/DataTable";
@@ -290,7 +290,7 @@ export default function AdminMiniprogramReleasePage() {
     };
 
     if (!settings.data && settings.loading) {
-        return <LoadingSpinner fullScreen />;
+        return <PageSkeleton variant="form" />;
     }
 
     const readyToTrigger = Boolean(

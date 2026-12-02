@@ -1,4 +1,5 @@
 import { FileText } from "lucide-react";
+import { useAgentImagePreview } from "./AgentImagePreview";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
 import { AgentThoughtCard } from "./AgentConversationMessage";
@@ -18,24 +19,58 @@ const formatMessageTime = (value) => {
 
 export const WorkspaceAgentThoughtCard = AgentThoughtCard;
 
-const MessageAttachments = ({ attachments = [] }) =>
-    attachments.length ? (
+const MessageAttachments = ({ attachments = [] }) => {
+    const imagePreview = useAgentImagePreview();
+    if (!attachments.length) return null;
+
+    return (
         <div className="mb-2 flex max-w-full flex-wrap gap-2">
             {attachments.map((attachment) =>
                 attachment.contentType?.startsWith("image/") ? (
-                    <a
+                    imagePreview?.openImage ? (
+                        <button
+                            key={`${attachment.url}-${attachment.name}`}
+                            type="button"
+                            onClick={() =>
+                                imagePreview.openImage({
+                                    url: attachment.url,
+                                    title: attachment.name,
+                                })
+                            }
+                            aria-label={attachment.name}
+                            className="group/img block overflow-hidden rounded-control border border-border transition-all duration-150 hover:border-border-strong hover:shadow-subtle"
+                        >
+                            <img
+                                src={attachment.url}
+                                alt={attachment.name}
+                                className="h-20 w-20 object-cover transition-transform duration-200 group-hover/img:scale-[1.04]"
+                            />
+                        </button>
+                    ) : (
+                        <a
+                            key={`${attachment.url}-${attachment.name}`}
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block"
+                        >
+                            <img
+                                src={attachment.url}
+                                alt={attachment.name}
+                                className="h-20 w-20 rounded-control border border-border object-cover"
+                            />
+                        </a>
+                    )
+                ) : imagePreview?.openFile ? (
+                    <button
                         key={`${attachment.url}-${attachment.name}`}
-                        href={attachment.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block"
+                        type="button"
+                        onClick={() => imagePreview.openFile(attachment)}
+                        className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface-elevated px-3 py-2 text-caption text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover"
                     >
-                        <img
-                            src={attachment.url}
-                            alt={attachment.name}
-                            className="h-20 w-20 rounded-control border border-border object-cover"
-                        />
-                    </a>
+                        <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
+                        <span className="truncate">{attachment.name}</span>
+                    </button>
                 ) : (
                     <a
                         key={`${attachment.url}-${attachment.name}`}
@@ -50,7 +85,8 @@ const MessageAttachments = ({ attachments = [] }) =>
                 ),
             )}
         </div>
-    ) : null;
+    );
+};
 
 const WorkspaceAgentConversationMessage = ({
     role,

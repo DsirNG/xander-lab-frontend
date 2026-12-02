@@ -8,7 +8,7 @@ const WorkspaceShell = ({ sidebar, children }) => (
     <div className="relative flex h-dvh min-w-0 flex-col overflow-hidden bg-canvas">
         {sidebar}
 
-        <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas">
+        <main className="relative z-0 isolate min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas">
             {children}
         </main>
     </div>

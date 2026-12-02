@@ -402,7 +402,7 @@ const WorkspaceSidebar = ({
             {/* Desktop Borderless Spatial Top Bar: Quiet edges + Single Hero Dynamic Island */}
             <header
                 aria-label="DinQor Agent"
-                className="relative z-[var(--z-sticky,10)] hidden h-16 shrink-0 items-center justify-between gap-4 bg-canvas px-5 lg:flex"
+                className="relative z-[var(--z-header,40)] hidden h-16 shrink-0 items-center justify-between gap-4 bg-canvas px-5 lg:flex"
             >
                 {/* Left quiet anchor: Brand + History toggle (no heavy pill border) */}
                 <div className="flex shrink-0 items-center gap-1">
@@ -536,7 +536,7 @@ const WorkspaceSidebar = ({
             </header>
 
             {/* Mobile top bar */}
-            <div className="flex shrink-0 flex-col border-b border-border bg-canvas px-3 py-2 lg:hidden">
+            <div className="relative z-[var(--z-header,40)] flex shrink-0 flex-col border-b border-border bg-canvas px-3 py-2 lg:hidden">
                 <div className="flex h-9 items-center justify-between">
                     <div className="flex min-w-0 items-center gap-1.5">
                         <button
@@ -798,14 +798,27 @@ const WorkspaceSidebar = ({
                                     )}
                                 </button>
                             ) : sessionsLoading && sessions.length === 0 ? (
-                                <div className="flex items-center gap-2 px-2.5 py-1.5 text-micro text-ink-muted">
-                                    <Loader2
-                                        className="h-3.5 w-3.5 animate-spin"
-                                        aria-hidden="true"
-                                    />
-                                    {t(
+                                <div
+                                    className="space-y-1.5 px-2 py-1"
+                                    aria-busy="true"
+                                    aria-label={t(
                                         "workspace.agent.loadingSessions",
                                         "正在加载对话…",
+                                    )}
+                                >
+                                    {["w-4/5", "w-3/5", "w-2/3", "w-1/2"].map(
+                                        (width, idx) => (
+                                            <div
+                                                key={idx}
+                                                className={`flex h-8 items-center rounded-lg px-2 ${
+                                                    idx >= 2 ? "opacity-60" : ""
+                                                }`}
+                                            >
+                                                <div
+                                                    className={`h-2.5 animate-pulse rounded-full bg-ink-muted/10 ${width}`}
+                                                />
+                                            </div>
+                                        ),
                                     )}
                                 </div>
                             ) : (

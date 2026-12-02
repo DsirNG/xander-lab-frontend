@@ -5,7 +5,7 @@ import Button from "@shared/ui/primitives/Button";
 import { useTranslation } from "react-i18next";
 import { blogService } from "../../services/blogService";
 import BlogMarkdown from "../BlogMarkdown";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
 const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
     const { t } = useTranslation();
@@ -72,12 +72,7 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
         >
             <div className="min-h-[240px]">
                 {loading ? (
-                    <div className="py-12">
-                        <LoadingSpinner
-                            fullScreen={false}
-                            text={t("common.loading")}
-                        />
-                    </div>
+                    <PageSkeleton variant="detail" compact />
                 ) : error ? (
                     <div className="py-12 text-center text-body text-danger-fg">
                         {t("profile.blogManage.loadError")}

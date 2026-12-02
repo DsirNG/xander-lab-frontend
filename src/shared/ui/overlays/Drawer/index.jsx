@@ -111,7 +111,7 @@ const Drawer = ({
     const isLeft = side === "left";
     const titleId = title ? `drawer-title-${instanceId}` : undefined;
     const panelCls = `relative flex h-dvh w-full ${width} flex-col overflow-hidden bg-surface-elevated shadow-dialog outline-none ${
-        isLeft ? "border-r border-border" : "border-l border-border"
+        isLeft ? "border-r border-border-subtle" : "border-l border-border-subtle"
     } ${className}`;
 
     const renderPanelChildren = () => (

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { formInputCls, formLabelCls } from "@shared/ui/forms/formStyles";
 import useAgentPresentation from "../hooks/useAgentPresentation";
 import { normalizePresentationId, presentationActive, safePresentationUrl } from "./presentation";
@@ -85,7 +85,7 @@ function PresentationContent({ id, page: requestedPage, onPageChange, onClose })
 
 function PresentationBody({ data, busy, error, mutate, reload, page, setPage, editing, setEditing, thumbnails }) {
     const { t } = useTranslation();
-    if (!data) return error ? <div role="alert" className="p-4"><div>{t("presentation.failed")}</div><Button onClick={reload}>{t("presentation.refresh")}</Button></div> : <div className={styles.loading}><LoadingSpinner fullScreen text={t("presentation.loading")} /></div>;
+    if (!data) return error ? <div role="alert" className="p-4"><div>{t("presentation.failed")}</div><Button onClick={reload}>{t("presentation.refresh")}</Button></div> : <div className={styles.loading}><PageSkeleton variant="detail" compact text={t("presentation.loading")} /></div>;
     const active = presentationActive(data.status);
     const slide = data.deck.slides[page];
     const preview = data.status === "completed" && safePresentationUrl(data.files?.previews?.[page]?.url);

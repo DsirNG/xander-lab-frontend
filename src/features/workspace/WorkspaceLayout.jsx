@@ -6,6 +6,7 @@ import {
     useMemo,
     useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
     Outlet,
     useLocation,
@@ -23,7 +24,7 @@ import {
     BlogPlanDetailPage,
     BlogPublishPage,
 } from "@features/blog";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceShell from "./components/WorkspaceShell";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
@@ -121,6 +122,95 @@ const WorkspaceLayoutInner = () => {
         document.documentElement.dataset.accent = accentColor;
         document.documentElement.style.colorScheme = resolvedTheme;
     }, [accentColor, resolvedTheme]);
+
+    const runCircularReveal = useCallback(
+        (event, applyChange) => {
+            if (
+                skipMotion ||
+                typeof document === "undefined" ||
+                typeof document.startViewTransition !== "function"
+            ) {
+                applyChange();
+                return;
+            }
+
+            let x = window.innerWidth / 2;
+            let y = window.innerHeight / 2;
+            if (
+                event &&
+                typeof event.clientX === "number" &&
+                typeof event.clientY === "number" &&
+                (event.clientX !== 0 || event.clientY !== 0)
+            ) {
+                x = event.clientX;
+                y = event.clientY;
+            } else if (event?.currentTarget?.getBoundingClientRect) {
+                const rect = event.currentTarget.getBoundingClientRect();
+                x = rect.left + rect.width / 2;
+                y = rect.top + rect.height / 2;
+            }
+
+            const endRadius = Math.hypot(
+                Math.max(x, window.innerWidth - x),
+                Math.max(y, window.innerHeight - y),
+            );
+
+            const transition = document.startViewTransition(() => {
+                flushSync(applyChange);
+            });
+
+            transition.ready
+                .then(() => {
+                    document.documentElement.animate(
+                        {
+                            clipPath: [
+                                `circle(0px at ${x}px ${y}px)`,
+                                `circle(${endRadius}px at ${x}px ${y}px)`,
+                            ],
+                        },
+                        {
+                            duration: 480,
+                            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                            pseudoElement: "::view-transition-new(root)",
+                        },
+                    );
+                })
+                .catch(() => {});
+        },
+        [skipMotion],
+    );
+
+    const handleThemeModeChange = useCallback(
+        (nextMode, event) => {
+            const nextResolved =
+                nextMode === "system"
+                    ? systemPrefersDark
+                        ? "dark"
+                        : "light"
+                    : nextMode;
+            if (nextResolved === resolvedTheme) {
+                setThemeMode(nextMode);
+                return;
+            }
+            runCircularReveal(event, () => {
+                setThemeMode(nextMode);
+                document.documentElement.dataset.theme = nextResolved;
+                document.documentElement.style.colorScheme = nextResolved;
+            });
+        },
+        [resolvedTheme, runCircularReveal, systemPrefersDark],
+    );
+
+    const handleAccentColorChange = useCallback(
+        (nextAccent, event) => {
+            if (nextAccent === accentColor) return;
+            runCircularReveal(event, () => {
+                setAccentColor(nextAccent);
+                document.documentElement.dataset.accent = nextAccent;
+            });
+        },
+        [accentColor, runCircularReveal],
+    );
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -230,10 +320,17 @@ const WorkspaceLayoutInner = () => {
             ? `plan-${searchParams.get("planId")}`
             : activeView || "chat";
 
+    const contentFallbackVariant =
+        activeView === "publish"
+            ? "editor"
+            : activeView === "plans" && searchParams.get("planId")
+              ? "detail"
+              : "table";
+
     const mainContent = ["articles", "plans", "publish"].includes(
         activeView,
     ) ? (
-        <Suspense fallback={<LoadingSpinner fullScreen />}>
+        <Suspense fallback={<PageSkeleton variant={contentFallbackVariant} />}>
             {activeView === "articles" ? (
                 <BlogManagePage />
             ) : activeView === "publish" ? (
@@ -245,7 +342,7 @@ const WorkspaceLayoutInner = () => {
             )}
         </Suspense>
     ) : activeView === "images" ? (
-        <Suspense fallback={<LoadingSpinner fullScreen />}>
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
             <AgentImagesPage />
         </Suspense>
     ) : activeView === "plugins" ? (
@@ -308,9 +405,9 @@ const WorkspaceLayoutInner = () => {
                 initialTab={hasMcpOAuthRequest ? "mcp" : settingsTab}
                 themeMode={themeMode}
                 resolvedTheme={resolvedTheme}
-                onThemeModeChange={setThemeMode}
+                onThemeModeChange={handleThemeModeChange}
                 accentColor={accentColor}
-                onAccentColorChange={setAccentColor}
+                onAccentColorChange={handleAccentColorChange}
             />
         </>
     );

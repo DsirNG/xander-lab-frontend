@@ -105,7 +105,7 @@ const AgentConversationTimeline = memo(
                     </div>
                 )
             ) : (
-                <div className="mx-auto flex max-w-3xl flex-col gap-5">
+                <div className="mx-auto flex max-w-3xl flex-col gap-5 2xl:max-w-4xl 3xl:max-w-[960px]">
                     {(() => {
                         const presentationIds = new Set();
                         return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {

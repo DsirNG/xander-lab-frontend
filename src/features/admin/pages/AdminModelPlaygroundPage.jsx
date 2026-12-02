@@ -6,6 +6,7 @@ import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import ModelProbeResult from "../components/ModelProbeResult";
 import { FEATURE_KEYS } from "../services/adminService";
@@ -70,7 +71,7 @@ function PlaygroundSession({ initialSelection }) {
             ...(gif ? { frameCount: Number(frameCount), frameDurationMs: Number(frameDurationMs) } : {}) });
     };
 
-    if (state.loading) return <LoadingSpinner fullScreen text={t("admin.playground.loading")} />;
+    if (state.loading) return <PageSkeleton variant="split" text={t("admin.playground.loading")} />;
     if (state.loadError) return <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
         <div role="alert" className="text-body text-danger-fg">{t("admin.playground.loadFailed")}</div>
         <Button variant="outline" onClick={state.load}>{t("admin.playground.retry")}</Button>

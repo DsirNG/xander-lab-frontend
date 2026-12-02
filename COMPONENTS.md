@@ -178,3 +178,5 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
   Point grants retain an idempotency key on uncertain failures. Mail credentials
   remain write-only. MCP's existing panel uses the full content width in admin
   mode while retaining the user mode reading width.
+
+- `AgentDocumentPreviewPanel`（agent 内部）：聊天文档附件复用右侧预览尺寸；按附件 ID 从已鉴权 API 读取字节并创建本地 Blob；DOCX 懒加载 docx-preview 转 HTML，在 sandbox iframe 内隔离样式和链接；普通 PDF 内嵌预览、文本以纯文本呈现，旧版 DOC 提供原件下载；下载始终保留原件，转换失败可重试，关闭释放 Blob URL，提供下载、关闭与 Escape；切换附件取消旧请求，切换会话清空。图片预览上下文同时协调文档，避免预览面板叠加。

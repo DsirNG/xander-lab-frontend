@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import Drawer from "@shared/ui/overlays/Drawer";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
 const FLUID_SPRING = {
     type: "spring",
@@ -40,6 +40,7 @@ const groups = [
             ["usage", "admin.ops.usage", Activity],
             ["orders", "admin.ops.orders", CircleDollarSign],
             ["tasks", "admin.ops.tasks", Workflow],
+            ["agent-conversations", "conversationDiagnostics.title", MessagesSquare],
             ["generation-tasks", "admin.ops.generationTasks", Image],
         ],
     },
@@ -47,8 +48,10 @@ const groups = [
         key: "services",
         items: [
             ["services", "admin.servicesHub.navTitle", Server],
+            ["storage", "storage.title", Server],
             ["runtime-settings", "admin.runtime.title", SlidersHorizontal],
             ["mail", "admin.ops.mail", Mail],
+            ["domains", "domains.title", Globe],
             ["agent-web-search", "webResearchAdmin.title", Globe],
             ["model-providers", "admin.providers.title", Server],
             ["model-pricing", "admin.pricing.title", CircleDollarSign],
@@ -229,7 +232,7 @@ export default function AdminLayout() {
             </aside>
 
             <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas">
-                <Suspense fallback={<LoadingSpinner fullScreen />}>
+                <Suspense fallback={<PageSkeleton variant="default" />}>
                     <Outlet />
                 </Suspense>
             </main>

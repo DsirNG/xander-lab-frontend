@@ -122,7 +122,7 @@ const AgentImagesPage = () => {
             className="h-full w-full overflow-y-auto bg-canvas"
             aria-label={t("blog.agentImages.mine", "我的图片")}
         >
-            <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-2 sm:px-8">
+            <div className="mx-auto w-full max-w-7xl px-4 pb-8 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
                 {/* Spatial Gallery Header */}
                 <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
                     <div className="min-w-0">
@@ -153,7 +153,7 @@ const AgentImagesPage = () => {
                 </div>
 
                 {loading ? (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 3xl:grid-cols-7">
                         {Array.from({ length: 10 }).map((_, index) => (
                             <div
                                 key={index}
@@ -188,7 +188,7 @@ const AgentImagesPage = () => {
                         </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 3xl:grid-cols-7">
                         {images.map((item) => (
                             <button
                                 key={item.id}
@@ -250,6 +250,8 @@ const AgentImagesPage = () => {
                     t("workspace.menu.images")
                 }
                 width="max-w-4xl"
+                height={640}
+                bodyScrollable={false}
                 footer={
                     <>
                         <Button
@@ -274,11 +276,11 @@ const AgentImagesPage = () => {
                 }
             >
                 {previewImage ? (
-                    <div className="flex items-center justify-center rounded-card bg-surface p-2">
+                    <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-card bg-surface/60 p-3">
                         <img
                             src={previewImage.url}
                             alt={previewImage.title || ""}
-                            className="max-h-[68dvh] max-w-full rounded-control object-contain"
+                            className="max-h-full max-w-full rounded-control object-contain"
                         />
                     </div>
                 ) : null}

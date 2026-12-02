@@ -4,17 +4,19 @@ import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useAdminResource } from "../hooks/useAdminResource";
 import { adminService } from "../services/adminService";
 import { OperationsHeader, LoadError } from "../components/OperationsUI";
+import DocumentServiceTests from "../components/DocumentServiceTests";
 
 const owners = [
     "shared",
     "gateway",
     "core",
     "agent",
+    "document-service",
     "payment",
     "content-automation",
     "platform-integration",
@@ -29,7 +31,8 @@ function readInitialOwner() {
 
 function SettingsForm({ owner, onDirty }) {
     const { t } = useTranslation();
-    const params = useMemo(() => ({ owner }), [owner]);
+    const settingsOwner = owner === "document-service" ? "agent" : owner;
+    const params = useMemo(() => ({ owner: settingsOwner }), [settingsOwner]);
     const resource = useAdminResource(adminService.getRuntimeSettings, params);
     const [values, setValues] = useState({});
     const [reset, setReset] = useState([]);
@@ -79,7 +82,7 @@ function SettingsForm({ owner, onDirty }) {
         const signal = lifetime.current.signal;
         try {
             const response = await adminService.saveRuntimeSettings(
-                owner,
+                settingsOwner,
                 { revision: resource.data.revision, values, reset },
                 { signal, _silent: true },
             );
@@ -123,7 +126,7 @@ function SettingsForm({ owner, onDirty }) {
         }
     };
     if (!resource.data && resource.loading)
-        return <LoadingSpinner fullScreen />;
+        return <PageSkeleton variant="form" />;
     if (!resource.data) return <LoadError reload={resource.reload} />;
     const data = resource.data;
     return (
@@ -184,9 +187,10 @@ function SettingsForm({ owner, onDirty }) {
                 )}
             </div>
 
+            {owner === "document-service" && <DocumentServiceTests disabled={dirty || pending || resource.loading} />}
             {/* Grouped horizontal settings rows (replaces individual stacked cards) */}
             <div className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle">
-                {data.fields.map((field) => {
+                {data.fields.filter(field => owner === "document-service" ? field.key.startsWith("DOCUMENT_CONVERTER_") : !field.key.startsWith("DOCUMENT_CONVERTER_")).map((field) => {
                     const value = Object.hasOwn(values, field.key)
                         ? values[field.key]
                         : field.value;

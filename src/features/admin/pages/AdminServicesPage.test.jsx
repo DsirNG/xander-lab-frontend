@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import en from "@/locales/en";
 import zh from "@/locales/zh";
 import { adminService } from "../services/adminService";
@@ -45,11 +45,14 @@ const mockTopology = {
             kind: "worker",
             hasDatabase: true,
             crons: [],
+            durableObjects: ["IMAGE_TASKS", "PRESENTATION_TASKS"],
             serviceBindings: ["core", "content-automation"],
             supportsRuntimeSettings: true,
             inheritsSharedSettings: true,
             publicRouteCount: 42,
-            sampleRoutes: [{ method: "POST", path: "/api/agent/conversations" }],
+            sampleRoutes: [
+                { method: "POST", path: "/api/agent/conversations" },
+            ],
             health: {
                 status: "ready",
                 latencyMs: 12.4,
@@ -57,8 +60,41 @@ const mockTopology = {
                 appliedMigrations: 15,
                 runtimeSettings: { revision: 3, sharedRevision: 2 },
             },
-            governance: { maintenance: false, maintenanceMessage: null, upstreamUrlOverride: null },
+            governance: {
+                maintenance: false,
+                maintenanceMessage: null,
+                upstreamUrlOverride: null,
+            },
             traffic24h: { requests: 85, status5xx: 0 },
+        },
+        {
+            name: "document-converter",
+            workerName: "dinqor-document-converter",
+            kind: "external",
+            hasDatabase: false,
+            crons: [],
+            durableObjects: [],
+            serviceBindings: [],
+            supportsRuntimeSettings: false,
+            inheritsSharedSettings: false,
+            publicRouteCount: 0,
+            sampleRoutes: [
+                { method: "GET", path: "/v1/info" },
+                { method: "POST", path: "/v1/convert" },
+                { method: "POST", path: "/v1/generate" },
+            ],
+            health: {
+                status: "external_managed",
+                latencyMs: null,
+                database: "none",
+                runtimeSettings: null,
+            },
+            governance: {
+                maintenance: false,
+                maintenanceMessage: null,
+                upstreamUrlOverride: null,
+            },
+            traffic24h: null,
         },
     ],
 };
@@ -112,11 +148,18 @@ async function mount(lng = "zh") {
         </MemoryRouter>,
     );
     await screen.findByText(
-        lng === "zh" ? zh.admin.servicesHub.topologyTitle : en.admin.servicesHub.topologyTitle,
+        lng === "zh"
+            ? zh.admin.servicesHub.topologyTitle
+            : en.admin.servicesHub.topologyTitle,
     );
     return i18n;
 }
 
+beforeEach(() =>
+    vi
+        .spyOn(adminService, "getServiceRegistry")
+        .mockResolvedValue({ services: [], allowedHosts: [] }),
+);
 afterEach(() => vi.restoreAllMocks());
 
 it("renders service topology health, error samples, route explorer, and updates governance", async () => {
@@ -131,10 +174,31 @@ it("renders service topology health, error samples, route explorer, and updates 
     await mount("zh");
     expect(getTopology).toHaveBeenCalledTimes(1);
     expect(screen.getByText("dinqor-agent · 12.4 ms")).toBeInTheDocument();
+    expect(
+        screen.getByText("DO：IMAGE_TASKS, PRESENTATION_TASKS"),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(
+            zh.admin.servicesHub.serviceNames["document-converter"],
+        ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("dinqor-document-converter")).toBeInTheDocument();
+    fireEvent.click(
+        screen.getByRole("tab", {
+            name: zh.admin.servicesHub.console.tabs.traffic,
+        }),
+    );
     expect(screen.getByText("trace-503-demo")).toBeInTheDocument();
+    fireEvent.click(
+        screen.getByRole("tab", {
+            name: zh.admin.servicesHub.console.tabs.services,
+        }),
+    );
 
     fireEvent.click(
-        screen.getByRole("button", { name: zh.admin.servicesHub.actions.viewRoutes }),
+        screen.getByRole("button", {
+            name: zh.admin.servicesHub.actions.viewRoutes,
+        }),
     );
     expect(await screen.findByText("/api/agent/skills")).toBeInTheDocument();
     fireEvent.click(
@@ -142,14 +206,18 @@ it("renders service topology health, error samples, route explorer, and updates 
     );
 
     fireEvent.click(
-        screen.getByRole("button", { name: zh.admin.servicesHub.actions.governance }),
+        screen.getByRole("button", {
+            name: zh.admin.servicesHub.actions.governance,
+        }),
     );
     const msgInput = await screen.findByLabelText(
         zh.admin.servicesHub.maintenanceMessageLabel,
     );
     fireEvent.change(msgInput, { target: { value: "升级维护中" } });
     fireEvent.click(
-        screen.getByRole("button", { name: zh.admin.servicesHub.saveGovernance }),
+        screen.getByRole("button", {
+            name: zh.admin.servicesHub.saveGovernance,
+        }),
     );
 
     await waitFor(() => expect(updateGov).toHaveBeenCalledTimes(1));
@@ -159,4 +227,146 @@ it("renders service topology health, error samples, route explorer, and updates 
         maintenanceMessage: "升级维护中",
         upstreamUrlOverride: "",
     });
+});
+
+it("filters services, shows declared bindings and configuration revisions in both languages", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue(
+        mockTopology,
+    );
+    vi.spyOn(adminService, "getServiceTraffic").mockResolvedValue(mockTraffic);
+    const i18n = await mount("en");
+    const search = screen.getByRole("textbox", {
+        name: en.admin.servicesHub.console.search,
+    });
+    fireEvent.change(search, { target: { value: "missing-service" } });
+    expect(
+        screen.getByText(en.admin.servicesHub.console.empty),
+    ).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "dinqor-agent" } });
+    expect(screen.queryByText("dinqor-gateway · 0 ms")).not.toBeInTheDocument();
+    fireEvent.click(
+        screen.getByRole("tab", {
+            name: en.admin.servicesHub.console.tabs.bindings,
+        }),
+    );
+    expect(
+        screen.getByText(en.admin.servicesHub.console.bindingHint),
+    ).toBeInTheDocument();
+    expect(
+        screen.getAllByText(en.admin.servicesHub.console.declared),
+    ).toHaveLength(2);
+    fireEvent.click(
+        screen.getByRole("tab", {
+            name: en.admin.servicesHub.console.tabs.config,
+        }),
+    );
+    expect(screen.getByText(/Local revision 3/)).toBeInTheDocument();
+    expect(
+        screen.getByRole("link", {
+            name: en.admin.servicesHub.actions.configure,
+        }),
+    ).toHaveAttribute("href", "/admin/runtime-settings?owner=agent");
+    fireEvent.click(
+        screen.getByRole("tab", {
+            name: en.admin.servicesHub.console.tabs.services,
+        }),
+    );
+    fireEvent.change(search, { target: { value: "document-converter" } });
+    fireEvent.click(
+        screen.getByRole("button", {
+            name: en.admin.servicesHub.serviceNames["document-converter"],
+        }),
+    );
+    expect(
+        await screen.findByText(en.admin.servicesHub.console.externalHint),
+    ).toBeInTheDocument();
+    await i18n.changeLanguage("zh");
+    expect(
+        await screen.findByText(zh.admin.servicesHub.console.externalHint),
+    ).toBeInTheDocument();
+});
+
+it("reports unavailable traffic without blocking service management", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue(
+        mockTopology,
+    );
+    vi.spyOn(adminService, "getServiceTraffic").mockRejectedValue(
+        new Error("offline"),
+    );
+    await mount("zh");
+    expect(
+        screen.getByText(zh.admin.servicesHub.console.trafficUnavailable),
+    ).toBeInTheDocument();
+    expect(screen.getByText("dinqor-agent · 12.4 ms")).toBeInTheDocument();
+});
+
+it("filters by health status", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue(
+        mockTopology,
+    );
+    vi.spyOn(adminService, "getServiceTraffic").mockResolvedValue(mockTraffic);
+    await mount("en");
+    fireEvent.click(
+        screen.getByRole("combobox", {
+            name: en.admin.servicesHub.console.filterStatus,
+        }),
+    );
+    fireEvent.click(
+        screen.getByRole("option", {
+            name: en.admin.servicesHub.status.external_managed,
+        }),
+    );
+    expect(screen.getByText("dinqor-document-converter")).toBeInTheDocument();
+    expect(
+        screen.queryByText("dinqor-agent · 12.4 ms"),
+    ).not.toBeInTheDocument();
+});
+
+it("includes registered HTTP services in the unified overview and opens registration management", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue(
+        mockTopology,
+    );
+    vi.spyOn(adminService, "getServiceTraffic").mockResolvedValue(mockTraffic);
+    adminService.getServiceRegistry.mockResolvedValue({
+        services: [
+            {
+                id: "dynamic-1",
+                name: "My external converter",
+                environment: "production",
+                owner: "Ops",
+                status: "offline",
+                lifecycle: "active",
+                healthUrl: "https://health.example.com/healthz",
+                lastCheckedAt: null,
+                lastSuccessAt: null,
+            },
+        ],
+        allowedHosts: ["health.example.com"],
+    });
+    await mount("en");
+    expect(
+        screen.getByRole("button", { name: "My external converter" }),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText(en.admin.serviceRegistry.statuses.offline),
+    ).toBeInTheDocument();
+    fireEvent.click(
+        screen.getByRole("button", { name: "My external converter" }),
+    );
+    expect(
+        await screen.findByText(en.admin.servicesHub.console.registeredHint),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText("https://health.example.com/healthz"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: en.common.close }));
+    fireEvent.click(
+        screen.getByRole("button", { name: en.admin.serviceRegistry.edit }),
+    );
+    expect(
+        await screen.findByText(en.admin.serviceRegistry.title),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByRole("textbox", { name: en.admin.serviceRegistry.search }),
+    ).toHaveValue("My external converter");
 });

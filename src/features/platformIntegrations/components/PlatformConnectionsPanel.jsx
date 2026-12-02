@@ -1,8 +1,9 @@
 import Button from "@shared/ui/primitives/Button";
 import { useEffect, useState } from "react";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import LocalPlatformAuthorizationPanel from "./LocalPlatformAuthorizationPanel";
 import { getPlatformLogoSrc } from "../platformLogos";
 import {
@@ -129,10 +130,7 @@ const PlatformConnectionsPanel = () => {
                 </details>
             </div>
             {statuses === null ? (
-                <div className="flex min-h-36 items-center justify-center text-caption text-ink-muted">
-                    <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-                    {t("profile.platformConnections.card.checking")}
-                </div>
+                <PageSkeleton variant="cards" compact />
             ) : (
                 <div className="grid gap-3.5 sm:grid-cols-2">
                     {PLATFORM_DEFINITIONS.map((platform) => (

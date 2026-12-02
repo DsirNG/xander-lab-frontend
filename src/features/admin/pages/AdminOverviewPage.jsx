@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { adminService } from "../services/adminService";
 import { useAdminResource } from "../hooks/useAdminResource";
 import {
@@ -36,7 +36,7 @@ export default function AdminOverviewPage() {
         loadOverview,
         params,
     );
-    if (!data && loading) return <LoadingSpinner fullScreen />;
+    if (!data && loading) return <PageSkeleton variant="dashboard" />;
     const core = data?.overview,
         agent = data?.agent,
         payment = data?.payment,

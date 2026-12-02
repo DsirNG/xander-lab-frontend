@@ -2,10 +2,10 @@
  * 全局样式入口 + UI Design Tokens
  * Global Styles Entry Point & Design System
  *
- * Pure neutral Apple-inspired Light & Dark dual themes:
- * - Zero color-cast neutral grays without harsh #000000 / #ffffff glare.
- * - Monochrome primary actions (accent) + subtle brand accent for focus, badges, and micro states.
- * - Distinct surface tiers: canvas / surface / surface-hover / surface-muted / surface-elevated.
+ * Apple / macOS-inspired Neutral Light & Dark dual themes:
+ * - Subtle cool-alabaster light canvas (#f6f7f9) with crisp pure-white elevated surfaces (#ffffff).
+ * - Velvety cool-graphite dark mode (#16171a -> #1d1f23 -> #24262b) with ascending surface elevation.
+ * - Surface-elevation-first hierarchy with whisper-thin tinted hairlines instead of harsh borders.
  */
 
 @import "tailwindcss";
@@ -19,64 +19,64 @@
     --breakpoint-3xl: 112rem;
     --container-8xl: 90rem;
 
-    /* ── Monochrome primary action colors (Apple-style soft charcoal) ── */
+    /* ── Monochrome primary action colors (pure neutral graphite) ── */
     --color-accent: #171717;
     --color-accent-50: #ffffff;
     --color-accent-100: #fafafa;
-    --color-accent-200: #f2f2f2;
-    --color-accent-300: #e5e5e5;
-    --color-accent-400: #c7c7c7;
-    --color-accent-500: #6b6b6b;
+    --color-accent-200: #f4f4f4;
+    --color-accent-300: #e6e6e6;
+    --color-accent-400: #cccccc;
+    --color-accent-500: #6e6e6e;
     --color-accent-600: #171717;
     --color-accent-700: #2e2e2e;
-    --color-accent-800: #404040;
-    --color-accent-900: #525252;
-    --color-accent-soft: #f2f2f2;
-    --color-accent-muted: #e5e5e5;
+    --color-accent-800: #454545;
+    --color-accent-900: #5c5c5c;
+    --color-accent-soft: #f4f4f4;
+    --color-accent-muted: #e6e6e6;
     --color-accent-fg: #171717;
 
     /* primary = accent alias (legacy class names) */
     --color-primary: #171717;
     --color-primary-50: #ffffff;
     --color-primary-100: #fafafa;
-    --color-primary-200: #f2f2f2;
-    --color-primary-300: #e5e5e5;
-    --color-primary-400: #c7c7c7;
-    --color-primary-500: #6b6b6b;
+    --color-primary-200: #f4f4f4;
+    --color-primary-300: #e6e6e6;
+    --color-primary-400: #cccccc;
+    --color-primary-500: #6e6e6e;
     --color-primary-600: #171717;
     --color-primary-700: #2e2e2e;
-    --color-primary-800: #404040;
-    --color-primary-900: #525252;
+    --color-primary-800: #454545;
+    --color-primary-900: #5c5c5c;
     --color-primary-dark: #2e2e2e;
 
     /* ── Theme highlight (defaults to pure monochrome; user-configurable in Appearance) ── */
     --color-brand: #171717;
-    --color-brand-soft: rgb(23 23 23 / 0.08);
+    --color-brand-soft: rgb(23 23 23 / 0.06);
     --color-brand-fg: #171717;
     --color-brand-contrast: #ffffff;
-    --color-focus-ring: rgb(23 23 23 / 0.16);
+    --color-focus-ring: rgb(23 23 23 / 0.14);
 
-    /* ── Ink (text hierarchy) ── */
+    /* ── Ink (pure neutral text hierarchy) ── */
     --color-ink: #171717;
-    --color-ink-secondary: #404040;
-    --color-ink-muted: #6b6b6b;
-    --color-ink-faint: #8c8c8c;
+    --color-ink-secondary: #454545;
+    --color-ink-muted: #6e6e6e;
+    --color-ink-faint: #999999;
 
-    /* ── Surfaces (distinct rest / hover / selected / elevated tiers) ── */
-    --color-canvas: #ffffff;
-    --color-surface: #f7f7f7;
-    --color-surface-hover: #f0f0f0;
-    --color-surface-muted: #e8e8e8;
+    /* ── Surfaces (pure neutral off-white canvas + crisp white elevated cards) ── */
+    --color-canvas: #fafafa;
+    --color-surface: #f4f4f4;
+    --color-surface-hover: #ededed;
+    --color-surface-muted: #e6e6e6;
     --color-surface-elevated: #ffffff;
-    --color-code-block-conversation: #f4f4f4;
-    --color-background-light: #ffffff;
-    --color-surface-light: #f7f7f7;
+    --color-code-block-conversation: #f3f3f3;
+    --color-background-light: #fafafa;
+    --color-surface-light: #f4f4f4;
 
-    /* ── Borders & Scrim ── */
-    --color-border: rgb(0 0 0 / 0.08);
-    --color-border-strong: rgb(0 0 0 / 0.16);
-    --color-border-subtle: rgb(0 0 0 / 0.05);
-    --color-scrim: rgb(0 0 0 / 0.38);
+    /* ── Borders & Scrim (pure neutral hairlines) ── */
+    --color-border: rgb(0 0 0 / 0.075);
+    --color-border-strong: rgb(0 0 0 / 0.13);
+    --color-border-subtle: rgb(0 0 0 / 0.045);
+    --color-scrim: rgb(0 0 0 / 0.32);
 
     /* ── Status ── */
     --color-success: #16a34a;
@@ -89,8 +89,8 @@
     --color-danger-soft: #fef2f2;
     --color-danger-fg: #b91c1c;
     --color-info: #525252;
-    --color-info-soft: #f2f2f2;
-    --color-info-fg: #404040;
+    --color-info-soft: #f4f4f4;
+    --color-info-fg: #454545;
 
     /* Geometry: 4px rhythm; 12px menu + 4px inset = 8px item. */
     --radius-control: 0.75rem;
@@ -99,15 +99,19 @@
     --radius-dialog: 1.5rem;
     --radius-menu: 0.75rem;
     --radius-menu-item: 0.5rem;
-    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.02);
+    --shadow-subtle:
+        0 1px 2px rgb(0 0 0 / 0.04),
+        0 0.5px 1px rgb(0 0 0 / 0.025);
     --shadow-float:
-        0 10px 30px -6px rgb(0 0 0 / 0.1), 0 2px 8px -2px rgb(0 0 0 / 0.05),
-        0 0 0 1px rgb(0 0 0 / 0.04);
+        0 12px 32px -8px rgb(0 0 0 / 0.09),
+        0 4px 10px -4px rgb(0 0 0 / 0.045);
     --shadow-dialog:
-        0 24px 64px -12px rgb(0 0 0 / 0.2), 0 4px 16px -4px rgb(0 0 0 / 0.08);
+        0 24px 64px -16px rgb(0 0 0 / 0.16),
+        0 8px 20px -8px rgb(0 0 0 / 0.07);
 
-    /* ── Z-Index Layer Scale (Sticky < Drawer < Modal < Popover/Menu < Toast) ── */
+    /* ── Z-Index Layer Scale (Sticky < Header < Drawer < Modal < Popover/Menu < Toast) ── */
     --z-sticky: 10;
+    --z-header: 40;
     --z-drawer: 900;
     --z-modal: 1000;
     --z-popover: 1100;
@@ -289,7 +293,7 @@ button {
     );
 }
 
-/* Stable desktop density. rem still respects the browser font preference. */
+/* Stable desktop density across resolutions; respect browser font preferences. */
 html {
     font-size: 100%;
 }
@@ -406,45 +410,48 @@ html {
     background-color: var(--color-surface-hover);
 }
 
-/* ── Sidebar Apple/Linear-grade micro-elevated surfaces & stealth scrollbar ── */
+/* ── Sidebar Apple/macOS micro-elevated surfaces & stealth scrollbar ── */
 .sidebar-cta-pill {
     background: var(--color-surface-elevated);
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-subtle);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.8),
+        inset 0 1px 0 rgb(255 255 255 / 0.85),
         var(--shadow-subtle);
 }
 
 .sidebar-cta-pill:hover {
-    border-color: var(--color-border-strong);
-    background: var(--color-canvas);
+    border-color: var(--color-border);
+    background: var(--color-surface-elevated);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.9),
+        0 2px 6px -1px rgb(0 0 0 / 0.06);
 }
 
 .sidebar-pill-active {
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-subtle);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.72),
-        0 1px 2px rgb(0 0 0 / 0.04);
+        inset 0 1px 0 rgb(255 255 255 / 0.7),
+        0 1px 2px rgb(0 0 0 / 0.035);
 }
 
 :root[data-theme="dark"] .sidebar-cta-pill {
     background: var(--color-surface-elevated);
-    border-color: rgb(255 255 255 / 0.09);
+    border-color: var(--color-border-subtle);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.07),
-        0 2px 6px rgb(0 0 0 / 0.28);
+        inset 0 1px 0 rgb(255 255 255 / 0.045),
+        0 2px 6px rgb(0 0 0 / 0.22);
 }
 
 :root[data-theme="dark"] .sidebar-cta-pill:hover {
-    background: #232323;
-    border-color: rgb(255 255 255 / 0.16);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border);
 }
 
 :root[data-theme="dark"] .sidebar-pill-active {
-    border-color: rgb(255 255 255 / 0.09);
+    border-color: var(--color-border-subtle);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.08),
-        0 2px 8px rgb(0 0 0 / 0.34);
+        inset 0 1px 0 rgb(255 255 255 / 0.05),
+        0 2px 6px rgb(0 0 0 / 0.24);
 }
 
 .sidebar-scroll {
@@ -476,43 +483,58 @@ html {
 
 /* ── Spatial Floating Island & Floating Glass History Card (Scheme A) ── */
 .spatial-island {
-    background: rgb(255 255 255 / 0.84);
-    border: 1px solid rgb(0 0 0 / 0.08);
+    background: rgb(255 255 255 / 0.88);
+    border: 1px solid rgb(0 0 0 / 0.055);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.92),
-        0 8px 26px -10px rgb(0 0 0 / 0.1),
-        0 2px 6px -2px rgb(0 0 0 / 0.04);
-    backdrop-filter: blur(20px) saturate(160%);
-    -webkit-backdrop-filter: blur(20px) saturate(160%);
+        inset 0 1px 0 rgb(255 255 255 / 0.94),
+        0 8px 24px -10px rgb(0 0 0 / 0.08),
+        0 2px 6px -2px rgb(0 0 0 / 0.035);
+    backdrop-filter: blur(20px) saturate(165%);
+    -webkit-backdrop-filter: blur(20px) saturate(165%);
 }
 
 .spatial-glass-card {
-    background: rgb(255 255 255 / 0.9);
-    border: 1px solid rgb(0 0 0 / 0.09);
+    background: rgb(255 255 255 / 0.96);
+    border: 1px solid rgb(0 0 0 / 0.06);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.92),
-        0 24px 60px -16px rgb(0 0 0 / 0.18),
-        0 4px 14px -4px rgb(0 0 0 / 0.06);
+        inset 0 1px 0 rgb(255 255 255 / 0.94),
+        0 20px 50px -16px rgb(0 0 0 / 0.14),
+        0 4px 12px -4px rgb(0 0 0 / 0.05);
     backdrop-filter: blur(24px) saturate(170%);
     -webkit-backdrop-filter: blur(24px) saturate(170%);
 }
 
 :root[data-theme="dark"] .spatial-island {
-    background: rgb(24 24 24 / 0.82);
-    border-color: rgb(255 255 255 / 0.1);
+    background: rgb(17 17 17 / 0.84);
+    border-color: rgb(255 255 255 / 0.08);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.09),
-        0 12px 32px -10px rgb(0 0 0 / 0.65),
-        0 2px 8px -2px rgb(0 0 0 / 0.36);
+        inset 0 1px 0 rgb(255 255 255 / 0.06),
+        0 12px 32px -10px rgb(0 0 0 / 0.72),
+        0 2px 8px -2px rgb(0 0 0 / 0.42);
 }
 
 :root[data-theme="dark"] .spatial-glass-card {
-    background: rgb(20 20 20 / 0.88);
-    border-color: rgb(255 255 255 / 0.11);
+    background: rgb(20 20 20 / 0.96);
+    border-color: rgb(255 255 255 / 0.09);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.08),
-        0 28px 70px -16px rgb(0 0 0 / 0.78),
-        0 6px 18px -4px rgb(0 0 0 / 0.45);
+        inset 0 1px 0 rgb(255 255 255 / 0.06),
+        0 24px 64px -16px rgb(0 0 0 / 0.84),
+        0 6px 16px -4px rgb(0 0 0 / 0.5);
+}
+
+/* Circular click-origin theme reveal via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+    z-index: 1;
+}
+
+::view-transition-new(root) {
+    z-index: 9999;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -535,50 +557,50 @@ html {
     --color-accent: #171717;
     --color-accent-50: #ffffff;
     --color-accent-100: #fafafa;
-    --color-accent-200: #f2f2f2;
-    --color-accent-300: #e5e5e5;
-    --color-accent-400: #c7c7c7;
-    --color-accent-500: #6b6b6b;
+    --color-accent-200: #f4f4f4;
+    --color-accent-300: #e6e6e6;
+    --color-accent-400: #cccccc;
+    --color-accent-500: #6e6e6e;
     --color-accent-600: #171717;
     --color-accent-700: #2e2e2e;
-    --color-accent-800: #404040;
-    --color-accent-900: #525252;
-    --color-accent-soft: #f2f2f2;
-    --color-accent-muted: #e5e5e5;
+    --color-accent-800: #454545;
+    --color-accent-900: #5c5c5c;
+    --color-accent-soft: #f4f4f4;
+    --color-accent-muted: #e6e6e6;
     --color-accent-fg: #171717;
     --color-primary: #171717;
     --color-primary-50: #ffffff;
     --color-primary-100: #fafafa;
-    --color-primary-200: #f2f2f2;
-    --color-primary-300: #e5e5e5;
-    --color-primary-400: #c7c7c7;
-    --color-primary-500: #6b6b6b;
+    --color-primary-200: #f4f4f4;
+    --color-primary-300: #e6e6e6;
+    --color-primary-400: #cccccc;
+    --color-primary-500: #6e6e6e;
     --color-primary-600: #171717;
     --color-primary-700: #2e2e2e;
-    --color-primary-800: #404040;
-    --color-primary-900: #525252;
+    --color-primary-800: #454545;
+    --color-primary-900: #5c5c5c;
     --color-primary-dark: #2e2e2e;
     --color-brand: #171717;
-    --color-brand-soft: rgb(23 23 23 / 0.08);
+    --color-brand-soft: rgb(23 23 23 / 0.06);
     --color-brand-fg: #171717;
     --color-brand-contrast: #ffffff;
-    --color-focus-ring: rgb(23 23 23 / 0.16);
+    --color-focus-ring: rgb(23 23 23 / 0.14);
     --color-ink: #171717;
-    --color-ink-secondary: #404040;
-    --color-ink-muted: #6b6b6b;
-    --color-ink-faint: #8c8c8c;
-    --color-canvas: #ffffff;
-    --color-surface: #f7f7f7;
-    --color-surface-hover: #f0f0f0;
-    --color-surface-muted: #e8e8e8;
+    --color-ink-secondary: #454545;
+    --color-ink-muted: #6e6e6e;
+    --color-ink-faint: #999999;
+    --color-canvas: #fafafa;
+    --color-surface: #f4f4f4;
+    --color-surface-hover: #ededed;
+    --color-surface-muted: #e6e6e6;
     --color-surface-elevated: #ffffff;
-    --color-code-block-conversation: #f4f4f4;
-    --color-background-light: #ffffff;
-    --color-surface-light: #f7f7f7;
-    --color-border: rgb(0 0 0 / 0.08);
-    --color-border-strong: rgb(0 0 0 / 0.16);
-    --color-border-subtle: rgb(0 0 0 / 0.05);
-    --color-scrim: rgb(0 0 0 / 0.38);
+    --color-code-block-conversation: #f3f3f3;
+    --color-background-light: #fafafa;
+    --color-surface-light: #f4f4f4;
+    --color-border: rgb(0 0 0 / 0.075);
+    --color-border-strong: rgb(0 0 0 / 0.13);
+    --color-border-subtle: rgb(0 0 0 / 0.045);
+    --color-scrim: rgb(0 0 0 / 0.32);
     --color-success: #16a34a;
     --color-success-soft: #f0fdf4;
     --color-success-fg: #15803d;
@@ -589,84 +611,87 @@ html {
     --color-danger-soft: #fef2f2;
     --color-danger-fg: #b91c1c;
     --color-info: #525252;
-    --color-info-soft: #f2f2f2;
-    --color-info-fg: #404040;
-    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.02);
+    --color-info-soft: #f4f4f4;
+    --color-info-fg: #454545;
+    --shadow-subtle:
+        0 1px 2px rgb(0 0 0 / 0.04),
+        0 0.5px 1px rgb(0 0 0 / 0.025);
     --shadow-float:
-        0 10px 30px -6px rgb(0 0 0 / 0.1), 0 2px 8px -2px rgb(0 0 0 / 0.05),
-        0 0 0 1px rgb(0 0 0 / 0.04);
+        0 12px 32px -8px rgb(0 0 0 / 0.09),
+        0 4px 10px -4px rgb(0 0 0 / 0.045);
     --shadow-dialog:
-        0 24px 64px -12px rgb(0 0 0 / 0.2), 0 4px 16px -4px rgb(0 0 0 / 0.08);
+        0 24px 64px -16px rgb(0 0 0 / 0.16),
+        0 8px 20px -8px rgb(0 0 0 / 0.07);
 }
 
 :root[data-theme="dark"] {
     color-scheme: dark;
     --color-accent: #ededed;
-    --color-accent-50: #0d0d0d;
-    --color-accent-100: #141414;
-    --color-accent-200: #1f1f1f;
-    --color-accent-300: #2b2b2b;
-    --color-accent-400: #454545;
-    --color-accent-500: #8f8f8f;
+    --color-accent-50: #0a0a0a;
+    --color-accent-100: #111111;
+    --color-accent-200: #161616;
+    --color-accent-300: #1f1f1f;
+    --color-accent-400: #333333;
+    --color-accent-500: #737373;
     --color-accent-600: #ededed;
-    --color-accent-700: #d6d6d6;
-    --color-accent-800: #c2c2c2;
-    --color-accent-900: #a8a8a8;
-    --color-accent-soft: #212121;
-    --color-accent-muted: #2c2c2c;
+    --color-accent-700: #d4d4d4;
+    --color-accent-800: #bdbdbd;
+    --color-accent-900: #a3a3a3;
+    --color-accent-soft: #1a1a1a;
+    --color-accent-muted: #242424;
     --color-accent-fg: #ededed;
     --color-primary: #ededed;
-    --color-primary-50: #0d0d0d;
-    --color-primary-100: #141414;
-    --color-primary-200: #1f1f1f;
-    --color-primary-300: #2b2b2b;
-    --color-primary-400: #454545;
-    --color-primary-500: #8f8f8f;
+    --color-primary-50: #0a0a0a;
+    --color-primary-100: #111111;
+    --color-primary-200: #161616;
+    --color-primary-300: #1f1f1f;
+    --color-primary-400: #333333;
+    --color-primary-500: #737373;
     --color-primary-600: #ededed;
-    --color-primary-700: #d6d6d6;
-    --color-primary-800: #c2c2c2;
-    --color-primary-900: #a8a8a8;
-    --color-primary-dark: #d6d6d6;
+    --color-primary-700: #d4d4d4;
+    --color-primary-800: #bdbdbd;
+    --color-primary-900: #a3a3a3;
+    --color-primary-dark: #d4d4d4;
     --color-brand: #ededed;
-    --color-brand-soft: rgb(237 237 237 / 0.14);
+    --color-brand-soft: rgb(255 255 255 / 0.08);
     --color-brand-fg: #ededed;
-    --color-brand-contrast: #141414;
-    --color-focus-ring: rgb(237 237 237 / 0.24);
+    --color-brand-contrast: #0a0a0a;
+    --color-focus-ring: rgb(255 255 255 / 0.2);
     --color-ink: #ededed;
-    --color-ink-secondary: #c4c4c4;
-    --color-ink-muted: #8f8f8f;
-    --color-ink-faint: #6e6e6e;
-    --color-canvas: #141414;
-    --color-surface: #0d0d0d;
-    --color-surface-hover: #212121;
-    --color-surface-muted: #2a2a2a;
-    --color-surface-elevated: #1c1c1c;
-    --color-code-block-conversation: #1e1e1e;
-    --color-background-light: #0d0d0d;
-    --color-surface-light: #141414;
+    --color-ink-secondary: #a1a1a1;
+    --color-ink-muted: #737373;
+    --color-ink-faint: #525252;
+    --color-canvas: #0a0a0a;
+    --color-surface: #111111;
+    --color-surface-hover: #1d1d1d;
+    --color-surface-muted: #242424;
+    --color-surface-elevated: #161616;
+    --color-code-block-conversation: #121212;
+    --color-background-light: #0a0a0a;
+    --color-surface-light: #111111;
     --color-border: rgb(255 255 255 / 0.09);
-    --color-border-strong: rgb(255 255 255 / 0.18);
-    --color-border-subtle: rgb(255 255 255 / 0.05);
-    --color-scrim: rgb(0 0 0 / 0.68);
+    --color-border-strong: rgb(255 255 255 / 0.16);
+    --color-border-subtle: rgb(255 255 255 / 0.055);
+    --color-scrim: rgb(0 0 0 / 0.72);
     --color-success: #34d399;
-    --color-success-soft: rgb(52 211 153 / 0.14);
+    --color-success-soft: rgb(52 211 153 / 0.12);
     --color-success-fg: #6ee7b7;
     --color-warning: #fbbf24;
-    --color-warning-soft: rgb(251 191 36 / 0.14);
+    --color-warning-soft: rgb(251 191 36 / 0.12);
     --color-warning-fg: #fcd34d;
     --color-danger: #f87171;
-    --color-danger-soft: rgb(248 113 113 / 0.14);
+    --color-danger-soft: rgb(248 113 113 / 0.12);
     --color-danger-fg: #fca5a5;
-    --color-info: #a3a3a3;
-    --color-info-soft: rgb(255 255 255 / 0.1);
+    --color-info: #a1a1a1;
+    --color-info-soft: rgb(255 255 255 / 0.08);
     --color-info-fg: #d4d4d4;
-    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.32);
+    --shadow-subtle: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-float:
-        0 12px 36px -6px rgb(0 0 0 / 0.62),
-        0 0 0 1px rgb(255 255 255 / 0.08);
+        0 16px 40px -10px rgb(0 0 0 / 0.72),
+        0 4px 12px -4px rgb(0 0 0 / 0.45);
     --shadow-dialog:
-        0 28px 80px -12px rgb(0 0 0 / 0.78),
-        0 0 0 1px rgb(255 255 255 / 0.08);
+        0 28px 72px -16px rgb(0 0 0 / 0.85),
+        0 8px 24px -8px rgb(0 0 0 / 0.55);
 }
 
 /* ── User-selectable accent color presets (Light & Dark calibrated) ── */
@@ -697,7 +722,7 @@ html {
     --color-brand: #60a5fa;
     --color-brand-soft: rgb(96 165 250 / 0.16);
     --color-brand-fg: #93c5fd;
-    --color-brand-contrast: #141414;
+    --color-brand-contrast: #0a0a0a;
     --color-focus-ring: rgb(96 165 250 / 0.36);
 }
 
@@ -728,7 +753,7 @@ html {
     --color-brand: #34d399;
     --color-brand-soft: rgb(52 211 153 / 0.16);
     --color-brand-fg: #6ee7b7;
-    --color-brand-contrast: #141414;
+    --color-brand-contrast: #0a0a0a;
     --color-focus-ring: rgb(52 211 153 / 0.36);
 }
 
@@ -759,7 +784,7 @@ html {
     --color-brand: #a78bfa;
     --color-brand-soft: rgb(167 139 250 / 0.16);
     --color-brand-fg: #c4b5fd;
-    --color-brand-contrast: #141414;
+    --color-brand-contrast: #0a0a0a;
     --color-focus-ring: rgb(167 139 250 / 0.36);
 }
 
@@ -790,7 +815,7 @@ html {
     --color-brand: #fbbf24;
     --color-brand-soft: rgb(251 191 36 / 0.16);
     --color-brand-fg: #fcd34d;
-    --color-brand-contrast: #141414;
+    --color-brand-contrast: #0a0a0a;
     --color-focus-ring: rgb(251 191 36 / 0.36);
 }
 
@@ -821,7 +846,7 @@ html {
     --color-brand: #fb7185;
     --color-brand-soft: rgb(251 113 133 / 0.16);
     --color-brand-fg: #fda4af;
-    --color-brand-contrast: #141414;
+    --color-brand-contrast: #0a0a0a;
     --color-focus-ring: rgb(251 113 133 / 0.36);
 }
 
@@ -836,7 +861,7 @@ html {
 :root[data-theme="dark"] .bg-accent-700.text-white,
 :root[data-theme="dark"] .bg-primary.text-white,
 :root[data-theme="dark"] .bg-primary-700.text-white {
-    color: #141414 !important;
+    color: var(--color-brand-contrast) !important;
 }
 
 :root[data-theme="dark"] .text-black {
@@ -846,11 +871,11 @@ html {
 /* Desktop composer: a single-line pill grows upward into a multiline surface. */
 .agent-composer {
     background: var(--color-surface-elevated);
-    border-color: var(--color-border);
+    border-color: var(--color-border-subtle);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.8),
-        0 10px 30px -12px rgb(0 0 0 / 0.1),
-        0 2px 6px -2px rgb(0 0 0 / 0.04);
+        inset 0 1px 0 rgb(255 255 255 / 0.9),
+        0 10px 28px -12px rgb(0 0 0 / 0.09),
+        0 2px 6px -2px rgb(0 0 0 / 0.035);
     transition:
         background-color 180ms ease,
         border-color 180ms ease,
@@ -859,23 +884,23 @@ html {
 }
 
 :root[data-theme="dark"] .agent-composer {
-    background: rgb(26 26 26 / 0.92);
-    border-color: rgb(255 255 255 / 0.1);
+    background: rgb(22 22 22 / 0.96);
+    border-color: rgb(255 255 255 / 0.085);
     box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.08),
-        0 14px 36px -12px rgb(0 0 0 / 0.65),
-        0 2px 8px -2px rgb(0 0 0 / 0.35);
+        inset 0 1px 0 rgb(255 255 255 / 0.05),
+        0 14px 36px -12px rgb(0 0 0 / 0.72),
+        0 2px 8px -2px rgb(0 0 0 / 0.42);
 }
 
 .agent-composer:hover {
-    border-color: var(--color-border-strong);
+    border-color: var(--color-border);
 }
 
 .agent-composer:focus-within {
     border-color: var(--color-border-strong);
     box-shadow:
         0 0 0 3px var(--color-focus-ring),
-        0 12px 32px -10px rgb(0 0 0 / 0.16);
+        0 12px 32px -10px rgb(0 0 0 / 0.12);
 }
 
 @media (min-width: 768px) {
@@ -894,16 +919,16 @@ html {
     }
 
     .agent-composer-textarea {
-        padding: 8px 12px;
-        font-size: 15px;
-        line-height: 24px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.9375rem;
+        line-height: 1.5rem;
         text-align: left;
     }
 
     .agent-composer-add,
     .agent-composer-submit {
-        width: 40px;
-        height: 40px;
+        width: 2.5rem;
+        height: 2.5rem;
     }
 
     .agent-composer button {

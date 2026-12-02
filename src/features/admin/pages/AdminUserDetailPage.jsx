@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
@@ -82,7 +82,7 @@ function AdminUserDetailPage() {
             if (!signal.aborted) setPending(false);
         }
     };
-    if (!data && loading) return <LoadingSpinner fullScreen />;
+    if (!data && loading) return <PageSkeleton variant="detail" />;
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col">
             <OperationsHeader

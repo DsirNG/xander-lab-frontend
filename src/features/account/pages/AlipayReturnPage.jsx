@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthSession } from "@features/auth";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { alipayService } from "../services/alipayService";
 import { finishCheckout, savedCheckout } from "../utils/alipayCheckout";
 
@@ -60,7 +60,7 @@ export default function AlipayReturnPage() {
             defaultValue: t("alipay.pending"),
         });
     if (sessionStatus === "checking" || checking)
-        return <LoadingSpinner fullScreen text={t("alipay.confirming")} />;
+        return <PageSkeleton variant="auth" text={t("alipay.confirming")} />;
     return (
         <main className="flex min-h-dvh items-center justify-center bg-canvas p-6">
             <section className="w-full max-w-md space-y-5 rounded-panel border border-border bg-surface-elevated p-8 text-center text-ink shadow-subtle">

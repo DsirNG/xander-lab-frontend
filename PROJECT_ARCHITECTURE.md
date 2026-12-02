@@ -1,5 +1,7 @@
 # DinQorAI 前端架构
 
+管理后台 `/admin/agent-conversations?id=275` 提供管理员只读对话诊断，可粘贴会话链接、分页查看消息/工具执行/事件，并导出诊断 JSON。请求归 `features/admin/services`，复用统一 HTTP 客户端；Agent 和 Gateway 双重校验管理员身份。导出按捕获的记录 ID 上界分页读取，失败不生成残缺文件，含脱敏与截断标记；运行中的记录仍可能更新。
+
 > 本文描述当前已落地的迁移状态和目标边界。目录迁移采用兼容出口渐进完成，不要求一次性移动所有历史文件。
 
 ## 技术栈
@@ -210,3 +212,11 @@ Chinese and English. No synthetic metrics substitute for unavailable services.
 ## 图片能力配置
 
 功能模型配置包含普通生图 `blog_agent_image` 和原生 GIF `blog_agent_gif` 两个能力。GIF 只使用 Images API，支持独立主备模型；模型测试对话提供帧数、帧间隔并以原始 GIF 展示结果，调用继续使用统一 HTTP 封装。
+
+Agent DOCX attachments read original bytes through the authenticated content endpoint and render HTML with lazy-loaded docx-preview in the existing right panel. A sandboxed iframe isolates document styles, scripts and navigation; embedded images and fonts use data URLs. PDF attachments retain PDF preview; original downloads remain unchanged. Legacy binary DOC files offer original download. The server Word-to-PDF endpoint and PPT services remain available independently. Failures expose retry; switching or closing cancels requests and releases Blob URLs.
+# 存储中心边界
+
+管理页 /admin/storage 通过现有 RequireAdmin 和懒加载路由接入。features/admin/services/storageService
+复用统一 HTTP 客户端，调用 Gateway→Agent 管理代理；浏览器不持有独立存储服务令牌。
+页面管理空间、功能目录规则、真实 OSS 前缀、登记文件和审计，编辑规则只影响新上传。
+文件删除需明确确认，目录删除仅允许空目录；未登记历史对象只读浏览。

@@ -6,7 +6,7 @@ import { formInputCls } from "@shared/ui/forms/formStyles";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import { listArticleCategories } from "@features/blog";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { AgentPreviewPanel } from "@features/blog";
 
 const AgentArtifactPanel = ({
@@ -71,12 +71,10 @@ const AgentArtifactPanel = ({
 
     if (loading) {
         return (
-            <div className="flex h-full min-h-48 items-center justify-center bg-canvas">
-                <LoadingSpinner
-                    fullScreen={false}
-                    text={t("blog.agent.restoring")}
-                />
-            </div>
+            <PageSkeleton
+                variant="detail"
+                text={t("blog.agent.restoring")}
+            />
         );
     }
 

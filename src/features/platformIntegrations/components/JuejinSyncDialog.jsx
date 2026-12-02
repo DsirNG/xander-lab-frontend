@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ExternalLink, LoaderCircle } from "lucide-react";
+import { CheckCircle2, ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Modal from "@shared/ui/overlays/Modal";
 import {
@@ -107,9 +107,15 @@ const JuejinSyncDialog = ({ post, isOpen = true, onClose, onSuccess }) => {
             width="max-w-md"
         >
             {(phase === "checking" || phase === "syncing") && (
-                <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center py-4">
-                    <LoaderCircle className="h-7 w-7 animate-spin text-accent" />
-                    <div className="text-sm font-bold text-ink-secondary">
+                <div
+                    className="flex min-h-40 flex-col items-center justify-center gap-4 py-4 text-center"
+                    aria-busy="true"
+                >
+                    <div className="w-full max-w-xs space-y-2.5 rounded-card border border-border-subtle bg-surface/50 p-4">
+                        <div className="mx-auto h-3 w-2/3 animate-pulse rounded-full bg-ink-muted/10" />
+                        <div className="mx-auto h-2.5 w-1/2 animate-pulse rounded-full bg-ink-muted/10 opacity-70" />
+                    </div>
+                    <div className="text-caption font-medium text-ink-muted">
                         {phase === "syncing"
                             ? t("profile.blogManage.juejin.syncing")
                             : t("profile.blogManage.juejin.checking")}

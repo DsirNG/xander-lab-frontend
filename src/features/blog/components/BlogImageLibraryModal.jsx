@@ -188,8 +188,25 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
                 <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
                     <div className="min-h-[280px] overflow-y-auto pr-1">
                         {loading ? (
-                            <div className="flex h-full min-h-[280px] items-center justify-center text-ink-secondary">
-                                <Loader2 className="h-7 w-7 animate-spin" />
+                            <div
+                                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                                aria-busy="true"
+                                aria-label="loading"
+                            >
+                                {[0, 1, 2, 3, 4, 5].map((idx) => (
+                                    <div
+                                        key={idx}
+                                        className={`overflow-hidden rounded-card border border-border-subtle bg-surface/40 ${
+                                            idx >= 3 ? "opacity-65" : ""
+                                        }`}
+                                    >
+                                        <div className="aspect-[4/3] w-full animate-pulse bg-ink-muted/[0.08]" />
+                                        <div className="space-y-1.5 p-2.5">
+                                            <div className="h-2.5 w-3/4 animate-pulse rounded-full bg-ink-muted/10" />
+                                            <div className="h-2 w-1/2 animate-pulse rounded-full bg-ink-muted/10 opacity-70" />
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         ) : images.length ? (
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

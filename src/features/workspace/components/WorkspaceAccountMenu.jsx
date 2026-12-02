@@ -3,14 +3,15 @@ import PropTypes from "prop-types";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
     ArrowUpRight,
+    Badge,
     ChevronDown,
-    Coins,
+    ChevronRight,
     CreditCard,
+    Crown,
     Loader2,
     LogOut,
     Receipt,
     Settings2,
-    Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -57,6 +58,10 @@ const WorkspaceAccountMenu = ({
         userInfo?.nickname || userInfo?.username || t("blog.agentChat.user");
     const avatarText = displayName.slice(0, 2).toUpperCase();
     const tier = userInfo?.tier || t("blog.agentChat.tierFree");
+    const isPaidTier =
+        Boolean(userInfo?.tier) &&
+        String(userInfo.tier).toUpperCase() !== "FREE";
+    const TierIcon = isPaidTier ? Crown : Badge;
 
     useEffect(() => {
         if (!menuOpen) {
@@ -170,13 +175,18 @@ const WorkspaceAccountMenu = ({
                         <span className="truncate text-body font-semibold text-ink">
                             {displayName}
                         </span>
-                        {userInfo?.role ? (
-                            <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-micro font-medium uppercase text-brand-fg">
-                                {userInfo.role}
-                            </span>
-                        ) : null}
+                        <span
+                            title={t("workspace.accountMenu.subscriptionTier")}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-brand-soft/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brand-fg"
+                        >
+                            <TierIcon
+                                className={`h-2.5 w-2.5 ${isPaidTier ? "text-brand" : "text-ink-muted"}`}
+                                aria-hidden="true"
+                            />
+                            {tier}
+                        </span>
                     </span>
-                    <span className="block truncate text-micro text-ink-muted">
+                    <span className="mt-0.5 block truncate text-micro text-ink-muted">
                         {userInfo?.email || userInfo?.username || "—"}
                     </span>
                 </span>
@@ -186,45 +196,26 @@ const WorkspaceAccountMenu = ({
                 />
             </button>
 
-            <div className="my-2 grid grid-cols-2 gap-1.5 px-0.5">
+            <div className="my-1.5 px-0.5">
                 <button
                     type="button"
                     onClick={() => {
                         setMenuOpen(false);
                         onOpenSettings("subscription");
                     }}
-                    className="group/stat rounded-xl border border-border-subtle bg-surface/70 px-3 py-2 text-left transition-all duration-150 hover:border-border-strong hover:bg-surface-hover active:scale-[0.98]"
+                    className="group/points flex w-full items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface/60 px-3 py-2 text-left transition-all duration-150 hover:border-border-strong hover:bg-surface-hover active:scale-[0.985]"
                 >
-                    <span className="flex items-center gap-1 text-micro text-ink-muted">
-                        <Sparkles
-                            className="h-3 w-3 text-brand"
-                            aria-hidden="true"
-                        />
-                        <span className="truncate">
-                            {t("workspace.accountMenu.subscriptionTier")}
+                    <span className="text-caption font-medium text-ink-muted">
+                        {t("workspace.points")}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                        <span className="text-body font-semibold tabular-nums text-ink">
+                            {points ? formatPoints(points.balance) : "—"}
                         </span>
-                    </span>
-                    <span className="mt-1 block truncate text-caption font-semibold text-ink">
-                        {tier}
-                    </span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => {
-                        setMenuOpen(false);
-                        onOpenSettings("subscription");
-                    }}
-                    className="group/stat rounded-xl border border-border-subtle bg-surface/70 px-3 py-2 text-left transition-all duration-150 hover:border-border-strong hover:bg-surface-hover active:scale-[0.98]"
-                >
-                    <span className="flex items-center gap-1 text-micro text-ink-muted">
-                        <Coins
-                            className="h-3 w-3 text-ink-muted"
+                        <ChevronRight
+                            className="h-3.5 w-3.5 shrink-0 text-ink-faint transition-transform duration-150 group-hover/points:translate-x-0.5 group-hover/points:text-ink"
                             aria-hidden="true"
                         />
-                        <span className="truncate">{t("workspace.points")}</span>
-                    </span>
-                    <span className="mt-1 block truncate text-caption font-semibold tabular-nums text-ink">
-                        {points ? formatPoints(points.balance) : "—"}
                     </span>
                 </button>
             </div>
@@ -246,7 +237,7 @@ const WorkspaceAccountMenu = ({
                                 setMenuOpen(false);
                                 item.onSelect();
                             }}
-                            className="relative flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-caption font-medium text-ink-secondary transition-colors duration-150 hover:text-ink active:scale-[0.99]"
+                            className="group/item relative flex min-h-9 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-caption font-medium text-ink-secondary transition-colors duration-150 hover:text-ink active:scale-[0.99]"
                         >
                             {hovered ? (
                                 <motion.span
@@ -260,11 +251,17 @@ const WorkspaceAccountMenu = ({
                                     className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
                                 />
                             ) : null}
-                            <Icon
-                                className="relative z-10 h-4 w-4 text-ink-muted"
+                            <span className="relative z-10 flex items-center gap-2.5">
+                                <Icon
+                                    className="h-4 w-4 text-ink-muted transition-colors duration-150 group-hover/item:text-ink"
+                                    aria-hidden="true"
+                                />
+                                <span>{item.label}</span>
+                            </span>
+                            <ChevronRight
+                                className="relative z-10 h-3.5 w-3.5 shrink-0 text-ink-faint opacity-0 transition-all duration-150 group-hover/item:translate-x-0.5 group-hover/item:opacity-100"
                                 aria-hidden="true"
                             />
-                            <span className="relative z-10">{item.label}</span>
                         </button>
                     );
                 })}

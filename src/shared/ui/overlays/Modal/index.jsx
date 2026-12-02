@@ -190,7 +190,7 @@ const Modal = ({
         WebkitFontSmoothing: "antialiased",
     };
 
-    const dialogCls = `relative flex w-full ${width} flex-col overflow-hidden rounded-dialog border border-border bg-surface-elevated shadow-dialog antialiased outline-none ${className}`;
+    const dialogCls = `relative flex w-full ${width} flex-col overflow-hidden rounded-dialog border border-border-subtle bg-surface-elevated shadow-dialog antialiased outline-none ${className}`;
 
     if (skipMotion) {
         return createPortal(

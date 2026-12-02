@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SlidersHorizontal } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
 import DataTable from "@shared/ui/data-display/DataTable";
@@ -77,7 +77,7 @@ export default function AdminMailPage() {
     };
 
     if (!settings.data && settings.loading)
-        return <LoadingSpinner fullScreen />;
+        return <PageSkeleton variant="form" />;
 
     const columns = [
         {

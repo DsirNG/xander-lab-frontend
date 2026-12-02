@@ -34,6 +34,7 @@ import WorkspaceAgentConversationMessage, {
 import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
 import AgentPresentationDialog from "../components/AgentPresentationDialog";
+import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
@@ -48,7 +49,7 @@ import {
 const EMPTY_ITEMS = [];
 
 const WorkspaceAgentChatContent = () => {
-    const { image } = useAgentImagePreview();
+    const { image, file } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -82,9 +83,11 @@ const WorkspaceAgentChatContent = () => {
 
     const {
         attachments,
+        attachmentItems,
         uploadingAttachments,
         handleFilesSelected,
         handleRemoveAttachment,
+        handleRetryAttachment,
         clearAttachments,
     } = useAgentAttachments({ t, toast });
 
@@ -441,11 +444,7 @@ const WorkspaceAgentChatContent = () => {
         <div
             className="relative flex h-full w-full min-w-0 overflow-hidden bg-surface"
             onDragOver={(event) => {
-                if (
-                    uploadingAttachments ||
-                    !event.dataTransfer.types.includes("Files")
-                )
-                    return;
+                if (!event.dataTransfer.types.includes("Files")) return;
                 event.preventDefault();
                 setDraggingFile(true);
             }}
@@ -456,8 +455,7 @@ const WorkspaceAgentChatContent = () => {
             onDrop={(event) => {
                 event.preventDefault();
                 setDraggingFile(false);
-                if (!uploadingAttachments)
-                    handleFilesSelected(Array.from(event.dataTransfer.files));
+                handleFilesSelected(Array.from(event.dataTransfer.files));
             }}
         >
             {/* Main Chat Content Area */}
@@ -517,22 +515,6 @@ const WorkspaceAgentChatContent = () => {
                     </header>
                 ) : null}
 
-                {contextFiles.length && workspaceView === "chat" ? (
-                    <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border-subtle px-5 py-2 sm:px-8">
-                        {contextFiles.map((file) => (
-                            <button
-                                key={file.url}
-                                type="button"
-                                onClick={() => setFilePreview(file)}
-                                className="flex max-w-56 shrink-0 items-center gap-2 rounded-menu-item border border-border-subtle bg-surface px-3 py-1.5 text-caption text-ink-secondary transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover hover:text-ink"
-                            >
-                                <FileText className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                                <span className="truncate">{file.name}</span>
-                            </button>
-                        ))}
-                    </div>
-                ) : null}
-
                 {["writing", "documents", "memory"].includes(workspaceView) ? (
                     <>
                         <WorkspaceAgentLibraryView
@@ -560,10 +542,11 @@ const WorkspaceAgentChatContent = () => {
                             }
                         />
                         <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
-                            <div className="mx-auto w-full max-w-3xl">
+                            <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
                                     input={input}
                                     attachments={attachments}
+                                    attachmentItems={attachmentItems}
                                     locked={locked}
                                     uploadingAttachments={uploadingAttachments}
                                     canSend={canSend}
@@ -574,6 +557,7 @@ const WorkspaceAgentChatContent = () => {
                                     onInputChange={setInput}
                                     onFilesSelected={handleFilesSelected}
                                     onRemoveAttachment={handleRemoveAttachment}
+                                    onRetryAttachment={handleRetryAttachment}
                                     onSubmit={handleSubmit}
                                     onCancel={cancelTurn}
                                     deepThinking={deepThinking}
@@ -598,6 +582,7 @@ const WorkspaceAgentChatContent = () => {
                         displayName={displayName}
                         input={input}
                         attachments={attachments}
+                        attachmentItems={attachmentItems}
                         locked={locked}
                         uploadingAttachments={uploadingAttachments}
                         canSend={canSend}
@@ -608,6 +593,7 @@ const WorkspaceAgentChatContent = () => {
                         onInputChange={setInput}
                         onFilesSelected={handleFilesSelected}
                         onRemoveAttachment={handleRemoveAttachment}
+                        onRetryAttachment={handleRetryAttachment}
                         onSubmit={handleSubmit}
                         onCancel={cancelTurn}
                         deepThinking={deepThinking}
@@ -665,10 +651,11 @@ const WorkspaceAgentChatContent = () => {
 
                         {/* Bottom Input Bar for Active Chat */}
                         <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
-                            <div className="mx-auto w-full max-w-3xl">
+                            <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
                                     input={input}
                                     attachments={attachments}
+                                    attachmentItems={attachmentItems}
                                     locked={locked}
                                     uploadingAttachments={uploadingAttachments}
                                     canSend={canSend}
@@ -679,6 +666,7 @@ const WorkspaceAgentChatContent = () => {
                                     onInputChange={setInput}
                                     onFilesSelected={handleFilesSelected}
                                     onRemoveAttachment={handleRemoveAttachment}
+                                    onRetryAttachment={handleRetryAttachment}
                                     onSubmit={handleSubmit}
                                     onCancel={cancelTurn}
                                     deepThinking={deepThinking}
@@ -697,9 +685,9 @@ const WorkspaceAgentChatContent = () => {
                     </>
                 )}
             </main>
-            {image ? <AgentImagePreviewPanel /> : <AgentPresentationDialog />}
+            {file ? <AgentDocumentPreviewPanel key={file.url} file={file} /> : image ? <AgentImagePreviewPanel /> : <AgentPresentationDialog />}
             <AnimatePresence>
-                {blogTaskId && !image && !searchParams.has("presentation") ? (
+                {blogTaskId && !image && !file && !searchParams.has("presentation") ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}

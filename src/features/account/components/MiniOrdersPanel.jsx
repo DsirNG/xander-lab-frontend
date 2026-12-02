@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthSession } from "@features/auth";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import { miniPaymentService } from "../services/miniPaymentService";
 import { countdown, money, orderState, utcTime } from "../utils/miniPayment";
@@ -122,7 +122,7 @@ function OrdersContent({ refresh }) {
         } finally { lock.current = false; if (!controller.signal.aborted) setBusy(null); }
     };
     const date = (value) => Number.isFinite(utcTime(value)) ? new Date(utcTime(value)).toLocaleString(i18n.language) : "—";
-    if (!records && !error) return <LoadingSpinner fullScreen />;
+    if (!records && !error) return <PageSkeleton variant="list" compact />;
     return (
         <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3"><div className="text-title text-ink">{t("webAccount.orders")}</div><Button variant="ghost" size="sm" loading={loading} disabled={Boolean(busy)} onClick={() => load()} className="rounded-full">{t("webAccount.refresh")}</Button></div>

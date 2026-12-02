@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyRound, Pencil, Plus, Server, Trash2 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
@@ -122,7 +122,7 @@ const AdminModelProvidersPage = () => {
             .toLowerCase()
             .includes(search.toLowerCase()),
     );
-    if (loading) return <LoadingSpinner fullScreen />;
+    if (loading) return <PageSkeleton variant="table" />;
 
     return (
         <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">

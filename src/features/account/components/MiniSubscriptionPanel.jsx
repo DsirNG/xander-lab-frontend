@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthSession } from "@features/auth";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { miniPaymentService } from "../services/miniPaymentService";
 import { pointsService, formatPoints } from "../services/pointsService";
 import { activeTier, canBuyTier, money } from "../utils/miniPayment";
@@ -34,7 +34,7 @@ function SubscriptionContent({ userInfo, refresh }) {
     useEffect(() => { void load(); return () => request.current?.abort(); }, [load]);
     const onPaid = useCallback(async () => { await Promise.all([load(), refresh()]); }, [load, refresh]);
     const tier = activeTier(userInfo?.tier, userInfo?.tierExpiresAt);
-    if (!data && !error) return <LoadingSpinner fullScreen />;
+    if (!data && !error) return <PageSkeleton variant="cards" compact />;
     if (!data) return <div role="alert" className="space-y-3"><div>{t("webAccount.loadFailed")}</div><Button loading={loading} onClick={load}>{t("webAccount.retry")}</Button></div>;
     return (
         <section className="space-y-5">

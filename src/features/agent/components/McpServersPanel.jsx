@@ -106,7 +106,9 @@ const McpServersPanel = ({ service, variant = "user" }) => {
             .catch((error) => {
                 if (active) {
                     toast.error(
-                        error?.message || t("blog.agentMcp.oauthFailed"),
+                        error?.status === 404
+                            ? t("workspace.pluginsPage.oauthUnavailable")
+                            : error?.message || t("blog.agentMcp.oauthFailed"),
                     );
                 }
             })
@@ -134,9 +136,11 @@ const McpServersPanel = ({ service, variant = "user" }) => {
             window.location.assign(result.authorizationUrl);
         } catch (error) {
             toast.error(
-                error?.response?.data?.message ||
-                    error.message ||
-                    t("blog.agentMcp.oauthFailed"),
+                error?.status === 404
+                    ? t("workspace.pluginsPage.oauthUnavailable")
+                    : error?.response?.data?.message ||
+                          error.message ||
+                          t("blog.agentMcp.oauthFailed"),
             );
             setOauthBusy(false);
         }
@@ -337,7 +341,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
 
     return (
         <div
-            className={`flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden ${isAdmin ? "" : "mx-auto max-w-5xl p-4 py-short-tight sm:p-6"}`}
+            className={`flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden ${isAdmin ? "" : "mx-auto max-w-7xl p-4 py-short-tight sm:p-6 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12"}`}
         >
             <div
                 className={

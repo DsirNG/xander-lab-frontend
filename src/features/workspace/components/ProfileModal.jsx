@@ -2,9 +2,10 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
+    Badge,
     Check,
-    Coins,
     CreditCard,
+    Crown,
     Monitor,
     Moon,
     Plug,
@@ -12,7 +13,6 @@ import {
     Share2,
     Shield,
     SlidersHorizontal,
-    Sparkles,
     Sun,
     SunMoon,
     UserRound,
@@ -33,7 +33,7 @@ import {
     formatPoints,
     getPointsOverview,
 } from "@features/account";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
 const TABS = [
     { id: "account", icon: UserRound },
@@ -94,14 +94,14 @@ const ThemePreview = ({ mode }) => {
         return (
             <div
                 aria-hidden="true"
-                className="h-20 w-full overflow-hidden rounded-xl border border-black/10"
+                className="h-20 w-full overflow-hidden rounded-xl border border-black/[0.07]"
             >
                 <SpatialCanvasPreview
                     surface="bg-[#fafafa]"
                     island="bg-white shadow-2xs"
                     pill="bg-[#171717]"
                     text="bg-black/15"
-                    border="border-black/10"
+                    border="border-black/[0.07]"
                 />
             </div>
         );
@@ -111,14 +111,14 @@ const ThemePreview = ({ mode }) => {
         return (
             <div
                 aria-hidden="true"
-                className="h-20 w-full overflow-hidden rounded-xl border border-white/12"
+                className="h-20 w-full overflow-hidden rounded-xl border border-white/[0.08]"
             >
                 <SpatialCanvasPreview
-                    surface="bg-[#0d0d0d]"
-                    island="bg-[#171717]"
+                    surface="bg-[#0a0a0a]"
+                    island="bg-[#161616]"
                     pill="bg-[#ededed]"
-                    text="bg-white/18"
-                    border="border-white/12"
+                    text="bg-white/15"
+                    border="border-white/[0.08]"
                 />
             </div>
         );
@@ -127,21 +127,21 @@ const ThemePreview = ({ mode }) => {
     return (
         <div
             aria-hidden="true"
-            className="grid h-20 w-full grid-cols-2 overflow-hidden rounded-xl border border-border"
+            className="grid h-20 w-full grid-cols-2 overflow-hidden rounded-xl border border-border-subtle"
         >
             <SpatialCanvasPreview
                 surface="bg-[#fafafa]"
                 island="bg-white"
                 pill="bg-[#171717]"
                 text="bg-black/15"
-                border="border-black/10"
+                border="border-black/[0.07]"
             />
             <SpatialCanvasPreview
-                surface="bg-[#0d0d0d]"
-                island="bg-[#171717]"
+                surface="bg-[#0a0a0a]"
+                island="bg-[#161616]"
                 pill="bg-[#ededed]"
-                text="bg-white/18"
-                border="border-white/12"
+                text="bg-white/15"
+                border="border-white/[0.08]"
             />
         </div>
     );
@@ -210,9 +210,12 @@ const ProfileModal = ({
     };
 
     const handleDockKeyDown = (event, index) => {
-        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        const isNext =
+            event.key === "ArrowDown" || event.key === "ArrowRight";
+        const isPrev = event.key === "ArrowUp" || event.key === "ArrowLeft";
+        if (!isNext && !isPrev) return;
         event.preventDefault();
-        const delta = event.key === "ArrowRight" ? 1 : -1;
+        const delta = isNext ? 1 : -1;
         const nextIdx = (index + delta + TABS.length) % TABS.length;
         selectTab(TABS[nextIdx].id);
     };
@@ -221,18 +224,22 @@ const ProfileModal = ({
         userInfo?.nickname || userInfo?.username || t("profile.title");
     const avatarText = displayName.slice(0, 2).toUpperCase();
     const tier = userInfo?.tier || t("blog.agentChat.tierFree", "FREE");
+    const isPaidTier =
+        Boolean(userInfo?.tier) &&
+        String(userInfo.tier).toUpperCase() !== "FREE";
+    const TierIcon = isPaidTier ? Crown : Badge;
 
     const renderActivePanel = () => {
         if (activeTab === "subscription") {
             return (
-                <Suspense fallback={<LoadingSpinner fullScreen />}>
+                <Suspense fallback={<PageSkeleton variant="cards" compact />}>
                     <MiniSubscriptionPanel />
                 </Suspense>
             );
         }
         if (activeTab === "orders") {
             return (
-                <Suspense fallback={<LoadingSpinner fullScreen />}>
+                <Suspense fallback={<PageSkeleton variant="list" compact />}>
                     <MiniOrdersPanel />
                 </Suspense>
             );
@@ -240,7 +247,13 @@ const ProfileModal = ({
         if (activeTab === "account") return <AccountInfoPanel />;
         if (activeTab === "security") return <PasswordSettingsPanel />;
         if (activeTab === "mcp") return <McpAuthorizationPanel />;
-        if (activeTab === "platforms") return <PlatformConnectionsPanel />;
+        if (activeTab === "platforms") {
+            return (
+                <Suspense fallback={<PageSkeleton variant="cards" compact />}>
+                    <PlatformConnectionsPanel />
+                </Suspense>
+            );
+        }
         if (activeTab === "preferences") return <LanguagePreferencesPanel />;
         if (activeTab === "appearance") {
             return (
@@ -270,7 +283,9 @@ const ProfileModal = ({
                                     key={id}
                                     type="button"
                                     aria-pressed={selected}
-                                    onClick={() => onThemeModeChange?.(id)}
+                                    onClick={(event) =>
+                                        onThemeModeChange?.(id, event)
+                                    }
                                     className={`group relative flex flex-col gap-3 rounded-card border p-3 text-left transition-all duration-150 active:scale-[0.985] ${
                                         selected
                                             ? "border-brand bg-brand-soft/60 text-ink shadow-subtle"
@@ -330,8 +345,11 @@ const ProfileModal = ({
                                             key={preset.id}
                                             type="button"
                                             aria-pressed={selected}
-                                            onClick={() =>
-                                                onAccentColorChange(preset.id)
+                                            onClick={(event) =>
+                                                onAccentColorChange(
+                                                    preset.id,
+                                                    event,
+                                                )
                                             }
                                             className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-caption font-medium transition-all duration-150 active:scale-[0.97] ${
                                                 selected
@@ -352,7 +370,7 @@ const ProfileModal = ({
                                                             resolvedTheme ===
                                                                 "dark" &&
                                                             preset.id === "mono"
-                                                                ? "text-[#141414]"
+                                                                ? "text-[#0a0a0a]"
                                                                 : "text-white"
                                                         }`}
                                                     />
@@ -397,8 +415,8 @@ const ProfileModal = ({
             className="bg-canvas/95 backdrop-blur-2xl"
         >
             <div className="flex h-full min-h-0 flex-col">
-                {/* Spatial Identity Masthead + Quick Theme Bar */}
-                <div className="shrink-0 border-b border-border-subtle bg-surface/35 px-5 pb-3.5 pt-4 sm:px-7">
+                {/* Spatial Identity Masthead + Quick Theme Switcher */}
+                <div className="shrink-0 border-b border-border-subtle bg-surface/40 px-5 py-3.5 sm:px-6">
                     <div className="flex items-center justify-between gap-3">
                         <button
                             type="button"
@@ -421,8 +439,8 @@ const ProfileModal = ({
                                         {displayName}
                                     </span>
                                     <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-elevated px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
-                                        <Sparkles
-                                            className="h-2.5 w-2.5 text-brand"
+                                        <TierIcon
+                                            className={`h-2.5 w-2.5 ${isPaidTier ? "text-brand" : "text-ink-muted"}`}
                                             aria-hidden="true"
                                         />
                                         {tier}
@@ -441,14 +459,19 @@ const ProfileModal = ({
                                 <button
                                     type="button"
                                     onClick={() => selectTab("subscription")}
-                                    className="hidden h-8 items-center gap-1.5 rounded-full border border-border-subtle bg-surface-elevated px-3 text-micro font-semibold tabular-nums text-ink transition-all hover:border-border-strong hover:bg-surface-hover active:scale-[0.97] sm:inline-flex"
+                                    className="hidden h-8 items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 text-micro transition-all hover:border-border-strong hover:bg-surface-elevated active:scale-[0.97] sm:inline-flex"
                                     title={t("webAccount.subscription")}
                                 >
-                                    <Coins
-                                        className="h-3.5 w-3.5 text-brand"
+                                    <span className="text-ink-muted">
+                                        {t("workspace.points")}
+                                    </span>
+                                    <span
+                                        className="h-3 w-px bg-border-subtle"
                                         aria-hidden="true"
                                     />
-                                    <span>{formatPoints(points.balance)}</span>
+                                    <span className="font-semibold tabular-nums text-ink">
+                                        {formatPoints(points.balance)}
+                                    </span>
                                 </button>
                             ) : null}
 
@@ -456,7 +479,7 @@ const ProfileModal = ({
                                 <div
                                     role="group"
                                     aria-label={t("profile.appearance.title")}
-                                    className="hidden items-center gap-0.5 rounded-full border border-border-subtle bg-surface p-0.5 sm:flex"
+                                    className="relative hidden items-center gap-0.5 rounded-full border border-border-subtle bg-surface p-0.5 sm:flex"
                                 >
                                     {[
                                         { id: "light", icon: Sun },
@@ -464,27 +487,71 @@ const ProfileModal = ({
                                         { id: "system", icon: Monitor },
                                     ].map(({ id, icon: Icon }) => {
                                         const active = themeMode === id;
+                                        const label = t(
+                                            `profile.appearance.${id}`,
+                                        );
                                         return (
                                             <button
                                                 key={id}
                                                 type="button"
-                                                aria-label={t(
-                                                    `profile.appearance.${id}`,
-                                                )}
+                                                title={label}
+                                                aria-label={label}
                                                 aria-pressed={active}
-                                                onClick={() =>
-                                                    onThemeModeChange(id)
+                                                onClick={(event) =>
+                                                    onThemeModeChange(id, event)
                                                 }
-                                                className={`grid h-7 w-7 place-items-center rounded-full transition-colors ${
+                                                className={`relative grid h-7 w-7 place-items-center rounded-full transition-transform duration-150 active:scale-90 ${
                                                     active
-                                                        ? "bg-surface-elevated text-ink shadow-2xs ring-1 ring-border-subtle"
+                                                        ? "text-ink"
                                                         : "text-ink-muted hover:text-ink"
                                                 }`}
                                             >
-                                                <Icon
-                                                    className="h-3.5 w-3.5"
+                                                {active ? (
+                                                    <motion.span
+                                                        layoutId="profile-theme-switcher-pill"
+                                                        aria-hidden="true"
+                                                        transition={
+                                                            skipMotion
+                                                                ? { duration: 0 }
+                                                                : DOCK_SPRING
+                                                        }
+                                                        className="pointer-events-none absolute inset-0 rounded-full bg-surface-elevated shadow-subtle ring-1 ring-border-subtle"
+                                                    />
+                                                ) : null}
+                                                <motion.span
                                                     aria-hidden="true"
-                                                />
+                                                    animate={
+                                                        skipMotion
+                                                            ? undefined
+                                                            : active
+                                                              ? {
+                                                                    scale: 1,
+                                                                    rotate:
+                                                                        id ===
+                                                                        "light"
+                                                                            ? 18
+                                                                            : id ===
+                                                                                "dark"
+                                                                              ? -12
+                                                                              : 0,
+                                                                }
+                                                              : {
+                                                                    scale: 0.92,
+                                                                    rotate: 0,
+                                                                }
+                                                    }
+                                                    transition={DOCK_SPRING}
+                                                    className="relative z-10 grid place-items-center"
+                                                >
+                                                    <Icon
+                                                        className={`h-3.5 w-3.5 transition-colors duration-150 ${
+                                                            active
+                                                                ? "text-brand"
+                                                                : ""
+                                                        }`}
+                                                        aria-hidden="true"
+                                                    />
+                                                </motion.span>
                                             </button>
                                         );
                                     })}
@@ -501,14 +568,20 @@ const ProfileModal = ({
                             </button>
                         </div>
                     </div>
+                </div>
 
-                    {/* Floating Horizontal Spatial Pill Dock */}
-                    <div className="mt-3.5 flex items-center">
+                {/* Left-Right Studio Body: Vertical Navigation Rail + Content Stage */}
+                <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+                    <nav
+                        aria-label={t("workspace.settings")}
+                        className="shrink-0 border-b border-border-subtle bg-surface/25 p-2.5 md:w-52 md:border-b-0 md:border-r md:p-3"
+                    >
                         <div
                             role="tablist"
+                            aria-orientation="vertical"
                             aria-label={t("workspace.settings")}
                             onMouseLeave={() => setHoveredTab(null)}
-                            className="spatial-island flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                            className="flex flex-row gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:h-full md:flex-col md:gap-0.5 md:overflow-y-auto md:overflow-x-hidden custom-scrollbar"
                         >
                             {TABS.map((tab, index) => {
                                 const Icon = tab.icon;
@@ -528,7 +601,7 @@ const ProfileModal = ({
                                             handleDockKeyDown(event, index)
                                         }
                                         onClick={() => selectTab(tab.id)}
-                                        className={`relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors duration-150 active:scale-[0.97] ${
+                                        className={`relative flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-caption transition-colors duration-150 active:scale-[0.98] md:w-full ${
                                             active
                                                 ? "font-semibold text-ink"
                                                 : "font-medium text-ink-secondary hover:text-ink"
@@ -539,11 +612,11 @@ const ProfileModal = ({
                                                 layoutId="profile-studio-dock-hover"
                                                 aria-hidden="true"
                                                 transition={
-                                                    reduceMotion
+                                                    skipMotion
                                                         ? { duration: 0 }
                                                         : DOCK_SPRING
                                                 }
-                                                className="pointer-events-none absolute inset-0 rounded-full bg-surface-hover"
+                                                className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
                                             />
                                         ) : null}
 
@@ -552,16 +625,16 @@ const ProfileModal = ({
                                                 layoutId="profile-studio-dock-active"
                                                 aria-hidden="true"
                                                 transition={
-                                                    reduceMotion
+                                                    skipMotion
                                                         ? { duration: 0 }
                                                         : DOCK_SPRING
                                                 }
-                                                className="sidebar-pill-active pointer-events-none absolute inset-0 rounded-full bg-surface-muted"
+                                                className="sidebar-pill-active pointer-events-none absolute inset-0 rounded-xl bg-surface-muted"
                                             />
                                         ) : null}
 
                                         <Icon
-                                            className={`relative z-10 h-3.5 w-3.5 shrink-0 ${
+                                            className={`relative z-10 h-4 w-4 shrink-0 ${
                                                 active
                                                     ? "text-brand"
                                                     : "text-ink-muted"
@@ -575,43 +648,45 @@ const ProfileModal = ({
                                 );
                             })}
                         </div>
-                    </div>
-                </div>
+                    </nav>
 
-                {/* Directional Spatial Stage */}
-                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain custom-scrollbar px-5 py-6 sm:px-8">
-                    <div className="mx-auto w-full max-w-3xl">
-                        {skipMotion ? (
-                            renderActivePanel()
-                        ) : (
-                            <AnimatePresence
-                                mode="wait"
-                                initial={false}
-                                custom={direction}
-                            >
-                                <motion.div
-                                    key={activeTab}
+                    {/* Directional Spatial Stage */}
+                    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain custom-scrollbar px-5 py-6 sm:px-8">
+                        <div className="mx-auto w-full max-w-2xl">
+                            {skipMotion ? (
+                                renderActivePanel()
+                            ) : (
+                                <AnimatePresence
+                                    mode="wait"
+                                    initial={false}
                                     custom={direction}
-                                    initial={{
-                                        opacity: 0,
-                                        x: direction === 0 ? 0 : direction * 18,
-                                        y: direction === 0 ? 6 : 0,
-                                    }}
-                                    animate={{ opacity: 1, x: 0, y: 0 }}
-                                    exit={{
-                                        opacity: 0,
-                                        x:
-                                            direction === 0
-                                                ? 0
-                                                : direction * -12,
-                                        transition: { duration: 0.12 },
-                                    }}
-                                    transition={STAGE_SPRING}
                                 >
-                                    {renderActivePanel()}
-                                </motion.div>
-                            </AnimatePresence>
-                        )}
+                                    <motion.div
+                                        key={activeTab}
+                                        custom={direction}
+                                        initial={{
+                                            opacity: 0,
+                                            y:
+                                                direction === 0
+                                                    ? 6
+                                                    : direction * 12,
+                                        }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{
+                                            opacity: 0,
+                                            y:
+                                                direction === 0
+                                                    ? 0
+                                                    : direction * -8,
+                                            transition: { duration: 0.12 },
+                                        }}
+                                        transition={STAGE_SPRING}
+                                    >
+                                        {renderActivePanel()}
+                                    </motion.div>
+                                </AnimatePresence>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>

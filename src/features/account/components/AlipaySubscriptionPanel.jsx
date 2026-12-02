@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuthSession } from "@features/auth";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { useToast } from "@shared/hooks/useToast";
 import { alipayService } from "../services/alipayService";
 import {
@@ -73,7 +73,7 @@ export default function AlipaySubscriptionPanel() {
     };
 
     if (!catalog && !failed)
-        return <LoadingSpinner fullScreen text={t("alipay.loading")} />;
+        return <PageSkeleton variant="cards" compact text={t("alipay.loading")} />;
     if (failed)
         return (
             <div role="alert" className="space-y-3 rounded-card border border-danger/20 bg-danger-soft p-4 text-danger-fg">

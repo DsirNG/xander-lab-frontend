@@ -10,7 +10,7 @@ import {
     Zap,
 } from "lucide-react";
 import Pagination from "@shared/ui/navigation/Pagination";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Button from "@shared/ui/primitives/Button";
 import { PLAN_STATUS } from "../services/blogPlanService";
 import { useToast } from "@shared/hooks/useToast";
@@ -64,7 +64,7 @@ const BlogPlanDetail = () => {
         run.csdnErrorMessage ||
         run.juejinErrorMessage;
 
-    if (loading) return <LoadingSpinner fullScreen />;
+    if (loading) return <PageSkeleton variant="detail" />;
 
     if (notFound || !plan) {
         return (
@@ -85,7 +85,7 @@ const BlogPlanDetail = () => {
     }
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden px-4 pb-5 pt-2 sm:px-8">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
             {/* Top Spatial Navigation & Action Header */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4">
                 <div className="flex min-w-0 items-center gap-3">
@@ -258,9 +258,7 @@ const BlogPlanDetail = () => {
                     </div>
 
                     {runsLoading ? (
-                        <div className="flex justify-center py-12">
-                            <Loader2 className="h-5 w-5 animate-spin text-ink-faint" />
-                        </div>
+                        <PageSkeleton variant="table" compact />
                     ) : runs.length === 0 ? (
                         <div className="rounded-card border border-dashed border-border bg-surface/40 py-12 text-center text-caption text-ink-muted">
                             {t("blogPlans.noRuns")}

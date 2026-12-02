@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Modal from "@shared/ui/overlays/Modal";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import { miniPaymentService } from "../services/miniPaymentService";
 
 export default function MiniPaymentQrModal({ target, onClose, onPaid }) {
@@ -81,9 +80,18 @@ export default function MiniPaymentQrModal({ target, onClose, onPaid }) {
         };
     }, [productId, quantity, outTradeNo, attempt]);
     return (
-        <Modal isOpen onClose={onClose} title={t("webAccount.scanPay")} width="max-w-md" height={520}>
-            <div className="flex flex-col items-center gap-4 text-center">
-                {state === "loading" ? <LoadingSpinner text={t("webAccount.qrLoading")} /> : null}
+        <Modal isOpen onClose={onClose} title={t("webAccount.scanPay")} width="max-w-md" height={520} bodyScrollable={false}>
+            <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+                {state === "loading" ? (
+                    <div
+                        className="flex h-56 w-56 max-w-full flex-col items-center justify-center gap-3 rounded-card border border-border-subtle bg-surface/60 p-5"
+                        aria-busy="true"
+                        aria-label={t("webAccount.qrLoading")}
+                    >
+                        <div className="h-36 w-36 animate-pulse rounded-xl bg-ink-muted/10" />
+                        <div className="h-2.5 w-24 animate-pulse rounded-full bg-ink-muted/10 opacity-70" />
+                    </div>
+                ) : null}
                 {state === "waiting" && qr ? <img src={qr} alt={t("webAccount.scanPay")} className="h-56 w-56 max-w-full rounded-card bg-white p-3" /> : null}
                 <div role="status" className="text-body text-ink">{t(`webAccount.qrState.${state}`)}</div>
                 {state === "waiting" ? <div className="text-caption text-ink-muted">{t("webAccount.scanHint")}</div> : null}

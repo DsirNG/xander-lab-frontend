@@ -151,7 +151,7 @@ const BlogManagePanel = () => {
     const previewedPost = posts.find((item) => item.id === previewPostId) || null;
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
             {/* Spatial Header */}
             <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
                 <div className="min-w-0">

@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertCircle, Inbox } from "lucide-react";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Pagination from "@shared/ui/navigation/Pagination";
 import Button from "@shared/ui/primitives/Button";
 
@@ -50,20 +50,20 @@ const DataTable = ({
               : "";
     const stickyCellClass = (sticky) =>
         sticky === "right"
-            ? "sticky right-0 z-[1] bg-canvas transition-colors duration-150 group-hover:bg-surface-hover shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.10)]"
+            ? "sticky right-0 z-[1] bg-surface-elevated transition-colors duration-150 group-hover:bg-surface-hover shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.08)]"
             : sticky === "left"
-              ? "sticky left-0 z-[1] bg-canvas transition-colors duration-150 group-hover:bg-surface-hover shadow-[8px_0_12px_-10px_rgb(0_0_0/0.10)]"
+              ? "sticky left-0 z-[1] bg-surface-elevated transition-colors duration-150 group-hover:bg-surface-hover shadow-[8px_0_12px_-10px_rgb(0_0_0/0.08)]"
               : "";
 
     return (
         <section
-            className={`flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-canvas shadow-subtle ${className}`}
+            className={`isolate flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-elevated shadow-subtle ${className}`}
         >
             {header ? <div className="shrink-0">{header}</div> : null}
             <div className="min-h-[220px] min-w-0 flex-1 overflow-auto">
                 {loading ? (
                     <div className="flex min-h-[220px] items-center justify-center">
-                        <LoadingSpinner fullScreen={false} text={loadingText} />
+                        <PageSkeleton variant="table" compact text={loadingText} />
                     </div>
                 ) : error ? (
                     <div className="flex min-h-[220px] flex-col items-center justify-center px-6 text-center">
@@ -123,7 +123,7 @@ const DataTable = ({
                                 {columns.map((column) => (
                                     <th
                                         key={column.key}
-                                        className={`border-b border-border px-3 py-3 sm:px-4 ${alignClass(column.align)} ${stickyHeaderClass(column.sticky)} ${column.headerClassName || ""}`}
+                                        className={`border-b border-border-subtle px-3 py-3 sm:px-4 ${alignClass(column.align)} ${stickyHeaderClass(column.sticky)} ${column.headerClassName || ""}`}
                                     >
                                         {column.title}
                                     </th>

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Coins, CreditCard, KeyRound, Trash2 } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { pointsCardSlots, pointsCardsPayload } from "../utils/pointsProducts";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
@@ -194,7 +194,7 @@ const AdminWechatCredentialPage = () => {
             ),
         }));
 
-    if (loading) return <LoadingSpinner fullScreen />;
+    if (loading) return <PageSkeleton variant="form" />;
     if (!dataReady)
         return (
             <div className="space-y-4 p-6 text-body text-ink">

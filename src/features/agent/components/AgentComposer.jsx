@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { pasteAttachments } from "../utils/pasteAttachments";
 import {
+    AlertCircle,
     AtSign,
     Blocks,
     BookOpen,
@@ -11,6 +12,7 @@ import {
     Loader2,
     PenLine,
     Plus,
+    RotateCcw,
     ArrowUp,
     Square,
     Target,
@@ -43,33 +45,136 @@ const QUICK_ACTIONS = [
     },
 ];
 
-const AttachmentPreview = ({ attachment, onRemove }) => (
-    <div className="group relative">
-        {attachment.contentType.startsWith("image/") ? (
-            <img
-                src={attachment.url}
-                alt={attachment.name}
-                className="h-16 w-16 rounded-xl border border-border object-cover"
-            />
-        ) : (
-            <div className="flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-caption text-ink">
-                <FileText className="h-4 w-4 text-ink-muted" />
-                <span className="max-w-40 truncate">{attachment.name}</span>
-            </div>
-        )}
-        <button
-            type="button"
-            onClick={() => onRemove(attachment.url)}
-            className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors hover:bg-accent-700"
+const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
+    const status = attachment.status || "ready";
+    const identifier = attachment.clientId || attachment.url;
+    const isImage = Boolean(attachment.contentType?.startsWith("image/"));
+    const imageSrc = attachment.url || attachment.previewUrl;
+    const progress = Math.max(0, Math.min(100, Number(attachment.progress) || 0));
+
+    return (
+        <div
+            className="group relative"
+            data-attachment-status={status}
         >
-            <X className="h-3 w-3" />
-        </button>
-    </div>
-);
+            {status === "uploading" ? (
+                isImage ? (
+                    <div
+                        className="relative h-16 w-16 overflow-hidden rounded-xl border border-border bg-surface-muted"
+                        role="progressbar"
+                        aria-label={attachment.name}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={progress}
+                    >
+                        {imageSrc ? (
+                            <img
+                                src={imageSrc}
+                                alt={attachment.name}
+                                className="h-full w-full object-cover opacity-55"
+                            />
+                        ) : null}
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-canvas/45 text-ink">
+                            <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                            <span className="text-[10px] font-medium tabular-nums">
+                                {progress > 0
+                                    ? `${progress}%`
+                                    : t("blog.agentChat.attachmentUploading")}
+                            </span>
+                        </div>
+                        <div className="absolute inset-x-0 bottom-0 h-1 bg-border-subtle">
+                            <div
+                                className="h-full bg-accent transition-[width] duration-150"
+                                style={{ width: `${Math.max(progress, 8)}%` }}
+                            />
+                        </div>
+                    </div>
+                ) : (
+                    <div
+                        className="relative flex h-10 items-center gap-2 overflow-hidden rounded-xl border border-border bg-surface-muted/50 px-3 text-caption text-ink"
+                        role="progressbar"
+                        aria-label={attachment.name}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={progress}
+                    >
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
+                        <span className="max-w-36 truncate">
+                            {attachment.name}
+                        </span>
+                        <span className="shrink-0 text-micro font-medium tabular-nums text-ink-muted">
+                            {progress > 0
+                                ? `${progress}%`
+                                : t("blog.agentChat.attachmentUploading")}
+                        </span>
+                        <div className="absolute inset-x-0 bottom-0 h-0.5 bg-border-subtle">
+                            <div
+                                className="h-full bg-accent transition-[width] duration-150"
+                                style={{ width: `${Math.max(progress, 8)}%` }}
+                            />
+                        </div>
+                    </div>
+                )
+            ) : status === "error" ? (
+                <div className="flex h-10 items-center gap-2 rounded-xl border border-danger/45 bg-danger/5 px-3 text-caption text-danger">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span className="max-w-32 truncate text-ink">
+                        {attachment.name}
+                    </span>
+                    <span className="shrink-0 text-micro">
+                        {t("blog.agentChat.attachmentUploadFailedShort")}
+                    </span>
+                    {onRetry ? (
+                        <button
+                            type="button"
+                            onClick={() => onRetry(identifier)}
+                            aria-label={t(
+                                "blog.agentChat.retryAttachmentUpload",
+                            )}
+                            title={t("blog.agentChat.retryAttachmentUpload")}
+                            className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full text-danger transition-colors hover:bg-danger/10"
+                        >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                    ) : null}
+                </div>
+            ) : isImage ? (
+                <img
+                    src={attachment.url}
+                    alt={attachment.name}
+                    className="h-16 w-16 rounded-xl border border-border object-cover"
+                />
+            ) : (
+                <div className="flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-caption text-ink">
+                    <FileText className="h-4 w-4 text-ink-muted" />
+                    <span className="max-w-40 truncate">{attachment.name}</span>
+                </div>
+            )}
+            <button
+                type="button"
+                onClick={() => onRemove(identifier)}
+                aria-label={
+                    status === "uploading"
+                        ? t("blog.agentChat.cancelAttachmentUpload")
+                        : t("blog.agentChat.removeAttachment")
+                }
+                title={
+                    status === "uploading"
+                        ? t("blog.agentChat.cancelAttachmentUpload")
+                        : t("blog.agentChat.removeAttachment")
+                }
+                className="absolute -right-1.5 -top-1.5 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors hover:bg-accent-700"
+            >
+                <X className="h-3 w-3" />
+            </button>
+        </div>
+    );
+};
 
 const AgentComposer = ({
     input,
     attachments,
+    attachmentItems,
     locked,
     uploadingAttachments,
     canSend,
@@ -83,6 +188,7 @@ const AgentComposer = ({
     onInputChange,
     onFilesSelected,
     onRemoveAttachment,
+    onRetryAttachment,
     onSubmit,
     onCancel,
     onToggleDeepThinking,
@@ -91,6 +197,7 @@ const AgentComposer = ({
     quickActions = QUICK_ACTIONS,
     t,
 }) => {
+    const visibleAttachments = attachmentItems ?? attachments ?? [];
     const [addMenuOpen, setAddMenuOpen] = useState(false);
     const [mentionMenuOpen, setMentionMenuOpen] = useState(false);
     const [multiline, setMultiline] = useState(alwaysExpanded);
@@ -204,13 +311,15 @@ const AgentComposer = ({
                     multiline ? "min-h-[88px] p-2" : "min-h-[48px] p-1"
                 }`}
             >
-                {attachments.length > 0 ? (
+                {visibleAttachments.length > 0 ? (
                     <div className="flex flex-wrap gap-2 px-2 pb-2">
-                        {attachments.map((attachment) => (
+                        {visibleAttachments.map((attachment) => (
                             <AttachmentPreview
-                                key={attachment.url}
+                                key={attachment.clientId || attachment.url}
                                 attachment={attachment}
                                 onRemove={onRemoveAttachment}
+                                onRetry={onRetryAttachment}
+                                t={t}
                             />
                         ))}
                     </div>
@@ -293,17 +402,12 @@ const AgentComposer = ({
                                 setAddMenuOpen((open) => !open);
                                 setMentionMenuOpen(false);
                             }}
-                            disabled={uploadingAttachments}
                             className={`agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50 ${
                                 multiline ? "" : "order-1"
                             }`}
                             title={t("blog.agentChat.addAttachment", "添加")}
                         >
-                            {uploadingAttachments ? (
-                                <Loader2 className="h-5 w-5 animate-spin" />
-                            ) : (
-                                <Plus className="h-5 w-5" />
-                            )}
+                            <Plus className="h-5 w-5" />
                         </button>
 
                         {addMenuOpen ? (
@@ -504,6 +608,13 @@ const AgentComposer = ({
                                         isActive
                                             ? t("common.cancel")
                                             : t("blog.agentChat.send")
+                                    }
+                                    title={
+                                        uploadingAttachments
+                                            ? t(
+                                                  "blog.agentChat.attachmentUploadingWait",
+                                              )
+                                            : undefined
                                     }
                                     className={`agent-composer-submit grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-canvas shadow-subtle transition-colors duration-150 hover:bg-accent-700 disabled:opacity-35 ${
                                         multiline ? "" : "order-4"

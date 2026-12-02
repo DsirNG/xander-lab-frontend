@@ -16,6 +16,16 @@ export const FEATURE_KEYS = [
 ];
 
 export const adminService = {
+    getServiceRegistry: (config) => get("/api/admin/services/registry", undefined, config),
+    registerService: (payload, config) => post("/api/admin/services/registry", payload, config),
+    updateRegisteredService: (id, payload, config) => put(`/api/admin/services/registry/${encodeURIComponent(id)}`, payload, config),
+    removeRegisteredService: (id, revision, config) => del(`/api/admin/services/registry/${encodeURIComponent(id)}`, undefined, { ...config, data: { revision } }),
+    getServiceProbeHistory: (id, config) => get(`/api/admin/services/registry/${encodeURIComponent(id)}/history`, undefined, config),
+
+    documentServiceInfo: (config) => get("/api/admin/document-service/info", undefined, config),
+    testDocumentService: (format, config) => post(`/api/admin/document-service/test-${format}`, {}, { ...config, responseType: "arraybuffer", timeout: 120000, _retry: 0, _silent: true }),
+    conversationDiagnostics: ({ id, ...params }, config) =>
+        get(`/api/admin/agent-conversations/${encodeURIComponent(id)}`, params, config),
     getRuntimeSettings: ({ owner }, config) =>
         get(`/api/admin/runtime-settings/${owner}`, undefined, config),
     saveRuntimeSettings: (owner, payload, config) =>

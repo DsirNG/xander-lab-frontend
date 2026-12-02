@@ -13,6 +13,7 @@ import {
     UserRound,
 } from "lucide-react";
 import Modal from "@shared/ui/overlays/Modal";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import AccountInfoPanel from "./AccountInfoPanel";
 import McpAuthorizationPanel from "./McpAuthorizationPanel";
 import PasswordSettingsPanel from "./PasswordSettingsPanel";
@@ -96,13 +97,15 @@ const ProfileModal = ({ open, onClose, initialTab = "account" }) => {
                     {activeTab === "account" ? (
                         <AccountInfoPanel />
                     ) : activeTab === "subscription" ? (
-                        <Suspense fallback={null}><MiniSubscriptionPanel /></Suspense>
+                        <Suspense fallback={<PageSkeleton variant="cards" compact />}><MiniSubscriptionPanel /></Suspense>
                     ) : activeTab === "security" ? (
                         <PasswordSettingsPanel />
                     ) : activeTab === "mcp" ? (
                         <McpAuthorizationPanel />
                     ) : activeTab === "platforms" ? (
-                        <PlatformConnectionsPanel />
+                        <Suspense fallback={<PageSkeleton variant="cards" compact />}>
+                            <PlatformConnectionsPanel />
+                        </Suspense>
                     ) : activeTab === "preferences" ? (
                         <LanguagePreferencesPanel />
                     ) : (

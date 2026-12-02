@@ -9,7 +9,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { adminService } from "../services/adminService";
@@ -100,7 +100,7 @@ export default function AdminAgentWebSearchPage() {
         }
     };
 
-    if (loading) return <LoadingSpinner fullScreen />;
+    if (loading) return <PageSkeleton variant="form" />;
     return (
         <div className="flex h-full min-h-0 min-w-0 flex-col">
             <OperationsHeader
