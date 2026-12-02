@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Blocks,
+    Brain,
     Check,
     CircleCheck,
     CircleX,
-    Loader2,
     Pencil,
     PlugZap,
     Plus,
@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { agentPluginService } from "@features/agent";
 import Button from "@shared/ui/primitives/Button";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Drawer from "@shared/ui/overlays/Drawer";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
@@ -32,9 +33,25 @@ const emptyForm = {
     enabled: true,
 };
 
-const getPluginRows = (skills, servers) => [
+const emptyMemoryForm = {
+    memoryKey: "",
+    kind: "PREFERENCE",
+    content: "",
+    tags: "",
+};
+
+const MEMORY_KIND_I18N = {
+    PROFILE: "workspace.pluginsPage.kindProfile",
+    PREFERENCE: "workspace.pluginsPage.kindPreference",
+    LESSON: "workspace.pluginsPage.kindLesson",
+    FACT: "workspace.pluginsPage.kindFact",
+    PROJECT: "workspace.pluginsPage.kindProject",
+};
+
+const getPluginRows = (skills, servers, memories) => [
     ...skills.map((skill) => ({
         id: `skill:${skill.id ?? skill.skillKey}`,
+        rawId: skill.id,
         name: skill.name || skill.skillKey,
         key: skill.skillKey,
         description: skill.description || "",
@@ -43,12 +60,24 @@ const getPluginRows = (skills, servers) => [
     })),
     ...servers.map((server) => ({
         id: `mcp:${server.id ?? server.serverKey}`,
+        rawId: server.id,
         name: server.displayName || server.serverKey,
         key: server.serverKey,
         description: server.lastError || `${server.tools?.length || 0} tools`,
         type: "mcp",
         status: server.lastStatus,
         icon: Server,
+    })),
+    ...memories.map((memory) => ({
+        id: `memory:${memory.memoryKey}`,
+        rawId: memory.id,
+        name: memory.memoryKey,
+        key: memory.memoryKey,
+        kind: memory.kind || "FACT",
+        tags: memory.tags || "",
+        description: memory.content || "",
+        type: "memory",
+        icon: Brain,
     })),
 ];
 
@@ -57,6 +86,7 @@ const WorkspacePluginsPage = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [skills, setSkills] = useState([]);
     const [servers, setServers] = useState([]);
+    const [memories, setMemories] = useState([]);
     const [query, setQuery] = useState("");
     const [activeTab, setActiveTab] = useState("all");
     const [loading, setLoading] = useState(true);
@@ -64,6 +94,9 @@ const WorkspacePluginsPage = () => {
     const [formOpen, setFormOpen] = useState(false);
     const [form, setForm] = useState(emptyForm);
     const [editingServer, setEditingServer] = useState(null);
+    const [memoryFormOpen, setMemoryFormOpen] = useState(false);
+    const [memoryForm, setMemoryForm] = useState(emptyMemoryForm);
+    const [editingMemory, setEditingMemory] = useState(null);
     const [pendingRemove, setPendingRemove] = useState(null);
     const [removing, setRemoving] = useState(false);
     const [error, setError] = useState("");
@@ -74,10 +107,12 @@ const WorkspacePluginsPage = () => {
         const requestId = ++loadRequestRef.current;
         setLoading(true);
         setError("");
-        const [skillsResult, serversResult] = await Promise.allSettled([
-            agentPluginService.listSkills(),
-            agentPluginService.listMcpServers(),
-        ]);
+        const [skillsResult, serversResult, memoriesResult] =
+            await Promise.allSettled([
+                agentPluginService.listSkills(),
+                agentPluginService.listMcpServers(),
+                agentPluginService.listMemories(),
+            ]);
         if (requestId !== loadRequestRef.current) return;
         if (skillsResult.status === "fulfilled") {
             setSkills(
@@ -89,17 +124,23 @@ const WorkspacePluginsPage = () => {
                 Array.isArray(serversResult.value) ? serversResult.value : [],
             );
         }
+        if (memoriesResult.status === "fulfilled") {
+            setMemories(
+                Array.isArray(memoriesResult.value) ? memoriesResult.value : [],
+            );
+        }
         const failures = [
             skillsResult.status === "rejected"
                 ? skillsResult.reason?.message ||
-                  t("workspace.pluginsPage.skillsLoadFailed", "技能加载失败")
+                  t("workspace.pluginsPage.skillsLoadFailed")
                 : null,
             serversResult.status === "rejected"
                 ? serversResult.reason?.message ||
-                  t(
-                      "workspace.pluginsPage.serversLoadFailed",
-                      "MCP 服务加载失败",
-                  )
+                  t("workspace.pluginsPage.serversLoadFailed")
+                : null,
+            memoriesResult.status === "rejected"
+                ? memoriesResult.reason?.message ||
+                  t("workspace.pluginsPage.memoriesLoadFailed")
                 : null,
         ].filter(Boolean);
         if (failures.length) setError(failures.join("；"));
@@ -140,34 +181,21 @@ const WorkspacePluginsPage = () => {
                             );
                         } else {
                             setError(
-                                t(
-                                    "workspace.pluginsPage.oauthUnavailable",
-                                    "当前 API 未提供 MCP OAuth 授权接口，请使用静态请求头或部署 OAuth 接口。",
-                                ),
+                                t("workspace.pluginsPage.oauthUnavailable"),
                             );
                         }
                     } catch (oauthStartError) {
                         setError(
                             oauthStartError.status === 404
-                                ? t(
-                                      "workspace.pluginsPage.oauthUnavailable",
-                                      "当前 API 未提供 MCP OAuth 授权接口，请使用静态请求头或部署 OAuth 接口。",
-                                  )
+                                ? t("workspace.pluginsPage.oauthUnavailable")
                                 : oauthStartError.message ||
-                                      t(
-                                          "workspace.pluginsPage.oauthFailed",
-                                          "MCP OAuth 授权失败，请重试",
-                                      ),
+                                      t("workspace.pluginsPage.oauthFailed"),
                         );
                     }
                 }
             } catch (probeError) {
                 setError(
-                    probeError.message ||
-                        t(
-                            "workspace.pluginsPage.testFailed",
-                            "MCP 连接测试失败，请重试",
-                        ),
+                    probeError.message || t("workspace.pluginsPage.testFailed"),
                 );
             } finally {
                 setTestingId(null);
@@ -211,15 +239,9 @@ const WorkspacePluginsPage = () => {
                 clearOAuthParams();
                 setError(
                     oauthError.status === 404
-                        ? t(
-                              "workspace.pluginsPage.oauthUnavailable",
-                              "当前 API 未提供 MCP OAuth 授权接口，请使用静态请求头或部署 OAuth 接口。",
-                          )
+                        ? t("workspace.pluginsPage.oauthUnavailable")
                         : oauthError.message ||
-                              t(
-                                  "workspace.pluginsPage.oauthFailed",
-                                  "MCP OAuth 授权失败，请重试",
-                              ),
+                              t("workspace.pluginsPage.oauthFailed"),
                 );
             });
         return () => {
@@ -228,8 +250,8 @@ const WorkspacePluginsPage = () => {
     }, [probeServer, searchParams, setSearchParams, t]);
 
     const allRows = useMemo(
-        () => getPluginRows(skills, servers),
-        [servers, skills],
+        () => getPluginRows(skills, servers, memories),
+        [memories, servers, skills],
     );
 
     const rows = useMemo(
@@ -238,7 +260,7 @@ const WorkspacePluginsPage = () => {
                 const matchesTab =
                     activeTab === "all" || plugin.type === activeTab;
                 const text =
-                    `${plugin.name} ${plugin.key} ${plugin.description}`.toLowerCase();
+                    `${plugin.name} ${plugin.key} ${plugin.description} ${plugin.tags || ""}`.toLowerCase();
                 return matchesTab && text.includes(query.trim().toLowerCase());
             }),
         [activeTab, allRows, query],
@@ -262,12 +284,7 @@ const WorkspacePluginsPage = () => {
                     Array.isArray(headers) ||
                     typeof headers !== "object"
                 ) {
-                    throw new Error(
-                        t(
-                            "workspace.pluginsPage.headersInvalid",
-                            "请求头必须是 JSON 对象",
-                        ),
-                    );
+                    throw new Error(t("workspace.pluginsPage.headersInvalid"));
                 }
                 payload.headers = headers;
             }
@@ -291,6 +308,39 @@ const WorkspacePluginsPage = () => {
         }
     };
 
+    const submitMemory = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        setError("");
+        try {
+            const payload = {
+                memoryKey: memoryForm.memoryKey.trim(),
+                kind: memoryForm.kind,
+                content: memoryForm.content.trim(),
+                tags: memoryForm.tags.trim(),
+            };
+            if (editingMemory) {
+                await agentPluginService.updateMemory(
+                    editingMemory.memoryKey,
+                    payload,
+                );
+            } else {
+                await agentPluginService.createMemory(payload);
+            }
+            setMemoryForm(emptyMemoryForm);
+            setMemoryFormOpen(false);
+            setEditingMemory(null);
+            await loadPlugins();
+        } catch (submitError) {
+            setError(
+                submitError.message ||
+                    t("workspace.pluginsPage.memorySaveFailed"),
+            );
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const openEditForm = (server) => {
         setEditingServer(server);
         setForm({
@@ -304,6 +354,18 @@ const WorkspacePluginsPage = () => {
         setError("");
     };
 
+    const openEditMemory = (memory) => {
+        setEditingMemory(memory);
+        setMemoryForm({
+            memoryKey: memory.memoryKey || "",
+            kind: memory.kind || "FACT",
+            content: memory.content || "",
+            tags: memory.tags || "",
+        });
+        setMemoryFormOpen(true);
+        setError("");
+    };
+
     const closeForm = () => {
         if (saving) return;
         setFormOpen(false);
@@ -311,11 +373,24 @@ const WorkspacePluginsPage = () => {
         setForm(emptyForm);
     };
 
-    const confirmRemoveServer = async () => {
+    const closeMemoryForm = () => {
+        if (saving) return;
+        setMemoryFormOpen(false);
+        setEditingMemory(null);
+        setMemoryForm(emptyMemoryForm);
+    };
+
+    const confirmRemoveItem = async () => {
         if (!pendingRemove || removing) return;
         setRemoving(true);
         try {
-            await agentPluginService.deleteMcpServer(pendingRemove.id);
+            if (pendingRemove.removeType === "memory") {
+                await agentPluginService.deleteMemory(pendingRemove.memoryKey);
+            } else if (pendingRemove.removeType === "skill") {
+                await agentPluginService.archiveSkill(pendingRemove.id);
+            } else {
+                await agentPluginService.deleteMcpServer(pendingRemove.id);
+            }
             setPendingRemove(null);
             await loadPlugins();
         } catch (removeError) {
@@ -328,8 +403,15 @@ const WorkspacePluginsPage = () => {
         }
     };
 
+    const removeConfirmMessage =
+        pendingRemove?.removeType === "memory"
+            ? t("workspace.pluginsPage.removeMemoryConfirm")
+            : pendingRemove?.removeType === "skill"
+              ? t("workspace.pluginsPage.removeSkillConfirm")
+              : t("workspace.pluginsPage.removeConfirm");
+
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
             <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2.5">
@@ -364,8 +446,8 @@ const WorkspacePluginsPage = () => {
                         icon={RefreshCw}
                         loading={loading}
                         onClick={loadPlugins}
-                        title={t("common.refresh", "刷新")}
-                        aria-label={t("common.refresh", "刷新")}
+                        title={t("common.refresh")}
+                        aria-label={t("common.refresh")}
                         className="rounded-full"
                     />
                     <Button
@@ -374,15 +456,25 @@ const WorkspacePluginsPage = () => {
                         icon={Plus}
                         className="rounded-full px-4"
                         onClick={() => {
-                            if (formOpen) closeForm();
-                            else {
+                            if (activeTab === "memory") {
+                                if (memoryFormOpen) closeMemoryForm();
+                                else {
+                                    setEditingMemory(null);
+                                    setMemoryForm(emptyMemoryForm);
+                                    setMemoryFormOpen(true);
+                                }
+                            } else if (formOpen) {
+                                closeForm();
+                            } else {
                                 setEditingServer(null);
                                 setForm(emptyForm);
                                 setFormOpen(true);
                             }
                         }}
                     >
-                        {t("workspace.pluginsPage.add")}
+                        {activeTab === "memory"
+                            ? t("workspace.pluginsPage.addMemory")
+                            : t("workspace.pluginsPage.add")}
                     </Button>
                 </div>
             </header>
@@ -408,6 +500,11 @@ const WorkspacePluginsPage = () => {
                             label: t("workspace.pluginsPage.mcp"),
                             count: servers.length,
                         },
+                        {
+                            value: "memory",
+                            label: t("workspace.pluginsPage.memory"),
+                            count: memories.length,
+                        },
                     ]}
                 />
             </div>
@@ -423,7 +520,7 @@ const WorkspacePluginsPage = () => {
                                 icon={RefreshCw}
                                 onClick={loadPlugins}
                             >
-                                {t("blog.agentImages.retry", "重新加载")}
+                                {t("blog.agentImages.retry")}
                             </Button>
                         ) : null}
                     </div>
@@ -431,9 +528,7 @@ const WorkspacePluginsPage = () => {
 
                 <div>
                     {loading ? (
-                        <div className="flex min-h-48 items-center justify-center text-ink-muted">
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                        </div>
+                        <PageSkeleton variant="cards" compact className="pt-4" />
                     ) : rows.length ? (
                         <div className="grid grid-cols-1 gap-3.5 pt-4 xl:grid-cols-2">
                             {rows.map((plugin) => {
@@ -443,6 +538,22 @@ const WorkspacePluginsPage = () => {
                                         ? servers.find(
                                               (item) =>
                                                   `mcp:${item.id ?? item.serverKey}` ===
+                                                  plugin.id,
+                                          )
+                                        : null;
+                                const memory =
+                                    plugin.type === "memory"
+                                        ? memories.find(
+                                              (item) =>
+                                                  `memory:${item.memoryKey}` ===
+                                                  plugin.id,
+                                          )
+                                        : null;
+                                const skill =
+                                    plugin.type === "skill"
+                                        ? skills.find(
+                                              (item) =>
+                                                  `skill:${item.id ?? item.skillKey}` ===
                                                   plugin.id,
                                           )
                                         : null;
@@ -459,24 +570,21 @@ const WorkspacePluginsPage = () => {
                                           : Wifi;
                                 const statusLabel =
                                     status === "OK"
-                                        ? t(
-                                              "workspace.pluginsPage.connected",
-                                              "已连接",
-                                          )
+                                        ? t("workspace.pluginsPage.connected")
                                         : status === "FAILED"
                                           ? t(
                                                 "workspace.pluginsPage.connectionFailed",
-                                                "连接失败",
                                             )
                                           : status === "DISABLED"
                                             ? t(
                                                   "workspace.pluginsPage.disabled",
-                                                  "已停用",
                                               )
                                             : t(
                                                   "workspace.pluginsPage.notTested",
-                                                  "未测试",
                                               );
+                                const memoryKindKey =
+                                    MEMORY_KIND_I18N[plugin.kind] ||
+                                    "workspace.pluginsPage.kindFact";
                                 return (
                                     <div
                                         key={plugin.id}
@@ -494,7 +602,9 @@ const WorkspacePluginsPage = () => {
                                                     {plugin.name}
                                                 </span>
                                                 <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-micro uppercase text-ink-faint">
-                                                    {plugin.type}
+                                                    {plugin.type === "memory"
+                                                        ? t(memoryKindKey)
+                                                        : plugin.type}
                                                 </span>
                                                 {plugin.type === "mcp" ? (
                                                     <span
@@ -504,11 +614,9 @@ const WorkspacePluginsPage = () => {
                                                         false
                                                             ? t(
                                                                   "workspace.pluginsPage.disabled",
-                                                                  "已停用",
                                                               )
                                                             : t(
                                                                   "workspace.pluginsPage.enabledShort",
-                                                                  "已启用",
                                                               )}
                                                     </span>
                                                 ) : null}
@@ -534,7 +642,6 @@ const WorkspacePluginsPage = () => {
                                                     {isTesting
                                                         ? t(
                                                               "workspace.pluginsPage.testing",
-                                                              "测试中…",
                                                           )
                                                         : statusLabel}
                                                 </div>
@@ -557,16 +664,13 @@ const WorkspacePluginsPage = () => {
                                                     }
                                                     title={t(
                                                         "workspace.pluginsPage.testConnection",
-                                                        "测试连接",
                                                     )}
                                                     aria-label={t(
                                                         "workspace.pluginsPage.testConnection",
-                                                        "测试连接",
                                                     )}
                                                 >
                                                     {t(
                                                         "workspace.pluginsPage.test",
-                                                        "测试",
                                                     )}
                                                 </Button>
                                                 <Button
@@ -578,11 +682,9 @@ const WorkspacePluginsPage = () => {
                                                     }
                                                     title={t(
                                                         "workspace.pluginsPage.edit",
-                                                        "编辑",
                                                     )}
                                                     aria-label={t(
                                                         "workspace.pluginsPage.edit",
-                                                        "编辑",
                                                     )}
                                                 />
                                                 <Button
@@ -591,7 +693,71 @@ const WorkspacePluginsPage = () => {
                                                     icon={Trash2}
                                                     className="text-ink-muted hover:bg-danger-soft hover:text-danger"
                                                     onClick={() =>
-                                                        setPendingRemove(server)
+                                                        setPendingRemove({
+                                                            ...server,
+                                                            removeType: "mcp",
+                                                        })
+                                                    }
+                                                    title={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                    aria-label={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                />
+                                            </div>
+                                        ) : plugin.type === "memory" && memory ? (
+                                            <div className="flex shrink-0 items-center gap-1">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Pencil}
+                                                    onClick={() =>
+                                                        openEditMemory(memory)
+                                                    }
+                                                    title={t(
+                                                        "workspace.pluginsPage.editMemory",
+                                                    )}
+                                                    aria-label={t(
+                                                        "workspace.pluginsPage.editMemory",
+                                                    )}
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Trash2}
+                                                    className="text-ink-muted hover:bg-danger-soft hover:text-danger"
+                                                    onClick={() =>
+                                                        setPendingRemove({
+                                                            ...memory,
+                                                            removeType:
+                                                                "memory",
+                                                        })
+                                                    }
+                                                    title={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                    aria-label={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                />
+                                            </div>
+                                        ) : skill?.id ? (
+                                            <div className="flex shrink-0 items-center gap-1">
+                                                <Check
+                                                    className="h-4 w-4 shrink-0 text-ink-faint"
+                                                    aria-hidden="true"
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Trash2}
+                                                    className="text-ink-muted hover:bg-danger-soft hover:text-danger"
+                                                    onClick={() =>
+                                                        setPendingRemove({
+                                                            ...skill,
+                                                            removeType: "skill",
+                                                        })
                                                     }
                                                     title={t(
                                                         "workspace.pluginsPage.remove",
@@ -633,8 +799,8 @@ const WorkspacePluginsPage = () => {
                 onClose={closeForm}
                 title={
                     editingServer
-                        ? t("workspace.pluginsPage.edit", "编辑 MCP 服务")
-                        : t("workspace.pluginsPage.add", "添加 MCP 服务")
+                        ? t("workspace.pluginsPage.edit")
+                        : t("workspace.pluginsPage.add")
                 }
                 width="max-w-lg"
                 footer={
@@ -644,7 +810,7 @@ const WorkspacePluginsPage = () => {
                             disabled={saving}
                             onClick={closeForm}
                         >
-                            {t("common.cancel", "取消")}
+                            {t("common.cancel")}
                         </Button>
                         <Button
                             type="submit"
@@ -653,7 +819,7 @@ const WorkspacePluginsPage = () => {
                             icon={Check}
                             loading={saving}
                         >
-                            {t("common.save", "保存")}
+                            {t("common.save")}
                         </Button>
                     </>
                 }
@@ -727,10 +893,7 @@ const WorkspacePluginsPage = () => {
 
                     <details className="rounded-card border border-border-subtle bg-surface p-3.5">
                         <summary className="cursor-pointer text-caption font-semibold text-ink-secondary">
-                            {t(
-                                "workspace.pluginsPage.advancedHeaders",
-                                "高级兼容：手动请求头（仅用于静态 Token 服务）",
-                            )}
+                            {t("workspace.pluginsPage.advancedHeaders")}
                         </summary>
                         <div className="mt-3">
                             <textarea
@@ -748,12 +911,7 @@ const WorkspacePluginsPage = () => {
                                 className={`${formInputCls} resize-y font-mono text-caption`}
                             />
                             <span className="mt-1.5 block text-micro text-ink-muted">
-                                {t(
-                                    "workspace.pluginsPage.headersHint",
-                                    editingServer
-                                        ? "留空保留现有请求头；OAuth 服务不应在这里填写 Token。"
-                                        : "OAuth 服务请使用授权流程；只有明确要求静态请求头的服务才使用此项。",
-                                )}
+                                {t("workspace.pluginsPage.headersHint")}
                             </span>
                         </div>
                     </details>
@@ -771,26 +929,156 @@ const WorkspacePluginsPage = () => {
                             }
                             className="h-4 w-4 rounded border-border accent-accent"
                         />
-                        <span>
-                            {t(
-                                "workspace.pluginsPage.enabled",
-                                "启用此 MCP 服务",
-                            )}
-                        </span>
+                        <span>{t("workspace.pluginsPage.enabled")}</span>
                     </label>
+                </form>
+            </Drawer>
+
+            <Drawer
+                isOpen={memoryFormOpen}
+                onClose={closeMemoryForm}
+                title={
+                    editingMemory
+                        ? t("workspace.pluginsPage.editMemory")
+                        : t("workspace.pluginsPage.addMemory")
+                }
+                width="max-w-lg"
+                footer={
+                    <>
+                        <Button
+                            variant="ghost"
+                            disabled={saving}
+                            onClick={closeMemoryForm}
+                        >
+                            {t("common.cancel")}
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="workspace-memory-form"
+                            variant="ink"
+                            icon={Check}
+                            loading={saving}
+                        >
+                            {t("common.save")}
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="workspace-memory-form"
+                    onSubmit={submitMemory}
+                    className="space-y-4"
+                >
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryKey")}
+                        htmlFor="agent-memory-key"
+                    >
+                        <input
+                            id="agent-memory-key"
+                            required
+                            maxLength={120}
+                            disabled={Boolean(editingMemory) || saving}
+                            value={memoryForm.memoryKey}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    memoryKey: event.target.value,
+                                })
+                            }
+                            placeholder="writing-style"
+                            className={formInputCls}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryKind")}
+                        htmlFor="agent-memory-kind"
+                    >
+                        <select
+                            id="agent-memory-kind"
+                            disabled={saving}
+                            value={memoryForm.kind}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    kind: event.target.value,
+                                })
+                            }
+                            className={formInputCls}
+                        >
+                            <option value="PREFERENCE">
+                                {t("workspace.pluginsPage.kindPreference")}
+                            </option>
+                            <option value="LESSON">
+                                {t("workspace.pluginsPage.kindLesson")}
+                            </option>
+                            <option value="PROFILE">
+                                {t("workspace.pluginsPage.kindProfile")}
+                            </option>
+                            <option value="PROJECT">
+                                {t("workspace.pluginsPage.kindProject")}
+                            </option>
+                            <option value="FACT">
+                                {t("workspace.pluginsPage.kindFact")}
+                            </option>
+                        </select>
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryContent")}
+                        htmlFor="agent-memory-content"
+                    >
+                        <textarea
+                            id="agent-memory-content"
+                            required
+                            rows={4}
+                            maxLength={2000}
+                            disabled={saving}
+                            value={memoryForm.content}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    content: event.target.value,
+                                })
+                            }
+                            placeholder={t(
+                                "workspace.pluginsPage.memoryContent",
+                            )}
+                            className={`${formInputCls} resize-y`}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryTags")}
+                        htmlFor="agent-memory-tags"
+                    >
+                        <input
+                            id="agent-memory-tags"
+                            maxLength={300}
+                            disabled={saving}
+                            value={memoryForm.tags}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    tags: event.target.value,
+                                })
+                            }
+                            placeholder={t(
+                                "workspace.pluginsPage.memoryTagsHint",
+                            )}
+                            className={formInputCls}
+                        />
+                    </FormField>
                 </form>
             </Drawer>
 
             <ConfirmModal
                 isOpen={Boolean(pendingRemove)}
                 onClose={() => !removing && setPendingRemove(null)}
-                onConfirm={confirmRemoveServer}
+                onConfirm={confirmRemoveItem}
                 confirming={removing}
                 title={t("workspace.pluginsPage.remove")}
-                message={t(
-                    "workspace.pluginsPage.removeConfirm",
-                    "确定移除此 MCP 服务吗？",
-                )}
+                message={removeConfirmMessage}
                 confirmText={t("common.delete")}
                 cancelText={t("common.cancel")}
                 danger

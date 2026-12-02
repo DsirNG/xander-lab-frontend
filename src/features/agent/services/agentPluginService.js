@@ -2,6 +2,7 @@ import { delete as deleteRequest, get, post, put } from "@api";
 
 const SKILLS = "/api/agent/skills";
 const MCP_SERVERS = "/api/agent/mcp-servers";
+const MEMORIES = "/api/agent/memories";
 
 export const agentPluginService = {
     // The deployed API exposes the user's active Skills at GET /api/agent/skills.
@@ -18,4 +19,10 @@ export const agentPluginService = {
     startMcpOAuth: (id) => post(`${MCP_SERVERS}/${id}/oauth/start`),
     completeMcpOAuth: (payload) =>
         post(`${MCP_SERVERS}/oauth/complete`, payload),
+    listMemories: () => get(MEMORIES, undefined, { _silent: true }),
+    createMemory: (payload) => post(MEMORIES, payload),
+    updateMemory: (memoryKey, payload) =>
+        put(`${MEMORIES}/${encodeURIComponent(memoryKey)}`, payload),
+    deleteMemory: (memoryKey) =>
+        deleteRequest(`${MEMORIES}/${encodeURIComponent(memoryKey)}`),
 };
