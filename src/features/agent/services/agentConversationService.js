@@ -9,6 +9,13 @@ import { getReplyLanguage } from "@shared/preferences/agentLanguage";
 const BASE = "/api/agent/conversations";
 
 export const agentConversationService = {
+    /** 读取后端运行时控制的智能体功能开关（如对话显示开关）。 */
+    getConfig: (config) =>
+        get("/api/agent/config", undefined, {
+            _silent: true,
+            dedupe: false,
+            ...config,
+        }),
     /** 用首条消息确定标题并创建会话壳；消息随后经 /messages/stream 执行。 */
     create: (content, config) =>
         post(BASE, { content }, { dedupe: false, ...config }),

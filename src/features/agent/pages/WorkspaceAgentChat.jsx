@@ -35,6 +35,7 @@ import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
 import AgentPresentationDialog from "../components/AgentPresentationDialog";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
+import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
 import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
@@ -49,7 +50,7 @@ import {
 const EMPTY_ITEMS = [];
 
 const WorkspaceAgentChatContent = () => {
-    const { image, file } = useAgentImagePreview();
+    const { image, file, artifact: previewArtifact } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -346,8 +347,9 @@ const WorkspaceAgentChatContent = () => {
         if (!text || locked) return;
         setEditingMessageId(null);
         setEditingText("");
-        await submitText(text);
-    }, [editingText, locked, submitText]);
+        const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
+        await submitText(text, originalMessage?.attachments || []);
+    }, [editingText, editingMessageId, visibleMessages, locked, submitText]);
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -685,9 +687,20 @@ const WorkspaceAgentChatContent = () => {
                     </>
                 )}
             </main>
-            {file ? <AgentDocumentPreviewPanel key={file.url} file={file} /> : image ? <AgentImagePreviewPanel /> : <AgentPresentationDialog />}
+            {previewArtifact ? (
+                <AgentArtifactPreviewPanel
+                    key={previewArtifact.id || previewArtifact.name || "artifact"}
+                    artifact={previewArtifact}
+                />
+            ) : file ? (
+                <AgentDocumentPreviewPanel key={file.url} file={file} />
+            ) : image ? (
+                <AgentImagePreviewPanel />
+            ) : (
+                <AgentPresentationDialog />
+            )}
             <AnimatePresence>
-                {blogTaskId && !image && !file && !searchParams.has("presentation") ? (
+                {blogTaskId && !image && !file && !previewArtifact && !searchParams.has("presentation") ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}

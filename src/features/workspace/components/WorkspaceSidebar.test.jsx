@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import WorkspaceSidebar from "./WorkspaceSidebar";
 
@@ -28,7 +28,13 @@ vi.mock("react-i18next", () => ({
 vi.mock("./WorkspaceAccountMenu", () => ({ default: () => null }));
 vi.mock("./WorkspaceConversationSearchModal", () => ({ default: () => null }));
 
-const renderSidebar = ({ activeConversationId = null, activeView = null } = {}) =>
+const renderSidebar = ({
+    activeConversationId = null,
+    activeView = null,
+    chatEnabled = true,
+    onNewConversation = vi.fn(),
+    onSelectView = vi.fn(),
+} = {}) =>
     render(
         <WorkspaceSidebar
             sessions={[
@@ -41,11 +47,12 @@ const renderSidebar = ({ activeConversationId = null, activeView = null } = {}) 
             ]}
             activeConversationId={activeConversationId}
             activeView={activeView}
-            onNewConversation={vi.fn()}
+            chatEnabled={chatEnabled}
+            onNewConversation={onNewConversation}
             onSelectConversation={vi.fn()}
             onTogglePin={vi.fn()}
             onOpenSettings={vi.fn()}
-            onSelectView={vi.fn()}
+            onSelectView={onSelectView}
         />,
     );
 
@@ -92,5 +99,33 @@ describe("WorkspaceSidebar selection", () => {
         expect(newConversation).toHaveClass("bg-surface-muted", "text-ink");
         expect(newConversation).toHaveAttribute("aria-current", "page");
         expect(conversation).not.toHaveClass("bg-surface-muted");
+    });
+
+    it("hides chat entrypoints, history, search, and chat-coupled tabs when chatEnabled is false", () => {
+        const onNewConversation = vi.fn();
+        const onSelectView = vi.fn();
+        renderSidebar({
+            activeView: "articles",
+            chatEnabled: false,
+            onNewConversation,
+            onSelectView,
+        });
+
+        expect(screen.queryByText("新建对话")).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("最近聊天")).not.toBeInTheDocument();
+        expect(screen.queryByText("当前对话")).not.toBeInTheDocument();
+
+        const workspaceNav = within(
+            screen.getByRole("navigation", { name: "工具" }),
+        );
+        expect(workspaceNav.getByRole("button", { name: "文章" })).toBeInTheDocument();
+        expect(workspaceNav.getByRole("button", { name: "发布计划" })).toBeInTheDocument();
+        expect(workspaceNav.queryByRole("button", { name: "创作" })).not.toBeInTheDocument();
+        expect(workspaceNav.queryByRole("button", { name: "文档" })).not.toBeInTheDocument();
+        expect(workspaceNav.queryByRole("button", { name: "记忆" })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByTitle("DinQor"));
+        expect(onSelectView).toHaveBeenCalledWith("articles");
+        expect(onNewConversation).not.toHaveBeenCalled();
     });
 });

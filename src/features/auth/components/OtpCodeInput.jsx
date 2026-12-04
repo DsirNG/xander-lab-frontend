@@ -1,11 +1,12 @@
 import React, { useRef } from "react";
 import PropTypes from "prop-types";
-import { motion, useReducedMotion } from "framer-motion";
+import { twMerge } from "tailwind-merge";
+import styles from "../pages/LoginPage.module.css";
 
 const CELL_COUNT = 6;
 
 /**
- * 6-cell tactile monochrome OTP verification code input.
+ * 6-cell modern OTP verification input matching 44px architectural form controls.
  * Supports auto-advance, backspace stepping, arrow navigation, and full-code paste.
  */
 const OtpCodeInput = ({
@@ -17,7 +18,6 @@ const OtpCodeInput = ({
     disabled = false,
 }) => {
     const inputsRef = useRef([]);
-    const reduceMotion = useReducedMotion();
     const digits = Array.from({ length: CELL_COUNT }, (_, idx) =>
         value[idx] && /\d/.test(value[idx]) ? value[idx] : "",
     );
@@ -42,7 +42,11 @@ const OtpCodeInput = ({
         }
         if (clean.length > 1) {
             const next = [...digits];
-            for (let offset = 0; offset < clean.length && index + offset < CELL_COUNT; offset += 1) {
+            for (
+                let offset = 0;
+                offset < clean.length && index + offset < CELL_COUNT;
+                offset += 1
+            ) {
                 next[index + offset] = clean[offset];
             }
             emit(next);
@@ -83,12 +87,13 @@ const OtpCodeInput = ({
             .slice(0, CELL_COUNT);
         if (!pasted) return;
         event.preventDefault();
-        const next = Array.from({ length: CELL_COUNT }, (_, idx) => pasted[idx] || "");
+        const next = Array.from(
+            { length: CELL_COUNT },
+            (_, idx) => pasted[idx] || "",
+        );
         emit(next);
         focusCell(Math.min(CELL_COUNT - 1, pasted.length));
     };
-
-    const isComplete = value.length === CELL_COUNT;
 
     return (
         <div
@@ -98,50 +103,32 @@ const OtpCodeInput = ({
             aria-label={ariaLabel}
         >
             {digits.map((digit, index) => (
-                <motion.div
+                <input
                     key={index}
-                    animate={
-                        reduceMotion || !digit
-                            ? { scale: 1 }
-                            : { scale: [0.92, 1.05, 1] }
+                    ref={(el) => {
+                        inputsRef.current[index] = el;
+                    }}
+                    id={index === 0 ? id : undefined}
+                    name={index === 0 ? name : undefined}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete={index === 0 ? "one-time-code" : "off"}
+                    maxLength={CELL_COUNT}
+                    disabled={disabled}
+                    required={index === 0}
+                    value={digit}
+                    aria-label={`${ariaLabel || "OTP"} ${index + 1}`}
+                    onChange={(event) =>
+                        handleCellChange(index, event.target.value)
                     }
-                    transition={{ duration: 0.18, ease: "easeOut" }}
-                    className="relative"
-                >
-                    <input
-                        ref={(el) => {
-                            inputsRef.current[index] = el;
-                        }}
-                        id={index === 0 ? id : undefined}
-                        name={index === 0 ? name : undefined}
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete={index === 0 ? "one-time-code" : "off"}
-                        maxLength={CELL_COUNT}
-                        disabled={disabled}
-                        required={index === 0}
-                        value={digit}
-                        aria-label={`${ariaLabel || "OTP"} ${index + 1}`}
-                        onChange={(event) =>
-                            handleCellChange(index, event.target.value)
-                        }
-                        onKeyDown={(event) => handleKeyDown(index, event)}
-                        onFocus={(event) => event.target.select()}
-                        className={`h-12 w-full rounded-xl border bg-surface/80 text-center font-mono text-heading font-semibold tabular-nums text-ink outline-none transition-all duration-150 focus:border-ink focus:bg-surface-elevated focus:shadow-[0_0_0_3px_var(--color-focus-ring)] disabled:opacity-50 ${
-                            isComplete
-                                ? "border-border-strong bg-surface-elevated"
-                                : digit
-                                  ? "border-border-strong"
-                                  : "border-border hover:border-border-strong"
-                        }`}
-                    />
-                    {!digit ? (
-                        <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink-faint/45"
-                        />
-                    ) : null}
-                </motion.div>
+                    onKeyDown={(event) => handleKeyDown(index, event)}
+                    onFocus={(event) => event.target.select()}
+                    className={twMerge(
+                        styles.otpCell,
+                        "font-mono text-title font-semibold tabular-nums disabled:cursor-not-allowed disabled:opacity-50",
+                        digit && styles.otpCellFilled,
+                    )}
+                />
             ))}
         </div>
     );

@@ -251,3 +251,27 @@ describe("authService 会话状态", () => {
         expect(authService.hasSessionCredentials()).toBe(true);
     });
 });
+
+
+describe("authService SMS login", () => {
+    it("uses sensitive non-retrying POST requests and persists the existing session contract", async () => {
+        const response = { accessToken: "sms-at", refreshToken: "sms-rt", userInfo: { username: "phone_user" } };
+        apiMock.post.mockResolvedValue(response);
+        const input = { phone: "13800138000", code: "123456", challenge: "challenge", consent: true };
+        await authService.smsSend({ phone: input.phone, consent: true });
+        expect(apiMock.post).toHaveBeenCalledWith("/api/auth/sms/send", { phone: input.phone, consent: true },
+            expect.objectContaining({ _sensitive: true, _skipRetry: true, _skipAuthRecovery: true, dedupe: false }));
+        await authService.smsLogin(input);
+        expect(apiMock.tokenStorage.setToken).toHaveBeenCalledWith("sms-at", { notify: false });
+        expect(apiMock.tokenStorage.setRefreshToken).toHaveBeenCalledWith("sms-rt");
+    });
+    it("does not persist a late session after the SMS form has closed", async () => {
+        const controller = new AbortController();
+        apiMock.post.mockImplementation(async () => {
+            controller.abort();
+            return { accessToken: "late-at", refreshToken: "late-rt", userInfo: {} };
+        });
+        await authService.smsLogin({}, { signal: controller.signal });
+        expect(apiMock.tokenStorage.setToken).not.toHaveBeenCalled();
+    });
+});

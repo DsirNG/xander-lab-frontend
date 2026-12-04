@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Coins, Pencil, Plus, Trash2 } from "lucide-react";
@@ -214,6 +215,7 @@ const AdminModelPricingPage = () => {
                 >
                     {t("admin.pricing.add")}
                 </Button>
+            <Link to="/admin/billing-rules" className="text-caption font-medium text-ink-secondary underline underline-offset-4">{t("admin.settings.titles.billing")}</Link>
             </OperationsHeader>
 
             <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-6">

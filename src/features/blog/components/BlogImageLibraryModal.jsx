@@ -1,7 +1,7 @@
 import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import Button from "@shared/ui/primitives/Button";
 import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ImageIcon, Loader2, Search, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { get, upload } from "@api";
@@ -9,6 +9,7 @@ import Modal from "@shared/ui/overlays/Modal";
 import { useToast } from "@shared/hooks/useToast";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const PAGE_SIZE = 24;
 const SUPPORTED_IMAGE_TYPES = new Set([
     "image/png",
     "image/jpeg",
@@ -16,6 +17,28 @@ const SUPPORTED_IMAGE_TYPES = new Set([
     "image/gif",
 ]);
 const scopes = ["recent", "mine", "gif"];
+
+const extractMediaPage = (result) => {
+    if (Array.isArray(result)) {
+        return { records: result, hasMore: false };
+    }
+    return {
+        records: Array.isArray(result?.records) ? result.records : [],
+        hasMore: Boolean(result?.hasMore),
+    };
+};
+
+const mergeUniqueImages = (current, incoming) => {
+    const seen = new Set(current.map((item) => item.id));
+    const next = [...current];
+    for (const item of incoming) {
+        if (!seen.has(item.id)) {
+            seen.add(item.id);
+            next.push(item);
+        }
+    }
+    return next;
+};
 
 const formatBytes = (bytes) => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "—";
@@ -31,49 +54,154 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
     const { t } = useTranslation();
     const toast = useToast();
     const fileInputRef = useRef(null);
+    const listScrollRef = useRef(null);
+    const sentinelRef = useRef(null);
+    const requestRef = useRef(0);
+    const currentPageRef = useRef(1);
+    const loadingMoreRef = useRef(false);
     const [scope, setScope] = useState("recent");
     const [keyword, setKeyword] = useState("");
     const [images, setImages] = useState([]);
     const [selected, setSelected] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadError, setLoadError] = useState(null);
+    const [reloadToken, setReloadToken] = useState(0);
     const [uploading, setUploading] = useState(false);
 
     useEffect(() => {
         if (!isOpen) return undefined;
 
+        const controller = new AbortController();
         const timer = window.setTimeout(
             async () => {
+                const requestId = ++requestRef.current;
+                currentPageRef.current = 1;
+                loadingMoreRef.current = false;
                 setLoading(true);
+                setLoadingMore(false);
+                setHasMore(false);
+                setLoadError(null);
                 try {
                     const result = await get(
                         "/api/blog/media/images",
                         {
                             scope,
                             keyword: keyword.trim() || undefined,
+                            page: 1,
+                            size: PAGE_SIZE,
                         },
-                        { _silent: true },
+                        { _silent: true, signal: controller.signal },
                     );
-                    setImages(result || []);
+                    if (requestId !== requestRef.current) return;
+                    const pageData = extractMediaPage(result);
+                    setImages(pageData.records);
+                    setHasMore(pageData.hasMore);
                     setSelected((current) => {
                         if (
                             current &&
-                            result?.some((image) => image.id === current.id)
+                            pageData.records.some(
+                                (image) => image.id === current.id,
+                            )
                         )
                             return current;
-                        return result?.[0] || null;
+                        return pageData.records[0] || null;
                     });
-                } catch {
+                } catch (error) {
+                    if (
+                        requestId !== requestRef.current ||
+                        error?.code === "ERR_CANCELED"
+                    ) {
+                        return;
+                    }
                     setImages([]);
                     setSelected(null);
+                    setHasMore(false);
+                    setLoadError(
+                        error?.message || t("blog.agentImages.loadFailed"),
+                    );
                 } finally {
-                    setLoading(false);
+                    if (requestId === requestRef.current) setLoading(false);
                 }
             },
             keyword ? 250 : 0,
         );
 
-        return () => window.clearTimeout(timer);
-    }, [isOpen, keyword, scope]);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [isOpen, keyword, reloadToken, scope, t]);
+
+    const handleLoadMore = useCallback(async () => {
+        if (loadingMoreRef.current || !hasMore || loading) return;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        setLoadError(null);
+        const requestId = ++requestRef.current;
+        const nextPage = currentPageRef.current + 1;
+
+        try {
+            const result = await get(
+                "/api/blog/media/images",
+                {
+                    scope,
+                    keyword: keyword.trim() || undefined,
+                    page: nextPage,
+                    size: PAGE_SIZE,
+                },
+                { _silent: true },
+            );
+            if (requestId !== requestRef.current) return;
+            const pageData = extractMediaPage(result);
+            setImages((current) =>
+                mergeUniqueImages(current, pageData.records),
+            );
+            currentPageRef.current = nextPage;
+            setHasMore(pageData.hasMore);
+        } catch (error) {
+            if (
+                requestId === requestRef.current &&
+                error?.code !== "ERR_CANCELED"
+            ) {
+                setLoadError(
+                    error?.message || t("blog.agentImages.loadFailed"),
+                );
+            }
+        } finally {
+            loadingMoreRef.current = false;
+            if (requestId === requestRef.current) setLoadingMore(false);
+        }
+    }, [hasMore, keyword, loading, scope, t]);
+
+    useEffect(() => {
+        const root = listScrollRef.current;
+        const sentinel = sentinelRef.current;
+        if (
+            !isOpen ||
+            !root ||
+            !sentinel ||
+            !hasMore ||
+            loading ||
+            loadingMore ||
+            loadError ||
+            typeof IntersectionObserver === "undefined"
+        ) {
+            return undefined;
+        }
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    handleLoadMore();
+                }
+            },
+            { root, rootMargin: "160px 0px" },
+        );
+        observer.observe(sentinel);
+        return () => observer.disconnect();
+    }, [handleLoadMore, hasMore, isOpen, loadError, loading, loadingMore]);
 
     const handleUpload = async (file) => {
         if (!file || !SUPPORTED_IMAGE_TYPES.has(file.type)) {
@@ -186,7 +314,10 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
                 </div>
 
                 <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-                    <div className="min-h-[280px] overflow-y-auto pr-1">
+                    <div
+                        ref={listScrollRef}
+                        className="min-h-[280px] overflow-y-auto pr-1"
+                    >
                         {loading ? (
                             <div
                                 className="grid grid-cols-2 gap-3 sm:grid-cols-3"
@@ -209,37 +340,91 @@ const BlogImageLibraryModal = ({ isOpen, onClose, onInsert }) => {
                                 ))}
                             </div>
                         ) : images.length ? (
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                                {images.map((image) => {
-                                    const active = selected?.id === image.id;
-                                    return (
-                                        <button
-                                            key={image.id}
-                                            type="button"
-                                            onClick={() => setSelected(image)}
-                                            className={`group relative overflow-hidden rounded-card border bg-surface text-left transition ${
-                                                active
-                                                    ? "border-brand ring-1 ring-brand"
-                                                    : "border-border hover:border-border-strong"
-                                            }`}
-                                        >
-                                            <img
-                                                src={image.url}
-                                                alt={image.originalName}
-                                                loading="lazy"
-                                                className="aspect-[4/3] w-full object-cover"
-                                            />
-                                            <span className="block truncate px-2.5 py-2 text-caption font-medium text-ink-secondary">
-                                                {image.originalName}
-                                            </span>
-                                            {active && (
-                                                <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-brand text-brand-contrast shadow-subtle">
-                                                    <Check className="h-3.5 w-3.5" />
+                            <>
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                                    {images.map((image) => {
+                                        const active = selected?.id === image.id;
+                                        return (
+                                            <button
+                                                key={image.id}
+                                                type="button"
+                                                onClick={() => setSelected(image)}
+                                                className={`group relative overflow-hidden rounded-card border bg-surface text-left transition ${
+                                                    active
+                                                        ? "border-brand ring-1 ring-brand"
+                                                        : "border-border hover:border-border-strong"
+                                                }`}
+                                            >
+                                                <img
+                                                    src={image.url}
+                                                    alt={image.originalName}
+                                                    loading="lazy"
+                                                    className="aspect-[4/3] w-full object-cover"
+                                                />
+                                                <span className="block truncate px-2.5 py-2 text-caption font-medium text-ink-secondary">
+                                                    {image.originalName}
                                                 </span>
+                                                {active && (
+                                                    <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-brand text-brand-contrast shadow-subtle">
+                                                        <Check className="h-3.5 w-3.5" />
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <div
+                                    ref={sentinelRef}
+                                    className="flex min-h-12 items-center justify-center pt-3"
+                                    aria-live="polite"
+                                >
+                                    {loadError ? (
+                                        <div className="flex items-center gap-3 text-caption text-danger-fg">
+                                            <span role="status">{loadError}</span>
+                                            <button
+                                                type="button"
+                                                onClick={handleLoadMore}
+                                                className="font-semibold text-ink underline underline-offset-2"
+                                            >
+                                                {t("blog.agentImages.retry")}
+                                            </button>
+                                        </div>
+                                    ) : loadingMore ? (
+                                        <Loader2
+                                            className="h-4 w-4 animate-spin text-ink-muted"
+                                            aria-label={t(
+                                                "blog.agentImages.loadingMore",
                                             )}
-                                        </button>
-                                    );
-                                })}
+                                        />
+                                    ) : hasMore ? (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            type="button"
+                                            onClick={handleLoadMore}
+                                            className="rounded-full"
+                                        >
+                                            {t("blog.agentImages.loadMore")}
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            </>
+                        ) : loadError ? (
+                            <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border bg-surface text-center">
+                                <div className="text-body text-danger-fg">
+                                    {loadError}
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    type="button"
+                                    onClick={() =>
+                                        setReloadToken((value) => value + 1)
+                                    }
+                                    className="rounded-full"
+                                >
+                                    {t("blog.agentImages.retry")}
+                                </Button>
                             </div>
                         ) : (
                             <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface text-center">

@@ -11,6 +11,9 @@ import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
 const LoginPage = React.lazy(() => import("@features/auth/pages/LoginPage"));
+const LegalDocumentPage = React.lazy(
+    () => import("@features/auth/pages/LegalDocumentPage"),
+);
 const NotFoundPage = React.lazy(() => import("@app/errors/NotFoundPage"));
 const AlipayReturnPage = React.lazy(
     () => import("@features/account/pages/AlipayReturnPage"),
@@ -43,11 +46,16 @@ const AdminConversationDiagnosticsPage = React.lazy(
 const AdminUserDetailPage = React.lazy(
     () => import("@features/admin/pages/AdminUserDetailPage"),
 );
+const AdminCloudCredentialsPage = React.lazy(() => import("@features/admin/pages/AdminCloudCredentialsPage"));
 const AdminStoragePage = React.lazy(() => import("@features/admin/pages/AdminStoragePage"));
 const AdminDomainsPage = React.lazy(() => import("@features/admin/pages/AdminDomainsPage"));
 const AdminServicesPage = React.lazy(
     () => import("@features/admin/pages/AdminServicesPage"),
 );
+const AdminSystemLogsPage = React.lazy(
+    () => import("@features/admin/pages/AdminSystemLogsPage"),
+);
+const AdminBusinessSettingsPage = React.lazy(() => import("@features/admin/pages/AdminBusinessSettingsPage"));
 const AdminRuntimeSettingsPage = React.lazy(
     () => import("@features/admin/pages/AdminRuntimeSettingsPage"),
 );
@@ -105,6 +113,22 @@ export const appRoutes = [
                     ),
                 },
                 {
+                    path: "/legal/privacy",
+                    element: (
+                        <LazyPage variant="auth">
+                            <LegalDocumentPage kind="privacy" />
+                        </LazyPage>
+                    ),
+                },
+                {
+                    path: "/legal/terms",
+                    element: (
+                        <LazyPage variant="auth">
+                            <LegalDocumentPage kind="terms" />
+                        </LazyPage>
+                    ),
+                },
+                {
                     path: "/app/:conversationId?",
                     element: (
                         <LazyPage variant="workspace">
@@ -137,6 +161,14 @@ export const appRoutes = [
                             element: (
                                 <LazyPage variant="dashboard">
                                     <AdminOverviewPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
+                            path: "logs",
+                            element: (
+                                <LazyPage variant="table">
+                                    <AdminSystemLogsPage />
                                 </LazyPage>
                             ),
                         },
@@ -209,6 +241,15 @@ export const appRoutes = [
                             path: "domains",
                             element: <LazyPage variant="table"><AdminDomainsPage /></LazyPage>,
                         },
+                        { path: "billing-rules", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="billing-rules" page="billing-rules" /></LazyPage> },
+                        { path: "payment-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="payment-settings" page="payment-settings" /></LazyPage> },
+                        { path: "wechat-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="wechat-settings" page="wechat-settings" /></LazyPage> },
+                        { path: "mail-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="mail-settings" page="mail-settings" /></LazyPage> },
+                        { path: "model-defaults", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="model-defaults" page="model-defaults" /></LazyPage> },
+                        { path: "search-defaults", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="search-defaults" page="search-defaults" /></LazyPage> },
+                        { path: "platform-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="platform-settings" page="platform-settings" /></LazyPage> },
+                        { path: "cloud-credentials", element: <LazyPage><AdminCloudCredentialsPage /></LazyPage> },
+                        { path: "storage-compatibility", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="storage-compatibility" page="storage-compatibility" /></LazyPage> },
                         {
                             path: "runtime-settings",
                             element: (
@@ -298,6 +339,10 @@ export const appRoutes = [
                 {
                     path: "/workspace/publish",
                     element: <LegacyContentRedirect view="publish" />,
+                },
+                {
+                    path: "/workspace/authenticator",
+                    element: <LegacyContentRedirect view="authenticator" />,
                 },
                 {
                     path: "/404",

@@ -11,9 +11,29 @@ export const useAgentImagePreview = () => useContext(ImagePreviewContext);
 export function AgentImagePreviewProvider({ children }) {
     const [image, setImage] = useState(null);
     const [file, setFile] = useState(null);
-    const openImage = (value) => { setFile(null); setImage(value); };
-    const openFile = (value) => { setImage(null); setFile(value); };
-    return <ImagePreviewContext.Provider value={{ image, file, openImage, openFile }}>{children}</ImagePreviewContext.Provider>;
+    const [artifact, setArtifact] = useState(null);
+    const openImage = (value) => {
+        setFile(null);
+        setArtifact(null);
+        setImage(value);
+    };
+    const openFile = (value) => {
+        setImage(null);
+        setArtifact(null);
+        setFile(value);
+    };
+    const openArtifact = (value) => {
+        setImage(null);
+        setFile(null);
+        setArtifact(value);
+    };
+    return (
+        <ImagePreviewContext.Provider
+            value={{ image, file, artifact, openImage, openFile, openArtifact }}
+        >
+            {children}
+        </ImagePreviewContext.Provider>
+    );
 }
 
 export function AgentImagePreviewPanel() {

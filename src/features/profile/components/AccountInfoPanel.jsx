@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import {
     AtSign,
     CalendarDays,
+    Camera,
     CheckCircle2,
     Loader2,
     Shield,
-    Upload,
     UserRound,
 } from "lucide-react";
 import { upload as uploadFile } from "@api";
@@ -169,32 +169,39 @@ const AccountInfoPanel = () => {
 
             {/* Interactive Profile Identity Editor */}
             <div className="flex flex-col gap-5 rounded-card border border-border-subtle bg-surface/50 p-5 sm:flex-row sm:items-center sm:gap-6">
-                <div className="flex shrink-0 flex-col items-center gap-2">
+                <div className="flex shrink-0 flex-col items-center gap-2.5">
                     <button
                         type="button"
                         onClick={() => avatarInputRef.current?.click()}
                         disabled={avatarUploading || saving}
-                        className="group relative h-20 w-20 overflow-hidden rounded-full bg-surface-muted text-title font-semibold uppercase text-ink ring-2 ring-border-subtle transition-all duration-150 hover:ring-brand outline-none active:scale-[0.97] disabled:cursor-wait"
+                        className="group relative h-20 w-20 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-wait"
                         title={t("profile.account.uploadAvatar")}
                         aria-label={t("profile.account.uploadAvatar")}
                     >
-                        {avatarPreview || (
-                            <span className="grid h-full w-full place-items-center">
-                                {avatarText}
-                            </span>
-                        )}
-                        <span className="absolute inset-0 grid place-items-center bg-black/55 text-white opacity-0 backdrop-blur-[1px] transition-opacity duration-150 group-hover:opacity-100">
-                            {avatarUploading ? (
-                                <Loader2
-                                    className="h-5 w-5 animate-spin"
-                                    aria-hidden="true"
-                                />
+                        <span className="relative block h-full w-full overflow-hidden rounded-full bg-surface-muted text-title font-semibold uppercase text-ink ring-1 ring-border transition-all duration-200 group-hover:ring-border-strong">
+                            {avatarPreview ? (
+                                <span className="block h-full w-full transition-transform duration-200 group-hover:scale-[1.03]">
+                                    {avatarPreview}
+                                </span>
                             ) : (
-                                <Upload
-                                    className="h-5 w-5"
-                                    aria-hidden="true"
-                                />
+                                <span className="grid h-full w-full place-items-center transition-colors duration-200 group-hover:bg-surface-hover">
+                                    {avatarText}
+                                </span>
                             )}
+                            {avatarUploading ? (
+                                <span className="absolute inset-0 grid place-items-center bg-canvas/70 text-ink backdrop-blur-[2px]">
+                                    <Loader2
+                                        className="h-5 w-5 animate-spin"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                            ) : null}
+                        </span>
+                        <span
+                            aria-hidden="true"
+                            className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface-elevated bg-surface-elevated text-ink-secondary shadow-subtle ring-1 ring-border/70 transition-all duration-150 group-hover:scale-105 group-hover:bg-ink group-hover:text-canvas group-hover:ring-ink"
+                        >
+                            <Camera className="h-3.5 w-3.5" />
                         </span>
                     </button>
                     <input

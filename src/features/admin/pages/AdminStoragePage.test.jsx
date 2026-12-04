@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
@@ -7,6 +8,8 @@ import zh from "@/locales/zh";
 import { storageService } from "../services/storageService";
 import AdminStoragePage from "./AdminStoragePage";
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@shared/hooks/useToast", () => ({ useToast: () => ({ error: toastError }) }));
 const space = { id: "test", name: "Test space", region: "cn-beijing", bucket: "test-bucket", endpoint: "https://oss-cn-beijing.aliyuncs.com", download_endpoint: "https://oss-cn-beijing.aliyuncs.com", hasCredentials: true };
 async function mount() {
     vi.spyOn(storageService, "list").mockImplementation(async (resource, params) =>
@@ -18,7 +21,7 @@ async function mount() {
                 : resource === "credentials" ? [{ id: "ram", name: "Primary RAM", is_default: true }] : []);
     const i18n = createInstance();
     await i18n.use(initReactI18next).init({ lng: "en", resources: { en: { translation: en }, zh: { translation: zh } }, interpolation: { escapeValue: false } });
-    const view = render(<I18nextProvider i18n={i18n}><AdminStoragePage /></I18nextProvider>);
+    const view = render(<I18nextProvider i18n={i18n}><MemoryRouter><AdminStoragePage /></MemoryRouter></I18nextProvider>);
     await screen.findByText("Test space");
     return { ...view, i18n };
 }
@@ -50,22 +53,14 @@ describe("storage center", () => {
         expect(browser.getAttribute("aria-selected")).toBe("false");
         expect(screen.queryByText("old.pdf")).toBeNull();
     });
-    it("keeps saved credentials private and guards duplicate form submissions", async () => {
-        let finish;
-        const save = vi.spyOn(storageService, "save").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    it("links to the cloud credential center and keeps only space credential selection", async () => {
         await mount();
-        fireEvent.click(screen.getByRole("tab", { name: "RAM credentials" }));
-        await screen.findByText("Primary RAM");
+        expect(screen.queryByRole("tab", { name: "RAM credentials" })).toBeNull();
+        expect(screen.getByRole("link", { name: "Manage cloud credentials" })).toHaveAttribute("href", "/admin/cloud-credentials");
         fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-        expect(screen.getByLabelText("AccessKey Secret").value).toBe("");
-        fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Changed RAM" } });
-        const form = document.getElementById("storage-editor-form");
-        fireEvent.submit(form); fireEvent.submit(form);
-        expect(save).toHaveBeenCalledTimes(1);
-        expect(save.mock.calls[0][2]).not.toHaveProperty("credentials");
-        expect(save.mock.calls[0].slice(0, 3)).toEqual(["credentials", "ram", { name: "Changed RAM", is_default: true }]);
-        await act(async () => finish());
-        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(screen.queryByLabelText("AccessKey Secret")).toBeNull();
+        fireEvent.click(screen.getByRole("combobox"));
+        expect(await screen.findByRole("option", { name: "Primary RAM" })).toBeInTheDocument();
     });
 
     it("releases failed saves and keeps the entered configuration", async () => {
@@ -101,4 +96,16 @@ describe("storage center", () => {
         await screen.findByText("No records");
         expect(screen.queryByText("Test space")).toBeNull();
     });
+});
+
+it("shows a configuration link and toast when storage is unconfigured", async () => {
+    storageService.list.mockRestore?.();
+    vi.spyOn(storageService, "list").mockRejectedValue({ status: 503, message: "Storage service is not configured" });
+    const i18n = createInstance();
+    await i18n.use(initReactI18next).init({ lng: "en", resources: { en: { translation: en } } });
+    render(<I18nextProvider i18n={i18n}><MemoryRouter><AdminStoragePage /></MemoryRouter></I18nextProvider>);
+    await screen.findByText(en.storage.connectionMissing);
+    expect(screen.getByRole("link", { name: en.storage.configureGlobal })).toHaveAttribute("href", "/admin/services?view=config&owner=shared");
+    expect(screen.getByRole("link", { name: en.storage.configureAdmin })).toHaveAttribute("href", "/admin/services?view=config&owner=agent");
+    expect(toastError).toHaveBeenCalledWith(en.storage.connectionMissing);
 });

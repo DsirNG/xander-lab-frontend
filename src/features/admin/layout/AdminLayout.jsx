@@ -12,6 +12,7 @@ import {
     Menu,
     MessagesSquare,
     PanelsTopLeft,
+    ScrollText,
     Server,
     SlidersHorizontal,
     Smartphone,
@@ -39,9 +40,11 @@ const groups = [
             ["users", "admin.users.title", Users],
             ["usage", "admin.ops.usage", Activity],
             ["orders", "admin.ops.orders", CircleDollarSign],
+            ["billing-rules", "admin.settings.titles.billing", CircleDollarSign],
             ["tasks", "admin.ops.tasks", Workflow],
             ["agent-conversations", "conversationDiagnostics.title", MessagesSquare],
             ["generation-tasks", "admin.ops.generationTasks", Image],
+            ["logs", "admin.systemLogs.title", ScrollText],
         ],
     },
     {
@@ -49,7 +52,7 @@ const groups = [
         items: [
             ["services", "admin.servicesHub.navTitle", Server],
             ["storage", "storage.title", Server],
-            ["runtime-settings", "admin.runtime.title", SlidersHorizontal],
+            ["cloud-credentials", "cloudCredentials.title", KeyRound],
             ["mail", "admin.ops.mail", Mail],
             ["domains", "domains.title", Globe],
             ["agent-web-search", "webResearchAdmin.title", Globe],
@@ -62,6 +65,8 @@ const groups = [
     {
         key: "integrations",
         items: [
+            ["payment-settings", "admin.settings.titles.payment", CircleDollarSign],
+            ["platform-settings", "admin.settings.titles.platform", PanelsTopLeft],
             ["wechat-credential", "admin.wechatCredential.title", KeyRound],
             [
                 "miniprogram-release",

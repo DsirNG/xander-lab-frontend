@@ -1,4 +1,5 @@
-import { FileText } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import FileArtifactIcon from "./FileArtifactIcon";
 import { useAgentImagePreview } from "./AgentImagePreview";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
@@ -68,7 +69,7 @@ const MessageAttachments = ({ attachments = [] }) => {
                         onClick={() => imagePreview.openFile(attachment)}
                         className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface-elevated px-3 py-2 text-caption text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover"
                     >
-                        <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
+                        <FileArtifactIcon filename={attachment.name} className="h-10 w-10" />
                         <span className="truncate">{attachment.name}</span>
                     </button>
                 ) : (
@@ -79,7 +80,7 @@ const MessageAttachments = ({ attachments = [] }) => {
                         rel="noreferrer"
                         className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface-elevated px-3 py-2 text-caption text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover"
                     >
-                        <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
+                        <FileArtifactIcon filename={attachment.name} className="h-10 w-10" />
                         <span className="truncate">{attachment.name}</span>
                     </a>
                 ),
@@ -97,8 +98,14 @@ const WorkspaceAgentConversationMessage = ({
     createdAt,
     onEdit,
     onRegenerate,
+    editing = false,
+    editValue = "",
+    onEditChange,
+    onEditCancel,
+    onEditSubmit,
     children,
 }) => {
+    const { t } = useTranslation();
     const formattedTime = formatMessageTime(createdAt);
     const isUser = role === "user";
 
@@ -116,7 +123,29 @@ const WorkspaceAgentConversationMessage = ({
                 {isUser ? (
                     <div className="rounded-2xl border border-border-subtle bg-surface-muted/85 px-4 py-2.5 shadow-subtle">
                         <MessageAttachments attachments={attachments} />
-                        <span className="whitespace-pre-wrap">{content}</span>
+                        {editing ? (
+                            <>
+                                <textarea
+                                    autoFocus
+                                    aria-label={t("blog.agentChat.editMessage")}
+                                    value={editValue}
+                                    onChange={(event) => onEditChange?.(event.target.value)}
+                                    onKeyDown={(event) => {
+                                        if (event.nativeEvent.isComposing) return;
+                                        if (event.key === "Escape") onEditCancel?.();
+                                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                                            event.preventDefault();
+                                            onEditSubmit?.();
+                                        }
+                                    }}
+                                    className="min-h-24 w-full resize-none bg-transparent text-body leading-6 text-ink outline-none"
+                                />
+                                <div className="mt-3 flex justify-end gap-2">
+                                    <button type="button" onClick={onEditCancel} className="rounded-control border border-border px-4 py-2 text-caption text-ink-secondary">{t("common.cancel")}</button>
+                                    <button type="button" onClick={onEditSubmit} disabled={!editValue.trim()} className="rounded-control bg-ink px-4 py-2 text-caption text-canvas disabled:opacity-50">{t("blog.agentChat.send")}</button>
+                                </div>
+                            </>
+                        ) : <span className="whitespace-pre-wrap">{content}</span>}
                     </div>
                 ) : isStreaming ? (
                     content ? (
@@ -152,7 +181,7 @@ const WorkspaceAgentConversationMessage = ({
                     </div>
                 ) : null}
 
-                {!isStreaming && (content || formattedTime) ? (
+                {!editing && !isStreaming && (content || formattedTime) ? (
                     <div
                         className={`mt-1.5 flex items-center gap-2.5 text-micro transition-opacity duration-150 ${
                             isUser

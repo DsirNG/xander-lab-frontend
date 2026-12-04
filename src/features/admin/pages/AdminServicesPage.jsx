@@ -1,11 +1,18 @@
 import ServiceRegistryPanel from "../components/ServiceRegistryPanel";
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import ServiceSettingsForm from "../components/ServiceSettingsForm";
+import {
+    OWNER_CONFIG_SECTIONS,
+    RUNTIME_OWNERS,
+    resolveOwnerConfigSection,
+} from "../utils/settingsSections";
 import { useTranslation } from "react-i18next";
 import {
     SlidersHorizontal,
     ShieldAlert,
     Route as RouteIcon,
+    RefreshCw,
     Search,
     Server,
     Database,
@@ -66,7 +73,25 @@ function statusBadgeCls(status) {
 
 export default function AdminServicesPage() {
     const { t, i18n } = useTranslation();
-    const [view, setView] = useState("services");
+    const [searchParams, setSearchParams] = useSearchParams();
+    const requestedView = searchParams.get("view");
+    const view = ["services", "registry", "bindings", "config", "traffic"].includes(requestedView) ? requestedView : "services";
+    const requestedOwner = searchParams.get("owner");
+    const settingsOwner = RUNTIME_OWNERS.includes(requestedOwner) ? requestedOwner : "core";
+    const requestedSection = searchParams.get("section");
+    const settingsSection = resolveOwnerConfigSection(settingsOwner, requestedSection);
+    const availableSections = OWNER_CONFIG_SECTIONS[settingsOwner] || ["runtime"];
+    const [settingsDirty, setSettingsDirty] = useState(false);
+    const [bootstrapping, setBootstrapping] = useState(false);
+    const [bootstrapNotice, setBootstrapNotice] = useState(null);
+    const [bootstrapNonce, setBootstrapNonce] = useState(0);
+    const bootstrapLock = useRef(false);
+    const setView = next => setSearchParams(previous => { const params = new URLSearchParams(previous); params.set("view", next); return params; });
+    const setSettingsOwner = next => {
+        const nextSection = resolveOwnerConfigSection(next, requestedSection);
+        setSearchParams(requestedSection ? { view: "config", owner: next, section: nextSection } : { view: "config", owner: next });
+    };
+    const setSettingsSection = next => setSearchParams({ view: "config", owner: settingsOwner, section: next });
     const [registryQuery, setRegistryQuery] = useState("");
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
@@ -108,13 +133,27 @@ export default function AdminServicesPage() {
     if (!data && loading) return <PageSkeleton variant="dashboard" />;
 
     const registeredServices = data?.registry?.services || [];
+    const topologyServices = topology?.services || [];
+    const registryByName = new Map(
+        registeredServices.map((row) => [row.name, row]),
+    );
+    const topologyWorkerNames = new Set(
+        topologyServices.map((svc) => svc.workerName),
+    );
+    const standaloneRegistered = registeredServices.filter(
+        (row) => !topologyWorkerNames.has(row.name),
+    );
     const services = [
-        ...(topology?.services || []),
-        ...registeredServices.map((row) => ({
+        ...topologyServices.map((svc) => ({
+            ...svc,
+            registryRecord: registryByName.get(svc.workerName) || null,
+        })),
+        ...standaloneRegistered.map((row) => ({
             name: `registry:${row.id}`,
             workerName: `${row.environment} · ${row.owner}`,
             kind: "registered",
             registered: row,
+            registryRecord: row,
             health: { status: row.status, latencyMs: row.latencyMs },
             publicRouteCount: 0,
             hasDatabase: false,
@@ -143,10 +182,10 @@ export default function AdminServicesPage() {
         ? {
               ...topology.summary,
               totalServices:
-                  topology.summary.totalServices + registeredServices.length,
+                  topology.summary.totalServices + standaloneRegistered.length,
               readyServices:
                   topology.summary.readyServices +
-                  registeredServices.filter((row) => row.status === "ready")
+                  standaloneRegistered.filter((row) => row.status === "ready")
                       .length,
           }
         : null;
@@ -165,6 +204,28 @@ export default function AdminServicesPage() {
         setGovMessage(svc.governance?.maintenanceMessage || "");
         setGovUpstreamUrl(svc.governance?.upstreamUrlOverride || "");
         setGovError("");
+    };
+
+    const runClusterBootstrap = async () => {
+        if (bootstrapLock.current || bootstrapping || settingsDirty) return;
+        bootstrapLock.current = true;
+        setBootstrapping(true);
+        setBootstrapNotice(null);
+        try {
+            const res = await adminService.bootstrapClusterConfig({ _silent: true });
+            setBootstrapNotice({
+                ok: true,
+                gatewayRev: res?.gateway?.revision ?? "—",
+                sharedRev: res?.shared?.revision ?? "—",
+            });
+            setBootstrapNonce((prev) => prev + 1);
+            reload();
+        } catch {
+            setBootstrapNotice({ ok: false });
+        } finally {
+            bootstrapLock.current = false;
+            setBootstrapping(false);
+        }
     };
 
     const saveGovernance = async (event) => {
@@ -260,13 +321,13 @@ export default function AdminServicesPage() {
                         }))}
                     />
                 </div>
-                <Link to="/admin/runtime-settings?owner=shared">
+                <Link to="/admin/services?view=config&owner=gateway">
                     <Button
                         variant="outline"
                         size="sm"
                         icon={SlidersHorizontal}
                     >
-                        {t("admin.servicesHub.openSharedConfig")}
+                        {t("admin.runtime.title")}
                     </Button>
                 </Link>
             </OperationsHeader>
@@ -305,14 +366,13 @@ export default function AdminServicesPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <AdminTabs
-                        value={view}
+                        value={view === "registry" ? "services" : view}
                         onChange={setView}
                         layoutId="service-console-tabs"
                         tabs={[
                             "services",
-                            "registry",
-                            "bindings",
                             "config",
+                            "bindings",
                             "traffic",
                         ].map((value) => ({
                             value,
@@ -337,7 +397,7 @@ export default function AdminServicesPage() {
                         {t("admin.servicesHub.console.trafficUnavailable")}
                     </div>
                 )}
-                {!["traffic", "registry"].includes(view) && (
+                {["services", "bindings"].includes(view) && (
                     <div className="flex flex-wrap items-center gap-3">
                         <input
                             className={`${formInputSmCls} sm:max-w-sm`}
@@ -381,13 +441,39 @@ export default function AdminServicesPage() {
                                 total: services.length,
                             })}
                         </span>
+                        {view === "services" && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="ml-auto"
+                                onClick={() => {
+                                    setRegistryQuery("");
+                                    setView("registry");
+                                }}
+                            >
+                                {t("admin.serviceRegistry.register")}
+                            </Button>
+                        )}
                     </div>
                 )}
                 {view === "registry" && (
-                    <ServiceRegistryPanel
-                        initialQuery={registryQuery}
-                        onChanged={reload}
-                    />
+                    <div className="space-y-4">
+                        <div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setView("services")}
+                            >
+                                ← {t("admin.servicesHub.console.tabs.services")}
+                            </Button>
+                        </div>
+                        <ServiceRegistryPanel
+                            initialQuery={registryQuery}
+                            onChanged={reload}
+                        />
+                    </div>
                 )}
                 {view === "bindings" && (
                     <section className="overflow-hidden rounded-card border border-border bg-surface-elevated">
@@ -452,6 +538,90 @@ export default function AdminServicesPage() {
                     </section>
                 )}
                 {view === "config" && (
+                    <section className="space-y-4">
+                        <div className="rounded-card border border-border bg-surface-elevated p-4 shadow-subtle">
+                            <div className="flex flex-wrap items-end justify-between gap-4">
+                                <div className="w-full sm:max-w-xs">
+                                    <FormField label={t("admin.settings.dataIdLabel")}>
+                                        <CustomSelect
+                                            value={settingsOwner}
+                                            disabled={settingsDirty || bootstrapping}
+                                            onChange={setSettingsOwner}
+                                            aria-label={t("admin.runtime.owner")}
+                                            options={RUNTIME_OWNERS.map((value) => ({
+                                                value,
+                                                label: t(`admin.runtime.owners.${value}`),
+                                            }))}
+                                        />
+                                    </FormField>
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    icon={RefreshCw}
+                                    loading={bootstrapping}
+                                    disabled={settingsDirty || bootstrapping}
+                                    onClick={runClusterBootstrap}
+                                >
+                                    {t("admin.servicesHub.actions.bootstrapConfig")}
+                                </Button>
+                            </div>
+                            {availableSections.length > 1 && (
+                                <div className="mt-4 border-t border-border-subtle pt-3">
+                                    <div className="mb-2 text-micro font-medium text-ink-muted">
+                                        {t("admin.settings.groupLabel")}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {availableSections.map((sec) => {
+                                            const active = settingsSection === sec;
+                                            return (
+                                                <button
+                                                    key={sec}
+                                                    type="button"
+                                                    disabled={settingsDirty || bootstrapping}
+                                                    aria-pressed={active}
+                                                    onClick={() => setSettingsSection(sec)}
+                                                    className={`rounded-full px-3 py-1 text-caption font-medium transition-colors disabled:opacity-50 ${
+                                                        active
+                                                            ? "bg-ink text-canvas shadow-subtle"
+                                                            : "bg-surface-muted text-ink-secondary hover:bg-surface-hover hover:text-ink"
+                                                    }`}
+                                                >
+                                                    {t(`admin.settings.titles.${sec}`)}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                            {bootstrapNotice && (
+                                <div
+                                    role="status"
+                                    className={`mt-3 rounded-control px-3 py-2 text-caption font-medium ${
+                                        bootstrapNotice.ok
+                                            ? "bg-success-soft text-success-fg"
+                                            : "bg-danger-soft text-danger-fg"
+                                    }`}
+                                >
+                                    {bootstrapNotice.ok
+                                        ? t("admin.servicesHub.console.bootstrapSuccess", {
+                                              gatewayRev: bootstrapNotice.gatewayRev,
+                                              sharedRev: bootstrapNotice.sharedRev,
+                                          })
+                                        : t("admin.servicesHub.console.bootstrapFailed")}
+                                </div>
+                            )}
+                        </div>
+                        <ServiceSettingsForm
+                            key={`${settingsOwner}:${settingsSection}:${bootstrapNonce}`}
+                            owner={settingsOwner}
+                            section={settingsSection}
+                            onDirty={setSettingsDirty}
+                        />
+                    </section>
+                )}
+                {view === "config" && (
                     <section className="rounded-card border border-border bg-surface-elevated">
                         <div className="border-b border-border-subtle p-4 text-caption text-ink-muted">
                             {t("admin.servicesHub.console.configHint", {
@@ -504,7 +674,7 @@ export default function AdminServicesPage() {
                                                 </div>
                                             </div>
                                             <Link
-                                                to={`/admin/runtime-settings?owner=${encodeURIComponent(svc.name)}`}
+                                                to={`/admin/services?view=config&owner=${encodeURIComponent(svc.name)}`}
                                             >
                                                 <Button
                                                     variant="outline"
@@ -521,7 +691,7 @@ export default function AdminServicesPage() {
                         </div>
                     </section>
                 )}
-                {!["traffic", "registry"].includes(view) &&
+                {["services", "bindings"].includes(view) &&
                     visibleServices.length === 0 && (
                         <div
                             role="status"
@@ -590,9 +760,17 @@ export default function AdminServicesPage() {
                                                 statusBadgeCls(status);
                                             const canGovern =
                                                 svc.kind === "worker";
+                                            const configTargetOwner =
+                                                svc.name === "document-converter"
+                                                    ? "document-service"
+                                                    : svc.configOwner ||
+                                                      (svc.supportsRuntimeSettings
+                                                          ? svc.name
+                                                          : null);
                                             const svcTraffic = svc.traffic24h;
                                             const workerMeta = [
                                                 svc.workerName,
+                                                svc.health?.endpointHost || null,
                                                 svc.health?.latencyMs !==
                                                     null &&
                                                 svc.health?.latencyMs !==
@@ -722,7 +900,19 @@ export default function AdminServicesPage() {
                                                             />
                                                             <span>
                                                                 {svc.hasDatabase
-                                                                    ? `${svc.health?.database === "ok" ? "D1 OK" : svc.health?.database || "—"}${
+                                                                    ? `${
+                                                                          svc.health
+                                                                              ?.database ===
+                                                                          "ok"
+                                                                              ? svc.databaseName ===
+                                                                                "SQLite"
+                                                                                  ? "SQLite OK"
+                                                                                  : "D1 OK"
+                                                                              : svc
+                                                                                    .health
+                                                                                    ?.database ||
+                                                                                "—"
+                                                                      }${
                                                                           svc
                                                                               .health
                                                                               ?.appliedMigrations !=
@@ -801,9 +991,30 @@ export default function AdminServicesPage() {
                                                                     )}
                                                                 </Button>
                                                             )}
-                                                            {svc.supportsRuntimeSettings && (
+                                                            {!svc.registered &&
+                                                                svc.registryRecord && (
+                                                                    <Button
+                                                                        size="xs"
+                                                                        variant="ghost"
+                                                                        onClick={() => {
+                                                                            setRegistryQuery(
+                                                                                svc
+                                                                                    .registryRecord
+                                                                                    .name,
+                                                                            );
+                                                                            setView(
+                                                                                "registry",
+                                                                            );
+                                                                        }}
+                                                                    >
+                                                                        {t(
+                                                                            "admin.serviceRegistry.history",
+                                                                        )}
+                                                                    </Button>
+                                                                )}
+                                                            {configTargetOwner && (
                                                                 <Link
-                                                                    to={`/admin/runtime-settings?owner=${encodeURIComponent(svc.name)}`}
+                                                                    to={`/admin/services?view=config&owner=${encodeURIComponent(configTargetOwner)}${svc.supportsRuntimeSettings ? "&section=all" : ""}`}
                                                                 >
                                                                     <Button
                                                                         variant="ghost"
@@ -1063,6 +1274,14 @@ export default function AdminServicesPage() {
                                         ? `${formatNumber(detail.health.latencyMs)} ms`
                                         : "—",
                                 ],
+                                ...(detail.kind === "external"
+                                    ? [
+                                          [
+                                              "endpoint",
+                                              detail.health?.endpointHost || "—",
+                                          ],
+                                      ]
+                                    : []),
                                 ["database", detail.databaseName || "—"],
                                 [
                                     "bindings",

@@ -1,3 +1,6 @@
+import { useToast } from "@shared/hooks/useToast";
+import { storageErrorMessage } from "../utils/storageError";
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
@@ -10,13 +13,16 @@ import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { storageService } from "../services/storageService";
 
-const tabs = ["spaces", "credentials", "rules", "files", "directories", "audit"];
-const emptySpace = { id: "", name: "", region: "", bucket: "", endpoint: "", download_endpoint: "", accessKeyId: "", accessKeySecret: "" };
+const tabs = ["spaces", "rules", "files", "directories", "audit"];
+const emptySpace = { id: "", name: "", region: "", bucket: "", endpoint: "", download_endpoint: "" };
 const emptyRule = { purpose: "", name: "", space_id: "", prefix: "agent/documents/{owner}/{yyyy}/{mm}", max_bytes: 20971520, extensions: "pdf,docx", enabled: true };
 
 /** Storage configuration is write-only for credentials; rules never rewrite historical locations. */
 export default function AdminStoragePage() {
     const { t } = useTranslation();
+    const toast = useToast();
+    const feedback = useRef({ t, toast });
+    useEffect(() => { feedback.current = { t, toast }; }, [t, toast]);
     const [tab, setTab] = useState("spaces");
     const [spaces, setSpaces] = useState([]);
     const [profiles, setProfiles] = useState([]);
@@ -70,7 +76,10 @@ export default function AdminStoragePage() {
             setTotal(tab === "files" ? data.total : 0);
             setRowsTab(tab);
         }
-        load().catch(() => { if (!controller.signal.aborted) setError("failed"); })
+        load().catch(cause => { if (!controller.signal.aborted) {
+            const message = storageErrorMessage(cause, feedback.current.t);
+            setError(message); feedback.current.toast.error(message);
+        } })
             .finally(() => { if (!controller.signal.aborted) { setLoading(false); setInitial(false); setRowsTab(tab); } });
         return () => controller.abort();
     }, [tab, space, query, page, marker, revision]);
@@ -82,16 +91,16 @@ export default function AdminStoragePage() {
         try {
             await work({ signal, _silent: true });
             if (!signal.aborted) { setNotice("success"); setRevision(value => value + 1); }
-        } catch { if (!signal.aborted) setError("failed"); }
+        } catch (cause) { if (!signal.aborted) {
+            const message = storageErrorMessage(cause, t); setError(message); toast.error(message);
+        } }
         finally { lock.current = false; if (!signal.aborted) setPending(""); }
     }
 
     function edit(kind, row) {
         setNotice("");
         const endpoint = value => value && !value.includes("://") ? "https://" + value : value || "";
-        setEditor({ kind, existing: !!row, values: kind === "credentials" ? {
-            id: "", name: "", accessKeyId: "", accessKeySecret: "", ...row, is_default: !!row?.is_default,
-        } : kind === "spaces" ? { ...emptySpace, ...row, endpoint: endpoint(row?.endpoint), download_endpoint: endpoint(row?.download_endpoint),
+        setEditor({ kind, existing: !!row, values: kind === "spaces" ? { ...emptySpace, ...row, endpoint: endpoint(row?.endpoint), download_endpoint: endpoint(row?.download_endpoint),
             credential_id: row?.credential_id || (row?.credentialSource === "inline" ? "@inline" : ""),
         } : {
             ...emptyRule, space_id: spaces[0]?.id || "", ...row, extensions: row ? row.extensions.join(",") : emptyRule.extensions,
@@ -102,13 +111,10 @@ export default function AdminStoragePage() {
         event.preventDefault();
         if (!editor) return;
         const { kind, values } = editor;
-        const credentials = values.accessKeyId || values.accessKeySecret
-            ? { credentials: { accessKeyId: values.accessKeyId, accessKeySecret: values.accessKeySecret } } : {};
         const payload = kind === "spaces" ? {
             name: values.name, region: values.region, bucket: values.bucket, endpoint: values.endpoint, download_endpoint: values.download_endpoint,
             ...(values.credential_id !== "@inline" && { credential_id: values.credential_id || null }),
-        } : kind === "credentials" ? { name: values.name, is_default: values.is_default, ...credentials }
-            : { ...values, max_bytes: Number(values.max_bytes), extensions: values.extensions.split(",").map(value => value.trim().toLowerCase()).filter(Boolean) };
+        } : { ...values, max_bytes: Number(values.max_bytes), extensions: values.extensions.split(",").map(value => value.trim().toLowerCase()).filter(Boolean) };
         action("save", async config => {
             await storageService.save(kind, kind === "rules" ? values.purpose : values.id, payload, config);
             if (!config.signal.aborted) setEditor(null);
@@ -118,13 +124,13 @@ export default function AdminStoragePage() {
     function field(key, type = "text", disabled = false) {
         return <FormField key={key} label={t("storage." + key)} htmlFor={"storage-" + key}>
             <input id={"storage-" + key} className={formInputCls} type={type} value={editor.values[key]}
-                required={!key.startsWith("accessKey") || !editor.existing} autoComplete={type === "password" ? "new-password" : "off"}
+                required autoComplete={type === "password" ? "new-password" : "off"}
                 disabled={disabled || !!pending} onChange={event => setEditor(current => ({ ...current, values: { ...current.values, [key]: event.target.value } }))} />
         </FormField>;
     }
 
     const actions = row => <div className="flex items-center gap-2">
-        {["spaces", "rules", "credentials"].includes(tab) && <Button size="sm" variant="ghost" disabled={!!pending} onClick={() => edit(tab, row)}>{t("storage.edit")}</Button>}
+        {["spaces", "rules"].includes(tab) && <Button size="sm" variant="ghost" disabled={!!pending} onClick={() => edit(tab, row)}>{t("storage.edit")}</Button>}
         {tab === "spaces" && <Button size="sm" variant="ghost" loading={pending === "test:" + row.id} disabled={!!pending}
             onClick={() => action("test:" + row.id, config => storageService.test(row.id, config))}>{t("storage.test")}</Button>}
         {tab === "files" && row.status === "ready" && <Button size="sm" variant="ghost" disabled={!!pending} loading={pending === "download:" + row.id}
@@ -141,8 +147,6 @@ export default function AdminStoragePage() {
         render: row => <span className="break-all">{key !== "credential_id" ? row[key]
             : row.credential_id ? profiles.find(item => item.id === row.credential_id)?.name || row.credential_id
                 : t(row.credentialSource === "inline" ? "storage.inlineCredential" : "storage.useDefault")}</span> }));
-    else if (tab === "credentials") columns = ["id", "name", "is_default"].map(key => ({ key, title: t("storage." + key),
-        render: row => key === "is_default" ? t(row.is_default ? "storage.yes" : "storage.no") : row[key] }));
     else if (tab === "rules") columns = ["purpose", "name", "space_id", "prefix", "max_bytes", "extensions", "enabled"].map(key => ({ key, title: t("storage." + key),
         render: row => <span className="break-all">{key === "extensions" ? row.extensions.join(", ") : key === "enabled" ? t(row.enabled ? "storage.yes" : "storage.no") : key === "name" ? row.name || row.purpose : row[key]}</span> }));
     else if (tab === "audit") columns = ["created_at", "actor", "action", "target"].map(key => ({ key, title: t("storage." + key) }));
@@ -178,13 +182,19 @@ export default function AdminStoragePage() {
         <div className="shrink-0 space-y-3 pb-4">
             <div className="text-title font-semibold text-ink">{t("storage.title")}</div>
             <div className="text-caption text-ink-secondary">{t("storage.description")}</div>
+            <Link to="/admin/cloud-credentials" className="mr-4 inline-block text-caption text-ink-secondary underline underline-offset-4">{t("cloudCredentials.manage")}</Link>
+            <Link to="/admin/storage-compatibility" className="inline-block text-caption text-ink-secondary underline underline-offset-4">{t("admin.settings.titles.storage")}</Link>
+            <div className="flex flex-wrap gap-4 text-caption">
+                <Link to="/admin/services?view=config&owner=shared" className="underline underline-offset-4">{t("storage.configureGlobal")}</Link>
+                <Link to="/admin/services?view=config&owner=agent" className="underline underline-offset-4">{t("storage.configureAdmin")}</Link>
+            </div>
             {status && <div className="text-caption text-ink-secondary">{t(status.enabled ? "storage.writesEnabled" : "storage.writesDisabled")}</div>}
             <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("storage.title")}>
                 {tabs.map(value => <Button key={value} role="tab" aria-selected={tab === value} variant={tab === value ? "primary" : "ghost"}
                     onClick={() => switchView(value)}>{t("storage." + value)}</Button>)}
             </div>
             <div className="flex flex-wrap items-end gap-3">
-                {["spaces", "rules", "credentials"].includes(tab) && <Button disabled={!!pending} onClick={() => edit(tab)}>{t("storage.add")}</Button>}
+                {["spaces", "rules"].includes(tab) && <Button disabled={!!pending} onClick={() => edit(tab)}>{t("storage.add")}</Button>}
                 {(tab === "files" || tab === "directories") && <>
                     <FormField label={t("storage.space_id")}><CustomSelect value={space} options={[{ value: "", label: t("storage.chooseSpace") }, ...spaces.map(item => ({ value: item.id, label: item.name }))]}
                         onChange={value => { setSpace(value); navigatePrefix(""); }} /></FormField>
@@ -209,13 +219,13 @@ export default function AdminStoragePage() {
                 </ol>
             </nav>}
             {tab === "directories" && <div className="text-caption text-ink-secondary">{t("storage.directoryHint")}</div>}
-            {error && <div role="alert" className="text-danger-fg">{t("storage." + error)}</div>}
+            {error && <div role="alert" className="text-danger-fg">{error}</div>}
             {notice && <div role="status" className="text-ink-secondary">{t("storage." + notice)}</div>}
         </div>
         <div className="min-h-0 flex-1"><DataTable columns={columns} rows={rowsTab === tab ? rows : []} rowKey={row => row.id || row.purpose} loading={loading || rowsTab !== tab}
             emptyTitle={t("storage.empty")} minWidth="850px" paginationDisabled={tab !== "files"}
             page={page} pageSize={50} total={total} onPageChange={setPage} /></div>
-        <Modal isOpen={!!editor} onClose={() => { if (!lock.current) setEditor(null); }} title={t(editor?.kind === "spaces" ? "storage.spaceEditor" : editor?.kind === "credentials" ? "storage.credentialEditor" : "storage.ruleEditor")}
+        <Modal isOpen={!!editor} onClose={() => { if (!lock.current) setEditor(null); }} title={t(editor?.kind === "spaces" ? "storage.spaceEditor" : "storage.ruleEditor")}
             width="max-w-2xl" height={640} hideCloseButton={!!pending} closeOnOutsideClick={!pending}
             footer={<div className="flex justify-end gap-2"><Button variant="ghost" disabled={!!pending} onClick={() => setEditor(null)}>{t("storage.cancel")}</Button>
                 <Button type="submit" form="storage-editor-form" loading={pending === "save"}>{t("storage.save")}</Button></div>}>
@@ -229,11 +239,6 @@ export default function AdminStoragePage() {
                                 ...(editor.values.credentialSource === "inline" ? [{ value: "@inline", label: t("storage.inlineCredential") }] : []),
                                 ...profiles.map(item => ({ value: item.id, label: item.name }))]}
                             onChange={value => setEditor(current => ({ ...current, values: { ...current.values, credential_id: value } }))} /></FormField>
-                    </> : editor.kind === "credentials" ? <>
-                        {field("id", "text", editor.existing)}{field("name")}{field("accessKeyId", "password")}{field("accessKeySecret", "password")}
-                        <FormField label={t("storage.is_default")}><CustomSelect value={editor.values.is_default ? "yes" : "no"} disabled={!!pending}
-                            options={[{ value: "yes", label: t("storage.yes") }, { value: "no", label: t("storage.no") }]}
-                            onChange={value => setEditor(current => ({ ...current, values: { ...current.values, is_default: value === "yes" } }))} /></FormField>
                     </> : <>
                         {field("purpose", "text", editor.existing)}
                         {field("name")}
@@ -245,7 +250,7 @@ export default function AdminStoragePage() {
                             onChange={value => setEditor(current => ({ ...current, values: { ...current.values, enabled: value === "yes" } }))} /></FormField>
                     </>}
                 </div>
-                {error && <div role="alert" className="text-danger-fg">{t("storage." + error)}</div>}
+                {error && <div role="alert" className="text-danger-fg">{error}</div>}
             </form>}
         </Modal>
         <ConfirmModal isOpen={!!remove} onClose={() => { if (!lock.current) setRemove(null); }} title={t("storage.delete")}
@@ -266,7 +271,7 @@ export default function AdminStoragePage() {
             }}><div className="text-caption text-ink-secondary">{t("storage.emptyDirectoryHint")}</div>
                 <FormField label={t("storage.prefix")} htmlFor="directory-prefix"><input id="directory-prefix" className={formInputCls} required disabled={!!pending || directory.deleting}
                     value={directory.prefix} onChange={event => setDirectory(current => ({ ...current, prefix: event.target.value }))} /></FormField>
-                {error && <div role="alert" className="text-danger-fg">{t("storage." + error)}</div>}
+                {error && <div role="alert" className="text-danger-fg">{error}</div>}
             </form>}
         </Modal>
     </div>;

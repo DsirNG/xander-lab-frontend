@@ -118,6 +118,7 @@ export default function AdminAgentWebSearchPage() {
                 >
                     {t("admin.ops.searchRecords")}
                 </Link>
+            <Link to="/admin/search-defaults" className="text-caption font-medium text-ink-secondary underline underline-offset-4">{t("admin.settings.titles.search")}</Link>
             </OperationsHeader>
 
             <div className="min-h-0 flex-1 overflow-y-auto">

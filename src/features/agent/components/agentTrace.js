@@ -19,6 +19,11 @@ export const IMAGE_RESEND_TOOL = "image_resend";
  * “它说做完了，我什么也没看见”。</p>
  */
 export const ARTIFACT_TOOL = "emit_artifact";
+export const ARTIFACT_TOOLS = new Set([
+    "emit_artifact",
+    "generate_document",
+    "convert_document",
+]);
 
 /** 轨迹状态：running 执行中、done 成功、error 失败、cancelled 用户停止。 */
 const resultStatus = (payload) => {
@@ -85,7 +90,7 @@ export const mergeToolTraces = (messages = []) => {
             continue;
         }
 
-        if (tool === ARTIFACT_TOOL) {
+        if (ARTIFACT_TOOLS.has(tool)) {
             // 交付卡自己就是这次调用的展示物；只有失败才需要一张轨迹卡说明原因。
             if (kind === "tool_result" && resultStatus(payload) !== "done") {
                 merged.push({
@@ -192,7 +197,7 @@ export const mergeLiveTraces = (steps = []) => {
             merged.push(step);
             return;
         }
-        if (tool === ARTIFACT_TOOL) {
+        if (ARTIFACT_TOOLS.has(tool)) {
             // 同上：成功交付不留轨迹卡，失败才留，且不必等 tool_call 先建卡。
             if (
                 step.phase === "error" ||

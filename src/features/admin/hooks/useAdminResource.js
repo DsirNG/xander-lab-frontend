@@ -26,12 +26,13 @@ export function useAdminResource(loader, params) {
                         loader,
                     });
             })
-            .catch(() => {
+            .catch((error) => {
                 if (!controller.signal.aborted && current === version.current)
                     setState({
                         data: null,
                         loading: false,
                         error: true,
+                        errorDetail: error,
                         params,
                         loader,
                     });
@@ -43,6 +44,7 @@ export function useAdminResource(loader, params) {
         data: matches ? state.data : null,
         loading: !matches || state.loading,
         error: matches && state.error,
+        errorDetail: matches && state.error ? state.errorDetail : null,
         reload: () => setRevision((value) => value + 1),
     };
 }

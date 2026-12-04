@@ -133,7 +133,7 @@ const mockTraffic = {
     },
 };
 
-async function mount(lng = "zh") {
+async function mount(lng = "zh", path = "/admin/services") {
     const i18n = createInstance();
     await i18n.use(initReactI18next).init({
         lng,
@@ -141,7 +141,7 @@ async function mount(lng = "zh") {
         interpolation: { escapeValue: false },
     });
     render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
             <I18nextProvider i18n={i18n}>
                 <AdminServicesPage />
             </I18nextProvider>
@@ -149,8 +149,8 @@ async function mount(lng = "zh") {
     );
     await screen.findByText(
         lng === "zh"
-            ? zh.admin.servicesHub.topologyTitle
-            : en.admin.servicesHub.topologyTitle,
+            ? zh.admin.servicesHub.title
+            : en.admin.servicesHub.title,
     );
     return i18n;
 }
@@ -160,6 +160,7 @@ beforeEach(() =>
         .spyOn(adminService, "getServiceRegistry")
         .mockResolvedValue({ services: [], allowedHosts: [] }),
 );
+beforeEach(() => vi.spyOn(adminService, "getServiceSettings").mockResolvedValue({ enabled: true, encryptionReady: true, revision: 0, fields: [] }));
 afterEach(() => vi.restoreAllMocks());
 
 it("renders service topology health, error samples, route explorer, and updates governance", async () => {
@@ -265,13 +266,13 @@ it("filters services, shows declared bindings and configuration revisions in bot
         screen.getByRole("link", {
             name: en.admin.servicesHub.actions.configure,
         }),
-    ).toHaveAttribute("href", "/admin/runtime-settings?owner=agent");
+    ).toHaveAttribute("href", "/admin/services?view=config&owner=agent");
     fireEvent.click(
         screen.getByRole("tab", {
             name: en.admin.servicesHub.console.tabs.services,
         }),
     );
-    fireEvent.change(search, { target: { value: "document-converter" } });
+    fireEvent.change(screen.getByRole("textbox", { name: en.admin.servicesHub.console.search }), { target: { value: "document-converter" } });
     fireEvent.click(
         screen.getByRole("button", {
             name: en.admin.servicesHub.serviceNames["document-converter"],
@@ -369,4 +370,40 @@ it("includes registered HTTP services in the unified overview and opens registra
     expect(
         screen.getByRole("textbox", { name: en.admin.serviceRegistry.search }),
     ).toHaveValue("My external converter");
+});
+
+
+it("restores a service runtime editor from its URL without leaving the service console", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue(mockTopology);
+    vi.spyOn(adminService, "getServiceTraffic").mockResolvedValue(mockTraffic);
+    await mount("en", "/admin/services?view=config&owner=agent");
+    await screen.findByText(en.admin.settings.empty);
+    expect(adminService.getServiceSettings.mock.calls[0][0]).toEqual({ owner: "agent", section: "runtime" });
+    expect(screen.getByRole("tab", { name: en.admin.servicesHub.console.tabs.config })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByLabelText(en.admin.runtimeFields.BILLING_GRANT_REGISTER)).not.toBeInTheDocument();
+});
+
+it("switches config groups to all managed settings and triggers cluster config bootstrap", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue(mockTopology);
+    vi.spyOn(adminService, "getServiceTraffic").mockResolvedValue(mockTraffic);
+    const bootstrapSpy = vi.spyOn(adminService, "bootstrapClusterConfig").mockResolvedValue({
+        gateway: { revision: 2 },
+        shared: { revision: 3 },
+    });
+    await mount("en", "/admin/services?view=config&owner=agent");
+    await screen.findByText(en.admin.settings.empty);
+
+    fireEvent.click(screen.getByRole("button", { name: en.admin.settings.titles.all }));
+    await waitFor(() =>
+        expect(adminService.getServiceSettings).toHaveBeenLastCalledWith(
+            { owner: "agent", section: "all" },
+            expect.any(Object),
+        ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: en.admin.servicesHub.actions.bootstrapConfig }));
+    await waitFor(() => expect(bootstrapSpy).toHaveBeenCalledTimes(1));
+    expect(
+        await screen.findByText("Cluster managed configuration initialized and synced (gateway v2, shared v3)"),
+    ).toBeInTheDocument();
 });

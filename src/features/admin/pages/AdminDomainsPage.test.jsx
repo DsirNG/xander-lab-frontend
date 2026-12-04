@@ -1,0 +1,87 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createInstance } from "i18next";
+import { I18nextProvider, initReactI18next } from "react-i18next";
+import { afterEach, expect, it, vi } from "vitest";
+import en from "@/locales/en";
+import { domainService } from "../services/domainService";
+import AdminDomainsPage from "./AdminDomainsPage";
+import DomainCredentialsDialog from "../components/DomainCredentialsDialog";
+const provider = { id:"provider-1",name:"DigitalPlat",consoleUrl:"https://dashboard.digitalplat.org/",account:"owner@example.test",defaultRecipient:"notify@example.test",hasPassword:true,revision:1 };
+const domain = { id:"test",name:"dinqor.qd.je",registrar:"DigitalPlat",expiresOn:"2027-12-02",renewalOn:"2027-08-04",recipient:"owner@example.test",renewalUrl:"https://example.test",notes:"",enabled:true,revision:1,status:"PENDING" };
+async function mount() {
+    vi.spyOn(domainService,"list").mockResolvedValue({records:[domain]});
+    vi.spyOn(domainService,"providers").mockResolvedValue({records:[provider]});
+    const i18n=createInstance();
+    await i18n.use(initReactI18next).init({lng:"en",resources:{en:{translation:en}},interpolation:{escapeValue:false}});
+    render(<I18nextProvider i18n={i18n}><AdminDomainsPage /></I18nextProvider>);
+    await screen.findByText("dinqor.qd.je");
+    expect(document.body.textContent).not.toContain("NaN");
+}
+afterEach(()=>{cleanup();vi.restoreAllMocks();});
+it("blocks duplicate submits and preserves the selected domain revision",async()=>{
+    let finish;
+    const save=vi.spyOn(domainService,"save").mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+    await mount();
+    fireEvent.click(screen.getByRole("button",{name:"Edit / mark renewed"}));
+    fireEvent.change(screen.getByLabelText("Expiry date"),{target:{value:"2028-12-02"}});
+    const form=document.getElementById("domain-form");
+    fireEvent.submit(form);fireEvent.submit(form);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toMatchObject({id:"test",revision:1,expiresOn:"2028-12-02"});
+    fireEvent.keyDown(document,{key:"Escape"});
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await act(async()=>finish());
+    await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+});
+it("selects a registrar account, fills its notification address and sends the association",async()=>{
+    const save=vi.spyOn(domainService,"save").mockResolvedValue({id:"new"});
+    await mount();
+    fireEvent.click(screen.getByRole("button",{name:"Add domain"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Choose a registrar account"}));
+    fireEvent.click(screen.getByRole("option",{name:"DigitalPlat · owner@example.test"}));
+    expect(screen.getByLabelText("Reminder email").value).toBe("notify@example.test");
+    expect(screen.getByLabelText("Reminder email").required).toBe(true);
+    fireEvent.change(screen.getByLabelText("Reminder email"),{target:{value:"custom@example.test"}});
+    fireEvent.submit(document.getElementById("domain-form"));
+    await waitFor(()=>expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0]).toMatchObject({providerId:provider.id,recipient:"custom@example.test",renewalUrl:provider.consoleUrl});
+    expect(save.mock.calls[0][0]).not.toHaveProperty("password");
+});
+it("leaves a saved password blank in the provider editor and guards duplicate submissions",async()=>{
+    let finish;
+    const save=vi.spyOn(domainService,"saveProvider").mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+    await mount();
+    fireEvent.click(screen.getByRole("button",{name:"Registrar accounts"}));
+    fireEvent.click(screen.getByRole("button",{name:"Edit registrar account"}));
+    expect(screen.getByLabelText("Login password (optional)").value).toBe("");
+    const form=document.getElementById("domain-provider-form");
+    fireEvent.submit(form);fireEvent.submit(form);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toMatchObject({id:provider.id,revision:1,password:"",clearPassword:false});
+    await act(async()=>finish(provider));
+});
+it("fetches passwords only when explicitly requested and discards them on close",async()=>{
+    const read=vi.spyOn(domainService,"providerPassword").mockResolvedValue({password:"example-secret"});
+    const i18n=createInstance();
+    await i18n.use(initReactI18next).init({lng:"en",resources:{en:{translation:en}},interpolation:{escapeValue:false}});
+    const view=render(<I18nextProvider i18n={i18n}><DomainCredentialsDialog provider={provider} onClose={()=>{}} /></I18nextProvider>);
+    expect(read).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Read saved password"}));
+    await waitFor(()=>expect(screen.getByLabelText("Password").value).toBe("example-secret"));
+    expect(screen.getByLabelText("Password").type).toBe("password");
+    const signal=read.mock.calls[0][1].signal;
+    view.unmount();expect(signal.aborted).toBe(true);
+    render(<I18nextProvider i18n={i18n}><DomainCredentialsDialog provider={provider} onClose={()=>{}} /></I18nextProvider>);
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.getByRole("link",{name:"Renew"}).getAttribute("href")).toBe(provider.consoleUrl);
+});
+it("retains the draft after failed save and allows retry",async()=>{
+    vi.spyOn(domainService,"save").mockRejectedValue(new Error("offline"));
+    await mount();
+    fireEvent.click(screen.getByRole("button",{name:"Edit / mark renewed"}));
+    fireEvent.change(screen.getByLabelText("Registrar"),{target:{value:"Keep this"}});
+    fireEvent.submit(document.getElementById("domain-form"));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Registrar").value).toBe("Keep this");
+    expect(screen.getByRole("button",{name:"Save"}).disabled).toBe(false);
+});

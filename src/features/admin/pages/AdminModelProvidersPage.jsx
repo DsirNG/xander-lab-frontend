@@ -141,6 +141,7 @@ const AdminModelProvidersPage = () => {
                 <Button variant="primary" size="sm" icon={Plus} onClick={openCreate}>
                     {t("admin.providers.add")}
                 </Button>
+            <Link to="/admin/model-defaults" className="text-caption font-medium text-ink-secondary underline underline-offset-4">{t("admin.settings.titles.models")}</Link>
             </OperationsHeader>
 
             <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">

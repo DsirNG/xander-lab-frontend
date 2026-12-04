@@ -26,16 +26,22 @@ export const adminService = {
     testDocumentService: (format, config) => post(`/api/admin/document-service/test-${format}`, {}, { ...config, responseType: "arraybuffer", timeout: 120000, _retry: 0, _silent: true }),
     conversationDiagnostics: ({ id, ...params }, config) =>
         get(`/api/admin/agent-conversations/${encodeURIComponent(id)}`, params, config),
-    getRuntimeSettings: ({ owner }, config) =>
-        get(`/api/admin/runtime-settings/${owner}`, undefined, config),
-    saveRuntimeSettings: (owner, payload, config) =>
-        put(`/api/admin/runtime-settings/${owner}`, payload, config),
+    getServiceSettings: ({ owner, section = "runtime" }, config) =>
+        get(section === "runtime" ? `/api/admin/runtime-settings/${owner}` : `/api/admin/settings/${owner}/${section}`, undefined, config),
+    saveServiceSettings: (owner, section, payload, config) =>
+        put(section === "runtime" ? `/api/admin/runtime-settings/${owner}` : `/api/admin/settings/${owner}/${section}`, payload, config),
     syncSharedRuntimeSettings: (config) =>
         post("/api/admin/runtime-settings/shared/sync", {}, config),
+    bootstrapClusterConfig: (config) =>
+        post("/api/admin/services/bootstrap-config", {}, config),
     getServiceTopology: (_params, config) =>
         get("/api/admin/services/topology", undefined, config),
     getServiceTraffic: ({ hours = 24 } = {}, config) =>
         get("/api/admin/services/traffic", { hours }, config),
+    getSystemLogs: (params = {}, config) =>
+        get("/api/admin/system-logs", params, config),
+    clearSystemLogs: (params = {}, config) =>
+        del("/api/admin/system-logs", params, config),
     updateServiceGovernance: (service, payload, config) =>
         put(
             `/api/admin/services/${encodeURIComponent(service)}/governance`,

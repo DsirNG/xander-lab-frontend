@@ -19,7 +19,7 @@ const MAX_RECONNECT_DELAY_MS = 5000;
 /**
  * Dindor 对话状态：服务端快照是事实来源，SSE 仅负责增量反馈与断线续传。
  */
-export const useAgentConversation = ({ conversationId }) => {
+export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const { t: translate } = useTranslation();
     const translateRef = useRef(translate);
     useEffect(() => {
@@ -41,11 +41,11 @@ export const useAgentConversation = ({ conversationId }) => {
         markConversationRead,
         setConversationPinned,
         markSessionRunning,
-    } = useAgentSessions();
+    } = useAgentSessions({ enabled });
     const [conversation, setConversation] = useState(null);
     const [messages, setMessages] = useState([]);
     const [workspaceResults, setWorkspaceResults] = useState([]);
-    const [loading, setLoading] = useState(Boolean(routeConversationId));
+    const [loading, setLoading] = useState(Boolean(enabled && routeConversationId));
     const [creating, setCreating] = useState(false);
     const [running, setRunning] = useState(false);
     const [cancelling, setCancelling] = useState(false);
@@ -719,7 +719,7 @@ export const useAgentConversation = ({ conversationId }) => {
         setReconnecting(false);
         updateRunning(false);
 
-        if (!id) {
+        if (!enabled || !id) {
             setConversation(null);
             setMessages([]);
             setWorkspaceResults([]);
@@ -748,6 +748,7 @@ export const useAgentConversation = ({ conversationId }) => {
         applySnapshot,
         beginRunGeneration,
         conversationId,
+        enabled,
         openConversation,
         streamEpochRef,
         updateCancelling,

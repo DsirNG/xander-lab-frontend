@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SlidersHorizontal } from "lucide-react";
@@ -139,6 +140,7 @@ export default function AdminMailPage() {
                         {t("admin.ops.mailConfig")}
                     </Button>
                 )}
+            <Link to="/admin/mail-settings" className="text-caption font-medium text-ink-secondary underline underline-offset-4">{t("admin.settings.titles.mail")}</Link>
             </OperationsHeader>
 
             {/* Compact channel status ribbon — replaces giant stacked form card */}

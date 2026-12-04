@@ -1,4 +1,5 @@
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import {
     act,
     fireEvent,
@@ -66,7 +67,7 @@ it("configures three cards, calculates cents and prevents duplicate saves while 
                 resolve = done;
             }),
     );
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await ready();
     for (const [i, n] of [10, 50, 100].entries()) {
         fireEvent.change(inputs("pointsCardId")[i], {
@@ -106,7 +107,7 @@ it("configures three cards, calculates cents and prevents duplicate saves while 
     await waitFor(() => expect(save()).toBeEnabled());
 });
 it("rejects incomplete, invalid quantities and duplicate IDs before sending", async () => {
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await ready();
     fireEvent.click(
         screen.getByLabelText("admin.wechatCredential.pointsCardEnabled 1"),
@@ -143,7 +144,7 @@ it("preserves failed edits and sends disabled cards or explicit empty arrays", a
     adminService.saveVirtualPaySettings.mockRejectedValueOnce({
         response: { data: { message: "save failed" } },
     });
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await ready();
     expect(inputs("pointsCardId")[0]).toHaveValue("POINTS_50");
     fireEvent.click(
@@ -170,7 +171,7 @@ it("preserves failed edits and sends disabled cards or explicit empty arrays", a
 });
 it("blocks empty-form saves when loading fails and allows retry", async () => {
     adminService.getVirtualPaySettings.mockRejectedValue(new Error("offline"));
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await screen.findByRole("alert");
     expect(
         screen.queryByRole("button", { name: "common.save" }),
@@ -184,7 +185,7 @@ it("blocks empty-form saves when loading fails and allows retry", async () => {
 it("saves the managed QR environment without requiring the stored AppSecret again", async () => {
     adminService.getWechatCredential.mockResolvedValue({ appId: "wx-test", secretConfigured: true, envVersion: "trial" });
     adminService.saveWechatCredential.mockResolvedValue({});
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     fireEvent.click(
         await screen.findByRole("combobox", {
             name: "admin.wechatCredential.envVersion",

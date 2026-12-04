@@ -156,14 +156,14 @@ const DataTable = ({
                 )}
             </div>
 
-            <Pagination
+            {Number.isInteger(page) && page > 0 && Number.isInteger(pageSize) && pageSize > 0 && Number.isFinite(total) && total >= 0 && <Pagination
                 page={page}
                 pageSize={pageSize}
                 total={total}
                 disabled={paginationDisabled}
                 onPageChange={onPageChange}
                 onPageSizeChange={onPageSizeChange}
-            />
+            />}
         </section>
     );
 };

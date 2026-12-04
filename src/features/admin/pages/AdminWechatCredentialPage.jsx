@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Coins, CreditCard, KeyRound, Trash2 } from "lucide-react";
@@ -251,6 +252,7 @@ const AdminWechatCredentialPage = () => {
                         ? t("admin.wechatCredential.configured")
                         : t("admin.wechatCredential.notConfigured")}
                 </span>
+            <Link to="/admin/wechat-settings" className="text-caption font-medium text-ink-secondary underline underline-offset-4">{t("admin.settings.titles.wechat")}</Link>
             </OperationsHeader>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">

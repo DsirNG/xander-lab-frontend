@@ -35,3 +35,25 @@ describe("App 404 routes", () => {
         ).toBeInTheDocument();
     });
 });
+
+describe("Public legal routes", () => {
+    it("renders Privacy Policy on /legal/privacy", async () => {
+        renderRoute("/legal/privacy");
+        expect(
+            await screen.findByRole("heading", {
+                level: 1,
+                name: /Privacy Policy|隐私政策/,
+            }),
+        ).toBeInTheDocument();
+    });
+
+    it("renders Terms of Service on /legal/terms", async () => {
+        renderRoute("/legal/terms");
+        expect(
+            await screen.findByRole("heading", {
+                level: 1,
+                name: /Terms of Service|用户协议/,
+            }),
+        ).toBeInTheDocument();
+    });
+});

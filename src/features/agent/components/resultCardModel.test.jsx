@@ -51,11 +51,13 @@ describe("cross-client result contract", () => {
     });
     it("covers the complete tool card contract in standalone frontend CI", () => {
         const names =
-            `remember recall_memory query_knowledge create_knowledge start_knowledge_quiz record_knowledge_quiz emit_quiz emit_artifact blog_generate plan_tasks image_generate image_resend query_posts query_plans query_plan_series query_email_reminders query_unsynced_posts delegate_subtask create_blog_draft create_plan_series update_plan_series activate_plan_series retry_plan_series schedule_plan update_plan send_email email_reminder update_email_reminder publish_post`.split(
+            `remember recall_memory query_knowledge create_knowledge start_knowledge_quiz record_knowledge_quiz emit_quiz emit_artifact generate_document convert_document read_skill read_audio transcribe_music blog_generate plan_tasks image_generate image_resend query_posts query_plans query_plan_series query_email_reminders query_unsynced_posts delegate_subtask create_blog_draft create_plan_series update_plan_series activate_plan_series retry_plan_series schedule_plan update_plan send_email email_reminder update_email_reminder publish_post`.split(
                 " ",
             );
         expect(Object.keys(CARD_TOOLS).sort()).toEqual(names.sort());
         expect(CARD_TOOLS.publish_post).toBe("publication");
+        expect(CARD_TOOLS.transcribe_music).toBe("music");
+        expect(CARD_TOOLS.read_audio).toBe("audio");
     });
 
     it("unwraps runtime mutation outcomes and exposes the created draft", () => {
@@ -108,6 +110,21 @@ describe("cross-client result contract", () => {
             resultCardModel("mcp_custom", { content: "Vendor result" }).rows[0]
                 .description,
         ).toBe("Vendor result");
+        expect(
+            resultCardModel("mcp_custom", { ok: true, hint: "Internal LLM hint" }).rows[0]
+                .description,
+        ).toBe("");
+        const music = resultCardModel("transcribe_music", {
+            ok: true,
+            name: "瑶族舞曲.m4a",
+            instrument: "violin",
+            tempoBpm: 112,
+            estimatedKey: "G minor",
+            guidance: "Internal LLM guidance",
+        });
+        expect(music.family).toBe("music");
+        expect(music.rows[0].title).toBe("瑶族舞曲.m4a");
+        expect(music.rows[0].description).toBe("");
     });
     it("restores outcomes before the matching answer, deduplicates replay and preserves separate calls", () => {
         const messages = [

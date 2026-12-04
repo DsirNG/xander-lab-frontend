@@ -1,3 +1,4 @@
+import FileArtifactIcon from "./FileArtifactIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { pasteAttachments } from "../utils/pasteAttachments";
 import {
@@ -6,7 +7,6 @@ import {
     Blocks,
     BookOpen,
     Brain,
-    FileText,
     Globe,
     Image as ImageIcon,
     Loader2,
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 const ACCEPTED_ATTACHMENT_TYPES =
-    "image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.json,.html,.xml,.doc,.docx,.rtf,.odt,.ppt,.pptx,.csv,.xls,.xlsx,.tsv,.java,.js,.jsx,.ts,.tsx,.py,.css";
+    "image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.json,.html,.xml,.doc,.docx,.rtf,.odt,.ppt,.pptx,.csv,.xls,.xlsx,.tsv,.java,.js,.jsx,.ts,.tsx,.py,.css,.mp3,.m4a,.wav,.aac,.ogg,.opus,.flac,.webm";
 
 const QUICK_ACTIONS = [
     {
@@ -52,6 +52,10 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
     const imageSrc = attachment.url || attachment.previewUrl;
     const progress = Math.max(0, Math.min(100, Number(attachment.progress) || 0));
 
+    const progressLabel = progress >= 100
+        ? t("blog.agentChat.attachmentProcessing")
+        : progress > 0 ? `${progress}%` : t("blog.agentChat.attachmentUploading");
+
     return (
         <div
             className="group relative"
@@ -77,15 +81,13 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-canvas/45 text-ink">
                             <Loader2 className="h-4 w-4 animate-spin text-accent" />
                             <span className="text-[10px] font-medium tabular-nums">
-                                {progress > 0
-                                    ? `${progress}%`
-                                    : t("blog.agentChat.attachmentUploading")}
+                                {progressLabel}
                             </span>
                         </div>
                         <div className="absolute inset-x-0 bottom-0 h-1 bg-border-subtle">
                             <div
                                 className="h-full bg-accent transition-[width] duration-150"
-                                style={{ width: `${Math.max(progress, 8)}%` }}
+                                style={{ width: `${progress}%` }}
                             />
                         </div>
                     </div>
@@ -103,14 +105,12 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
                             {attachment.name}
                         </span>
                         <span className="shrink-0 text-micro font-medium tabular-nums text-ink-muted">
-                            {progress > 0
-                                ? `${progress}%`
-                                : t("blog.agentChat.attachmentUploading")}
+                            {progressLabel}
                         </span>
                         <div className="absolute inset-x-0 bottom-0 h-0.5 bg-border-subtle">
                             <div
                                 className="h-full bg-accent transition-[width] duration-150"
-                                style={{ width: `${Math.max(progress, 8)}%` }}
+                                style={{ width: `${progress}%` }}
                             />
                         </div>
                     </div>
@@ -121,8 +121,8 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
                     <span className="max-w-32 truncate text-ink">
                         {attachment.name}
                     </span>
-                    <span className="shrink-0 text-micro">
-                        {t("blog.agentChat.attachmentUploadFailedShort")}
+                    <span className="max-w-56 truncate text-micro" title={attachment.errorMessage}>
+                        {attachment.errorMessage || t("blog.agentChat.attachmentUploadFailedShort")}
                     </span>
                     {onRetry ? (
                         <button
@@ -146,7 +146,7 @@ const AttachmentPreview = ({ attachment, onRemove, onRetry, t }) => {
                 />
             ) : (
                 <div className="flex h-10 items-center gap-2 rounded-xl border border-border px-3 text-caption text-ink">
-                    <FileText className="h-4 w-4 text-ink-muted" />
+                    <FileArtifactIcon filename={attachment.name} className="h-10 w-10" />
                     <span className="max-w-40 truncate">{attachment.name}</span>
                 </div>
             )}

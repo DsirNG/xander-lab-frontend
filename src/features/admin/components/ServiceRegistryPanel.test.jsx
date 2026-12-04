@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import {
     fireEvent,
     render,
@@ -43,7 +44,7 @@ async function mount(props = {}) {
         });
     render(
         <I18nextProvider i18n={i18n}>
-            <ServiceRegistryPanel {...props} />
+            <MemoryRouter><ServiceRegistryPanel {...props} /></MemoryRouter>
         </I18nextProvider>,
     );
     await screen.findByText(en.admin.serviceRegistry.title);
@@ -225,4 +226,12 @@ it("disables registration until allowed hosts are configured and recovers a fail
     expect(
         await screen.findByText(en.admin.serviceRegistry.notConfigured),
     ).toBeInTheDocument();
+});
+
+it("links to Core configuration and omits pagination for an empty registry", async () => {
+    vi.spyOn(adminService, "getServiceRegistry").mockResolvedValue({ services: [], allowedHosts: [] });
+    await mount();
+    expect(await screen.findByRole("link", { name: en.admin.serviceRegistry.configureHosts })).toHaveAttribute("href", "/admin/services?view=config&owner=core");
+    expect(document.body.textContent).not.toContain("NaN");
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
 });

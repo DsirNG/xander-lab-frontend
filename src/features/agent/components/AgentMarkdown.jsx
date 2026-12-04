@@ -13,7 +13,7 @@ import "katex/dist/katex.min.css";
 import CodeBlock from "@shared/ui/data-display/CodeBlock";
 import Modal from "@shared/ui/overlays/Modal";
 import { useAgentImagePreview } from "./AgentImagePreview";
-import { HtmlSandboxPreview } from "@features/htmlPreview";
+import AgentCodePreview from "./AgentCodePreview";
 
 /** 对话正文无需额外公式边框；展开模型常用的 \boxed{...}，避免流式渲染时出现残缺框线。 */
 const unwrapBoxedExpressions = (text) => {
@@ -156,12 +156,14 @@ const createMarkdownComponents = (codeAppearance) => ({
     code({ className, children, ...props }) {
         const match = /language-([\w-]+)/.exec(className || "");
         if (match) {
+            const lang = match[1].toLowerCase();
             return (
                 <CodeBlock
                     code={String(children).replace(/\n$/, "")}
                     language={match[1]}
+                    defaultMode={lang === "abc" ? "preview" : "code"}
                     appearance={codeAppearance}
-                    previewComponent={HtmlSandboxPreview}
+                    previewComponent={AgentCodePreview}
                 />
             );
         }
@@ -191,9 +193,58 @@ const createMarkdownComponents = (codeAppearance) => ({
     },
     table({ children, ...props }) {
         return (
-            <div className="my-3 overflow-x-auto rounded-lg border border-border">
-                <table {...props}>{children}</table>
+            <div className="my-3 overflow-x-auto rounded-xl border border-border bg-surface/40">
+                <table
+                    className="m-0 w-full border-collapse text-left text-body"
+                    {...props}
+                >
+                    {children}
+                </table>
             </div>
+        );
+    },
+    thead({ children, ...props }) {
+        return (
+            <thead className="border-b border-border bg-surface/80" {...props}>
+                {children}
+            </thead>
+        );
+    },
+    tbody({ children, ...props }) {
+        return (
+            <tbody className="divide-y divide-border-subtle" {...props}>
+                {children}
+            </tbody>
+        );
+    },
+    tr({ children, ...props }) {
+        return (
+            <tr
+                className="border-0 transition-colors hover:bg-surface-hover/50"
+                {...props}
+            >
+                {children}
+            </tr>
+        );
+    },
+    th({ children, ...props }) {
+        return (
+            <th
+                className="px-3.5 py-2.5 text-caption font-semibold text-ink"
+                {...props}
+            >
+                {children}
+            </th>
+        );
+    },
+    td({ children, ...props }) {
+        return (
+            <td
+                className="px-3.5 py-2.5 align-top text-body text-ink-secondary"
+                {...props}
+            >
+                {children}
+            </td>
         );
     },
     blockquote({ children, ...props }) {
@@ -340,7 +391,7 @@ const AgentMarkdown = memo(
             <>
                 <div
                     ref={markdownRef}
-                    className="prose prose-sm relative min-w-0 max-w-none break-words prose-li:my-1.5 prose-li:leading-7 prose-li:text-ink-secondary prose-strong:text-ink prose-pre:my-3 prose-pre:bg-transparent prose-pre:p-0 prose-table:text-sm [&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-1"
+                    className="prose prose-sm relative min-w-0 max-w-none break-words prose-li:my-1.5 prose-li:leading-7 prose-li:text-ink-secondary prose-strong:text-ink prose-pre:my-3 prose-pre:bg-transparent prose-pre:p-0 prose-table:my-0 prose-table:text-sm [&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-1"
                 >
                     <ReactMarkdown
                         remarkPlugins={[remarkGfm, remarkMath]}

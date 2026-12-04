@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "@shared/ui/primitives/Button";
@@ -132,7 +133,7 @@ export default function ServiceRegistryPanel({ initialQuery = "", onChanged }) {
         } catch (err) {
             if (!controller.signal.aborted)
                 setActionError(
-                    err?.response?.data?.message ||
+                    err?.response?.data?.message || err?.message ||
                         t("admin.serviceRegistry.saveFailed"),
                 );
         } finally {
@@ -182,6 +183,7 @@ export default function ServiceRegistryPanel({ initialQuery = "", onChanged }) {
                           hosts: data.allowedHosts.join(", "),
                       })
                     : t("admin.serviceRegistry.notConfigured")}
+                <Link to="/admin/services?view=config&owner=core" className="ml-3 underline underline-offset-4">{t("admin.serviceRegistry.configureHosts")}</Link>
             </div>
             <div className="flex flex-wrap gap-3">
                 <input

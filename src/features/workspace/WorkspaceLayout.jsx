@@ -17,13 +17,14 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
-import { agentPluginService, useAgentConversation, AgentImagesPage } from "@features/agent";
+import { agentPluginService, getAgentConfig, useAgentConversation, AgentImagesPage } from "@features/agent";
 import {
     BlogManagePage,
     BlogPlansPage,
     BlogPlanDetailPage,
     BlogPublishPage,
 } from "@features/blog";
+import { WorkspaceAuthenticatorPage } from "@features/authenticator";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceShell from "./components/WorkspaceShell";
@@ -64,6 +65,7 @@ const WorkspaceLayoutInner = () => {
     const activeView = [
         "images",
         "plugins",
+        "authenticator",
         "writing",
         "documents",
         "memory",
@@ -84,7 +86,15 @@ const WorkspaceLayoutInner = () => {
     );
     const [skills, setSkills] = useState([]);
     const [mcpServers, setMcpServers] = useState([]);
-    const agent = useAgentConversation({ conversationId });
+    const [chatEnabled, setChatEnabled] = useState(false);
+    const [chatConfigLoading, setChatConfigLoading] = useState(true);
+    const isChatOnlyView =
+        activeView === null ||
+        ["writing", "documents", "memory"].includes(activeView);
+    const agent = useAgentConversation({
+        conversationId,
+        enabled: chatEnabled,
+    });
     const resolvedTheme =
         themeMode === "system"
             ? systemPrefersDark
@@ -225,6 +235,33 @@ const WorkspaceLayoutInner = () => {
     }, [hasMcpOAuthRequest]);
 
     useEffect(() => {
+        const controller = new AbortController();
+        getAgentConfig({ signal: controller.signal })
+            .then((config) => {
+                if (!controller.signal.aborted) {
+                    setChatEnabled(Boolean(config?.chatEnabled));
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setChatEnabled(false);
+                }
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setChatConfigLoading(false);
+                }
+            });
+        return () => controller.abort();
+    }, []);
+
+    useEffect(() => {
+        if (!chatConfigLoading && !chatEnabled && isChatOnlyView) {
+            navigate("/app?view=articles", { replace: true });
+        }
+    }, [chatConfigLoading, chatEnabled, isChatOnlyView, navigate]);
+
+    useEffect(() => {
         let active = true;
         Promise.allSettled([
             agentPluginService.listSkills(),
@@ -345,8 +382,14 @@ const WorkspaceLayoutInner = () => {
         <Suspense fallback={<PageSkeleton variant="cards" />}>
             <AgentImagesPage />
         </Suspense>
+    ) : activeView === "authenticator" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <WorkspaceAuthenticatorPage />
+        </Suspense>
     ) : activeView === "plugins" ? (
         <WorkspacePluginsPage />
+    ) : isChatOnlyView && (chatConfigLoading || !chatEnabled) ? (
+        <PageSkeleton variant="table" />
     ) : (
         <Outlet context={{ ...agent, plugins }} />
     );
@@ -378,6 +421,7 @@ const WorkspaceLayoutInner = () => {
                             activeView === "publish" ? "articles" : activeView
                         }
                         onSelectView={handleSelectView}
+                        chatEnabled={chatEnabled}
                     />
                 }
             >

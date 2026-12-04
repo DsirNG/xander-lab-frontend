@@ -7,11 +7,33 @@ import { useAgentImagePreview } from "./AgentImagePreview";
 import { renderWordHtml } from "./wordHtmlPreview";
 import styles from "./AgentPresentationPanel.module.css";
 
+const AUDIO_MIME_BY_EXT = {
+    mp3: "audio/mpeg",
+    m4a: "audio/mp4",
+    wav: "audio/wav",
+    aac: "audio/aac",
+    ogg: "audio/ogg",
+    opus: "audio/opus",
+    flac: "audio/flac",
+    webm: "audio/webm",
+};
+
 const fileKind = (file) => {
     if (/\.docx$/i.test(file.name) || file.contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "word";
     if (/\.pdf$/i.test(file.name) || file.contentType === "application/pdf") return "pdf";
-    if (/\.(txt|md|json|html|xml|csv|tsv|java|js|jsx|ts|tsx|py|css)$/i.test(file.name) || file.contentType?.startsWith("text/")) return "text";
+    if (/\.(mp3|m4a|wav|aac|ogg|opus|flac|webm)$/i.test(file.name) || file.contentType?.startsWith("audio/")) return "audio";
+    if (/\.(txt|md|json|html|xml|musicxml|abc|csv|tsv|java|js|jsx|ts|tsx|py|css)$/i.test(file.name) || file.contentType?.startsWith("text/")) return "text";
     return "unsupported";
+};
+
+const resolveBlobType = (fileName, contentType, kind) => {
+    if (kind === "pdf") return "application/pdf";
+    if (kind === "audio") {
+        if (contentType?.startsWith("audio/")) return contentType;
+        const ext = String(fileName || "").split(".").pop()?.toLowerCase() || "";
+        return AUDIO_MIME_BY_EXT[ext] || "audio/mpeg";
+    }
+    return contentType || "application/octet-stream";
 };
 
 export default function AgentDocumentPreviewPanel({ file }) {
@@ -41,7 +63,7 @@ export default function AgentDocumentPreviewPanel({ file }) {
             try {
                 const bytes = await agentConversationService.readAttachment(file.id, config);
                 if (controller.signal.aborted) return;
-                const url = blobUrl(bytes, kind === "pdf" ? "application/pdf" : file.contentType || "application/octet-stream");
+                const url = blobUrl(bytes, resolveBlobType(file.name, file.contentType, kind));
                 setPreview(current => ({ ...current, original: url }));
                 const html = kind === "word" ? await renderWordHtml(bytes) : "";
                 if (controller.signal.aborted) return;
@@ -56,7 +78,7 @@ export default function AgentDocumentPreviewPanel({ file }) {
             controller.abort();
             urls.forEach(url => URL.revokeObjectURL(url));
         };
-    }, [file.id, file.contentType, kind, attempt]);
+    }, [file.id, file.name, file.contentType, kind, attempt]);
 
     return <aside aria-label={t("blog.preview")} className={`${styles.panel} bg-canvas text-ink`} onKeyDown={event => {
         if (event.key === "Escape") { event.stopPropagation(); openFile(null); }
@@ -67,10 +89,11 @@ export default function AgentDocumentPreviewPanel({ file }) {
             <Button size="sm" variant="ghost" aria-label={t("presentation.close")} onClick={() => openFile(null)} autoFocus><X size={18} /></Button>
         </header>
         <div className={`min-h-0 min-w-0 flex-1 overflow-auto ${kind === "word" || kind === "pdf" ? "" : "p-4 sm:p-6"}`}>
-            {preview.status === "loading" ? <div role="status" className="p-4 text-body text-ink-muted">{t(kind === "word" ? "attachmentPreview.converting" : "attachmentPreview.loading")}</div>
+            {preview.status === "loading" ? <div role="status" className="p-4 text-body text-ink-muted">{t(kind === "word" ? "attachmentPreview.converting" : kind === "audio" ? "attachmentPreview.loadingAudio" : "attachmentPreview.loading")}</div>
                 : preview.status === "failed" ? <div className="p-4"><div role="alert" className="mb-3 text-body text-danger-fg">{t("attachmentPreview.failed")}</div><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{t("attachmentPreview.retry")}</Button></div>
                 : kind === "word" ? <iframe title={file.name} srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" className="h-full w-full border-0" />
                 : kind === "pdf" ? <iframe title={file.name} src={`${preview.url}#view=FitH`} referrerPolicy="no-referrer" className="h-full w-full border-0" />
+                : kind === "audio" ? <div className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-4"><audio controls src={preview.url} aria-label={file.name} className="w-full" /></div>
                 : kind === "unsupported" ? <div className="text-body text-ink-muted">{t("attachmentPreview.unsupported")}</div>
                 : <div className="whitespace-pre-wrap break-words text-body leading-7">{preview.text}</div>}
         </div>

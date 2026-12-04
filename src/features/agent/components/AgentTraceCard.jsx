@@ -94,12 +94,14 @@ export const AgentTraceCard = ({ trace }) => {
     const { Icon } = status;
     const active = trace.status === "running";
     const web = isWebResearchTool(trace.tool);
+    const audio = trace.tool === "read_audio" || trace.tool === "transcribe_music";
     const presentation = presentationTools.has(trace.tool) || presentationSupportTools.has(trace.tool);
     const tool = presentation ? t(`presentation.tools.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
+        : audio ? t(`audioTools.${trace.tool}`)
         : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
     const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
         value: trace.args?.query || trace.args?.url || "",
-    }) : trace.message : "";
+    }) : audio ? t(`audioTools.progress.${trace.tool}`) : trace.message : "";
     const toolLabel = active
         ? t("blog.agentChat.toolUsing", { tool })
         : trace.status === "done"

@@ -175,3 +175,23 @@ describe("useAgentAttachments", () => {
         expect(result.current.attachments[0].id).toBe(200);
     });
 });
+
+it("preserves the API reason after transfer completes and keeps the file unsent", async () => {
+    let rejectUpload;
+    let progress;
+    agentConversationService.uploadAttachment.mockImplementation((file, onProgress) => {
+        progress = onProgress;
+        return new Promise((resolve, reject) => { rejectUpload = reject; });
+    });
+    const toast = { error: vi.fn(), warning: vi.fn() };
+    const { result } = renderHook(() => useAgentAttachments({ t: (key) => key, toast }));
+    act(() => result.current.handleFilesSelected([new File(["audio"], "瑶族舞曲.m4a")]));
+    act(() => progress(100));
+    expect(result.current.attachmentItems[0].progress).toBe(100);
+    expect(result.current.uploadingAttachments).toBe(true);
+    expect(result.current.attachments).toEqual([]);
+    await act(async () => rejectUpload(Object.assign(new Error("暂不支持该附件格式"), { name: "HttpError", status: 400 })));
+    expect(toast.error).toHaveBeenCalledWith("暂不支持该附件格式");
+    expect(result.current.attachmentItems[0].errorMessage).toBe("暂不支持该附件格式");
+    expect(result.current.attachments).toEqual([]);
+});

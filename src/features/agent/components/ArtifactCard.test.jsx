@@ -2,6 +2,11 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ArtifactCard from "./ArtifactCard";
+import AgentArtifactPreviewPanel from "./AgentArtifactPreviewPanel";
+import {
+    AgentImagePreviewProvider,
+    useAgentImagePreview,
+} from "./AgentImagePreview";
 import { parseArtifactPayload } from "./artifactPayload";
 
 const { translate } = vi.hoisted(() => ({
@@ -23,8 +28,18 @@ vi.mock("@shared/ui/data-display/CodeBlock", () => ({
     ),
 }));
 
+vi.mock("@shared/ui/data-display/SyntaxHighlighter", () => ({
+    default: ({ children, language }) => (
+        <pre data-testid="syntax-highlighter" data-language={language}>
+            {children}
+        </pre>
+    ),
+}));
+
 vi.mock("@features/htmlPreview", () => ({
-    HtmlSandboxPreview: () => null,
+    HtmlSandboxPreview: ({ code }) => (
+        <div data-testid="html-sandbox-preview">{code}</div>
+    ),
 }));
 
 const payload = {
@@ -142,8 +157,24 @@ describe("ArtifactCard", () => {
         delete URL.revokeObjectURL;
     });
 
-    it("opens on the entry file and lists every file as a tab", () => {
+    it("renders compactly by default and lists every file as a tab when expanded inline", () => {
         render(<ArtifactCard payload={payload} />);
+
+        // 对话流内默认折叠为紧凑卡片，不直接堆叠代码/标签栏。
+        expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+        expect(
+            screen.getByRole("region", { name: "WebSocket 聊天示例" }),
+        ).toBeInTheDocument();
+        expect(screen.getByText("node")).toBeInTheDocument();
+        expect(
+            screen.getByText("blog.agentChat.artifactFileCount:2"),
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
 
         const tabs = screen.getAllByRole("tab");
         expect(tabs.map((tab) => tab.getAttribute("title"))).toEqual([
@@ -161,23 +192,21 @@ describe("ArtifactCard", () => {
             "html",
         );
         expect(
-            screen.getByRole("region", { name: "WebSocket 聊天示例" }),
-        ).toBeInTheDocument();
-        expect(screen.getByText("node")).toBeInTheDocument();
-        expect(
             screen.getByText("npm install && node server.js"),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText("blog.agentChat.artifactFileCount:2"),
         ).toBeInTheDocument();
     });
 
     it("swaps the shown source when another file is picked", () => {
         render(<ArtifactCard payload={payload} />);
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
 
         // 预览提示只对当前展示的文件有意义：入口是 html 才提示能预览。
         expect(
-            screen.getByText("blog.agentChat.artifactPreviewHint"),
+            screen.getByText(/blog\.agentChat\.artifactPreviewHint/),
         ).toBeInTheDocument();
         expect(
             screen.queryByText("blog.agentChat.artifactTruncated"),
@@ -193,7 +222,7 @@ describe("ArtifactCard", () => {
             "true",
         );
         expect(
-            screen.queryByText("blog.agentChat.artifactPreviewHint"),
+            screen.queryByText(/blog\.agentChat\.artifactPreviewHint/),
         ).not.toBeInTheDocument();
         // 截断是按文件标的：只有被截断的那个文件展示时才该提示。
         expect(
@@ -245,11 +274,19 @@ describe("ArtifactCard", () => {
                 name: "blog.agentChat.artifactTitle",
             }),
         ).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
+
         expect(screen.getByTestId("code-block")).toHaveAttribute(
             "data-language",
             "py",
         );
-        // 只有一个文件时不必标"入口"。
+        // 只有一个文件时不显示多余文件 tab 与"入口"徽标。
+        expect(screen.queryByRole("tab")).not.toBeInTheDocument();
         expect(
             screen.queryByText("blog.agentChat.artifactEntry"),
         ).not.toBeInTheDocument();
@@ -258,6 +295,11 @@ describe("ArtifactCard", () => {
     it("keeps showing a file after the payload is replaced mid-run", () => {
         // 模型改了一版会重发同一张卡：选中的文件可能已经不在新负载里，卡片不能因此空掉。
         const { rerender } = render(<ArtifactCard payload={payload} />);
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
 
         rerender(
             <ArtifactCard
@@ -269,7 +311,7 @@ describe("ArtifactCard", () => {
             />,
         );
 
-        expect(screen.getAllByRole("tab")).toHaveLength(1);
+        expect(screen.queryByRole("tab")).not.toBeInTheDocument();
         expect(screen.getByTestId("code-block")).toHaveTextContent(
             "const ws = 1;",
         );
@@ -351,6 +393,11 @@ describe("ArtifactCard", () => {
             ],
         };
         const { rerender } = render(<ArtifactCard payload={mixed} />);
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
         fireEvent.click(screen.getByRole("button", { name: "blog.agentChat.artifactDownloadFile:report.pdf" }));
         expect(clicks).toEqual([{ href: "https://files.example/report.pdf", download: "report.pdf" }]);
         expect(blobs).toHaveLength(0);
@@ -367,6 +414,61 @@ describe("ArtifactCard", () => {
         expect(screen.getByRole("alert")).toHaveTextContent("blog.agentChat.artifactDocumentUnavailable");
         expect(clicks).toHaveLength(2);
         expect(blobs).toHaveLength(1);
+    });
+
+    it("opens the side preview drawer when rendered inside AgentImagePreviewProvider", () => {
+        function Host() {
+            const { artifact } = useAgentImagePreview();
+            return (
+                <>
+                    <ArtifactCard payload={payload} />
+                    {artifact ? (
+                        <AgentArtifactPreviewPanel artifact={artifact} />
+                    ) : null}
+                </>
+            );
+        }
+
+        render(
+            <AgentImagePreviewProvider>
+                <Host />
+            </AgentImagePreviewProvider>,
+        );
+
+        expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
+
+        const drawer = screen.getByRole("complementary", {
+            name: "WebSocket 聊天示例",
+        });
+        expect(drawer).toBeInTheDocument();
+        expect(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactViewing",
+            }),
+        ).toBeInTheDocument();
+        expect(screen.getByTestId("html-sandbox-preview")).toHaveTextContent(
+            "<!doctype html>",
+        );
+
+        // Switch from preview to source code inside the side drawer.
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactViewCode",
+            }),
+        );
+        expect(screen.getByTestId("syntax-highlighter")).toHaveTextContent(
+            "<!doctype html>",
+        );
+
+        // Close drawer with Escape.
+        fireEvent.keyDown(drawer, { key: "Escape" });
+        expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     });
 
 });

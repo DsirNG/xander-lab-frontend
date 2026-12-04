@@ -1,52 +1,81 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-    ArrowRight,
     KeyRound,
+    Loader2,
     LockKeyhole,
     Mail,
-    MessageCircle,
-    QrCode,
     RefreshCw,
+    Smartphone,
+    User,
 } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { authService } from "../services/authService";
-import LoginTopologyCanvas from "../components/LoginTopologyCanvas";
+import SmsLoginForm from "../components/SmsLoginForm";
+import PhoneBindForm from "../components/PhoneBindForm";
 import OtpCodeInput from "../components/OtpCodeInput";
+import LoginAmbientBackdrop from "../components/LoginAmbientBackdrop";
 import { useToast } from "@shared/hooks/useToast";
 import Button from "@shared/ui/primitives/Button";
-import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import styles from "./LoginPage.module.css";
 
-const GoogleMark = () => (
-    <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
-        <path
-            fill="#4285F4"
-            d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z"
-        />
-        <path
-            fill="#34A853"
-            d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.7-5.1c-1.8 1.2-4 1.9-6.8 1.9-5.2 0-9.7-3.5-11.3-8.1H5.8v5.2A20 20 0 0 0 24 44Z"
-        />
-        <path
-            fill="#FBBC05"
-            d="M12.7 27.9a12 12 0 0 1 0-7.8v-5.2H5.8a20 20 0 0 0 0 18.2l6.9-5.2Z"
-        />
-        <path
-            fill="#EA4335"
-            d="M24 12c3 0 5.7 1 7.8 3.1l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.8 14.9l6.9 5.2C14.3 15.5 18.8 12 24 12Z"
-        />
+const WechatIcon = ({ className }) => (
+    <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+        className={className}
+    >
+        <path d="M8.7 4C4.45 4 1 6.91 1 10.5c0 2.04 1.12 3.86 2.88 5.05l-.72 2.18a.35.35 0 0 0 .51.41l2.53-1.42c.79.2 1.63.3 2.5.3.32 0 .64-.02.95-.05-.2-.64-.3-1.32-.3-2.02 0-3.84 3.68-6.95 8.22-6.95.28 0 .56.01.83.04C17.64 5.71 13.59 4 8.7 4Zm-2.6 5.2a1.05 1.05 0 1 1 0-2.1 1.05 1.05 0 0 1 0 2.1Zm5.2 0a1.05 1.05 0 1 1 0-2.1 1.05 1.05 0 0 1 0 2.1Z" />
+        <path d="M16.55 9.3c-3.78 0-6.85 2.55-6.85 5.7 0 3.15 3.07 5.7 6.85 5.7.74 0 1.46-.1 2.13-.28l2.06 1.15a.3.3 0 0 0 .43-.35l-.58-1.78C22.07 18.43 23 16.95 23 15c0-3.15-3.07-5.7-6.45-5.7Zm-2.25 4.55a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76Zm4.5 0a.88.88 0 1 1 0-1.76.88.88 0 0 1 0 1.76Z" />
+    </svg>
+);
+
+const QrSkeletonMatrix = ({ pulse = false }) => (
+    <svg
+        viewBox="0 0 120 120"
+        fill="none"
+        aria-hidden="true"
+        className={twMerge(
+            "h-full w-full text-[#171717]",
+            pulse ? "animate-pulse opacity-20" : "opacity-[0.12]",
+        )}
+    >
+        <rect x="8" y="8" width="32" height="32" rx="6" stroke="currentColor" strokeWidth="6" />
+        <rect x="18" y="18" width="12" height="12" rx="2.5" fill="currentColor" />
+        <rect x="80" y="8" width="32" height="32" rx="6" stroke="currentColor" strokeWidth="6" />
+        <rect x="90" y="18" width="12" height="12" rx="2.5" fill="currentColor" />
+        <rect x="8" y="80" width="32" height="32" rx="6" stroke="currentColor" strokeWidth="6" />
+        <rect x="18" y="90" width="12" height="12" rx="2.5" fill="currentColor" />
+        <rect x="50" y="10" width="8" height="8" rx="2" fill="currentColor" />
+        <rect x="62" y="10" width="8" height="20" rx="2" fill="currentColor" />
+        <rect x="50" y="24" width="8" height="16" rx="2" fill="currentColor" />
+        <rect x="10" y="50" width="18" height="8" rx="2" fill="currentColor" />
+        <rect x="34" y="50" width="14" height="8" rx="2" fill="currentColor" />
+        <rect x="54" y="48" width="22" height="22" rx="5" fill="currentColor" />
+        <rect x="84" y="50" width="12" height="8" rx="2" fill="currentColor" />
+        <rect x="102" y="50" width="8" height="18" rx="2" fill="currentColor" />
+        <rect x="10" y="64" width="10" height="8" rx="2" fill="currentColor" />
+        <rect x="26" y="64" width="20" height="8" rx="2" fill="currentColor" />
+        <rect x="84" y="64" width="12" height="14" rx="2" fill="currentColor" />
+        <rect x="50" y="80" width="16" height="8" rx="2" fill="currentColor" />
+        <rect x="72" y="84" width="10" height="16" rx="2" fill="currentColor" />
+        <rect x="88" y="84" width="22" height="8" rx="2" fill="currentColor" />
+        <rect x="50" y="96" width="16" height="14" rx="2" fill="currentColor" />
+        <rect x="72" y="104" width="18" height="8" rx="2" fill="currentColor" />
+        <rect x="96" y="98" width="14" height="14" rx="3" fill="currentColor" />
     </svg>
 );
 
 /**
- * Spatial monochrome authentication gateway:
- * - Left interactive 3D geodesic/wave topology canvas synced with typing, flips, QR, and privacy focus
- * - Right frosted spatial card with corner QR peel, 6-cell tactile OTP input, and Escape navigation
+ * Dual-column authentication card with zero traditional top tabs:
+ * - Left pane: crisp white WeChat QR tile + explicit scan-implies-consent legal notice
+ * - Right pane: focused single-mode flow (default Phone SMS) with explicit agreement checkbox
+ *   shared across Phone / Email Code / Password and sleek bottom quick-switch triggers
  */
 const LoginPage = () => {
     const navigate = useNavigate();
@@ -57,27 +86,19 @@ const LoginPage = () => {
     const fromPath = location.state?.from?.pathname || "/";
     const fromSearch = location.state?.from?.search || "";
 
+    const [smsConfig, setSmsConfig] = useState(null);
+    const [authMethod, setAuthMethod] = useState("phone");
+    const [consent, setConsent] = useState(false);
+    const [pendingPhoneBind, setPendingPhoneBind] = useState(null);
     const [loading, setLoading] = useState(false);
-    const [authMode, setAuthMode] = useState("login");
-    const [loginType, setLoginType] = useState("password");
-    const [showWechatQr, setShowWechatQr] = useState(false);
-    const [passwordFocused, setPasswordFocused] = useState(false);
-    const [pulseSignal, setPulseSignal] = useState(0);
-    const [flipSignal, setFlipSignal] = useState(0);
-    const [errorSignal, setErrorSignal] = useState(0);
-    const [telemetry, setTelemetry] = useState({
-        theta: "025.8",
-        phi: "018.4",
-        vertices: 537,
-    });
 
     const [qrState, setQrState] = useState({
         ticket: "",
         image: "",
-        status: "",
+        status: "loading",
     });
     const qrTimerRef = useRef(null);
-    const cardRef = useRef(null);
+
     const [formData, setFormData] = useState({
         account: "",
         password: "",
@@ -86,22 +107,22 @@ const LoginPage = () => {
     const [countdown, setCountdown] = useState(0);
     const [sendingCode, setSendingCode] = useState(false);
     const sendCodeLockRef = useRef(false);
+
     const [showResetPassword, setShowResetPassword] = useState(false);
     const [resetEmail, setResetEmail] = useState("");
     const [resetCode, setResetCode] = useState("");
     const [resetNewPassword, setResetNewPassword] = useState("");
     const [resetConfirmPassword, setResetConfirmPassword] = useState("");
 
-    const triggerPulse = useCallback(() => {
-        setPulseSignal((count) => count + 1);
-    }, []);
-
-    const triggerFlip = useCallback(() => {
-        setFlipSignal((count) => count + 1);
-    }, []);
-
-    const triggerError = useCallback(() => {
-        setErrorSignal((count) => count + 1);
+    useEffect(() => {
+        const controller = new AbortController();
+        authService
+            .smsConfig({ signal: controller.signal })
+            .then((config) => {
+                if (!controller.signal.aborted && config) setSmsConfig(config);
+            })
+            .catch(() => {});
+        return () => controller.abort();
     }, []);
 
     const stopQrPolling = useCallback(() => {
@@ -109,7 +130,7 @@ const LoginPage = () => {
         qrTimerRef.current = null;
     }, []);
 
-    const startQrLogin = async () => {
+    const startQrLogin = useCallback(async () => {
         stopQrPolling();
         setQrState({ ticket: "", image: "", status: "loading" });
         try {
@@ -146,42 +167,29 @@ const LoginPage = () => {
                         }
                     }
                 } catch {
-                    // A transient poll failure is retried on the next tick.
+                    // Transient poll failure is retried on the next tick.
                 }
             }, 1500);
-        } catch (err) {
+        } catch {
             setQrState({ ticket: "", image: "", status: "error" });
-            triggerError();
-            toast.error(err.message || t("auth.login.qrUnavailable"));
         }
-    };
-
-    useEffect(() => () => stopQrPolling(), [stopQrPolling]);
+    }, [fromPath, fromSearch, navigate, stopQrPolling, t, toast]);
 
     useEffect(() => {
-        if (showWechatQr && !qrState.ticket && qrState.status !== "error") {
-            startQrLogin();
-        }
-        if (!showWechatQr) stopQrPolling();
-        // QR polling follows the view visibility, not each polling response.
+        void startQrLogin();
+        return () => stopQrPolling();
+        // Start QR session once on mount and clean up on unmount.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showWechatQr]);
+    }, []);
 
     useEffect(() => {
         if (countdown <= 0) return undefined;
         const timer = window.setTimeout(
-            () => setCountdown(countdown - 1),
+            () => setCountdown((value) => value - 1),
             1000,
         );
         return () => window.clearTimeout(timer);
     }, [countdown]);
-
-    const closeWechatQr = useCallback(() => {
-        stopQrPolling();
-        setQrState({ ticket: "", image: "", status: "" });
-        setShowWechatQr(false);
-        triggerFlip();
-    }, [stopQrPolling, triggerFlip]);
 
     const closePasswordReset = useCallback(() => {
         if (resetEmail.trim()) {
@@ -195,59 +203,53 @@ const LoginPage = () => {
         setResetNewPassword("");
         setResetConfirmPassword("");
         setCountdown(0);
-        setPasswordFocused(false);
-        triggerFlip();
-    }, [resetEmail, triggerFlip]);
+    }, [resetEmail]);
 
     useEffect(() => {
-        if (!showResetPassword && !showWechatQr) return undefined;
+        if (!showResetPassword && !pendingPhoneBind) return undefined;
         const handleKeyDown = (event) => {
             if (event.key !== "Escape") return;
-            if (showResetPassword) {
+            if (pendingPhoneBind) {
+                setPendingPhoneBind(null);
+            } else if (showResetPassword) {
                 closePasswordReset();
-            } else if (showWechatQr) {
-                closeWechatQr();
             }
         };
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [showResetPassword, showWechatQr, closePasswordReset, closeWechatQr]);
-
-    const handleCardPointerMove = (event) => {
-        const card = cardRef.current;
-        if (!card) return;
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-        card.style.setProperty("--my", `${event.clientY - rect.top}px`);
-    };
+    }, [showResetPassword, pendingPhoneBind, closePasswordReset]);
 
     const handleChange = (event) => {
         const { name, value } = event.target;
         setFormData((current) => ({ ...current, [name]: value }));
-        triggerPulse();
     };
 
     const handleOtpChange = (code) => {
         setFormData((current) => ({ ...current, code }));
-        triggerPulse();
     };
 
-    const sendVerificationCode = async (email) => {
+    const switchMethod = (nextMethod) => {
+        setAuthMethod(nextMethod);
+    };
+
+    const sendVerificationCode = async (email, requireConsent = false) => {
         if (sendingCode || sendCodeLockRef.current || countdown > 0) return;
+        if (requireConsent && !consent) {
+            toast.warning(t("auth.sms.consentRequired"));
+            return;
+        }
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-            triggerError();
             toast.warning(t("auth.login.invalidEmail"));
             return;
         }
+
         sendCodeLockRef.current = true;
         setSendingCode(true);
         try {
             await authService.sendCode(email.trim());
             setCountdown(60);
-            triggerPulse();
             toast.success(t("auth.login.codeSent"));
         } catch (err) {
-            triggerError();
             toast.error(err.message || t("auth.login.codeSendFailed"));
         } finally {
             sendCodeLockRef.current = false;
@@ -255,8 +257,8 @@ const LoginPage = () => {
         }
     };
 
-    const handleSendCode = () => sendVerificationCode(formData.account);
-    const handleSendResetCode = () => sendVerificationCode(resetEmail);
+    const handleSendCode = () => sendVerificationCode(formData.account, true);
+    const handleSendResetCode = () => sendVerificationCode(resetEmail, false);
 
     const openPasswordReset = () => {
         setResetEmail(formData.account.includes("@") ? formData.account : "");
@@ -264,21 +266,16 @@ const LoginPage = () => {
         setResetNewPassword("");
         setResetConfirmPassword("");
         setCountdown(0);
-        setShowWechatQr(false);
-        setPasswordFocused(false);
         setShowResetPassword(true);
-        triggerFlip();
     };
 
     const handleResetPassword = async (event) => {
         event.preventDefault();
         if (resetNewPassword.length < 6 || resetNewPassword.length > 72) {
-            triggerError();
             toast.warning(t("auth.login.passwordLength"));
             return;
         }
         if (resetNewPassword !== resetConfirmPassword) {
-            triggerError();
             toast.warning(t("auth.login.passwordMismatch"));
             return;
         }
@@ -296,11 +293,10 @@ const LoginPage = () => {
                 password: "",
                 code: "",
             }));
-            setLoginType("password");
+            setAuthMethod("password");
             closePasswordReset();
             toast.success(t("auth.login.passwordResetSuccess"));
         } catch (err) {
-            triggerError();
             toast.error(err.message || t("auth.login.passwordResetFailed"));
         } finally {
             setLoading(false);
@@ -309,114 +305,142 @@ const LoginPage = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (!consent) {
+            toast.warning(t("auth.sms.consentRequired"));
+            return;
+        }
+        const loginType = authMethod === "email" ? "code" : "password";
         setLoading(true);
         try {
-            await authService.login({
+            const res = await authService.login({
                 ...formData,
-                type: authMode === "register" ? "code" : loginType,
+                type: loginType,
             });
+            if (res?.pendingPhoneBind && res?.pendingBindToken) {
+                setPendingPhoneBind({
+                    token: res.pendingBindToken,
+                    source: res.bindSource || "email",
+                });
+                return;
+            }
             toast.success(t("auth.login.authSuccess"));
             navigate(`${fromPath}${fromSearch}`, { replace: true });
         } catch (err) {
-            triggerError();
             toast.error(err.message || t("auth.login.authFailed"));
         } finally {
             setLoading(false);
         }
     };
 
-    const selectAuthMode = (mode) => {
-        setShowResetPassword(false);
-        setAuthMode(mode);
-        setLoginType(mode === "register" ? "code" : "password");
-        setShowWechatQr(false);
-        setPasswordFocused(false);
-        triggerFlip();
-    };
-
-    const toggleLoginType = () => {
-        setLoginType((current) => (current === "password" ? "code" : "password"));
-        setPasswordFocused(false);
-        triggerPulse();
-    };
-
-    const openWechatQr = () => {
-        setShowResetPassword(false);
-        setPasswordFocused(false);
-        setQrState({ ticket: "", image: "", status: "" });
-        setShowWechatQr(true);
-        triggerFlip();
-    };
-
-    const isCodeFlow = authMode === "register" || loginType === "code";
-    const visualState = loading
-        ? "loading"
-        : showWechatQr
-          ? "qr"
-          : passwordFocused
-            ? "privacy"
-            : "idle";
-
-    const inputClassName = twMerge(
-        formInputCls,
-        "h-11 rounded-xl border border-border bg-surface px-3.5 text-body text-ink shadow-none placeholder:text-ink-faint transition-colors hover:border-border-strong",
+    const allMethods = useMemo(
+        () => [
+            {
+                value: "phone",
+                label: t("auth.login.tabPhone"),
+                hint: t("auth.login.methodHintPhone"),
+                icon: Smartphone,
+            },
+            {
+                value: "email",
+                label: t("auth.login.tabEmail"),
+                hint: t("auth.login.methodHintEmail"),
+                icon: Mail,
+            },
+            {
+                value: "password",
+                label: t("auth.login.tabPassword"),
+                hint: t("auth.login.methodHintPassword"),
+                icon: KeyRound,
+            },
+        ],
+        [t],
     );
 
-    const headingText = showWechatQr
-        ? t("auth.login.wechatQrTitle")
+    const activeMeta =
+        allMethods.find((item) => item.value === authMethod) || allMethods[0];
+    const alternativeMethods = allMethods.filter(
+        (item) => item.value !== authMethod,
+    );
+
+    const standalonePasswordCls = twMerge(
+        formInputCls,
+        styles.standaloneInput,
+        "pl-10 text-body text-ink shadow-none placeholder:text-ink-muted",
+    );
+
+    const headingText = pendingPhoneBind
+        ? t("auth.phoneBind.title")
         : showResetPassword
           ? t("auth.login.resetPasswordTitle")
-          : authMode === "login"
-            ? t("auth.login.welcomeBack")
-            : t("auth.login.registerTitle");
+          : t("auth.login.welcomeBack");
 
-    const subtitleText = showWechatQr
-        ? t("auth.login.loginSubtitle")
+    const subtitleText = pendingPhoneBind
+        ? t("auth.phoneBind.description")
         : showResetPassword
           ? t("auth.login.resetPasswordDescription")
-          : authMode === "login"
-            ? t("auth.login.loginSubtitle")
-            : t("auth.login.registerSubtitle");
+          : activeMeta.hint;
+
+    const isEmailCodeFlow = authMethod === "email";
+    const qrNeedsRefresh =
+        qrState.status === "EXPIRED" || qrState.status === "error";
+    const termsHref = smsConfig?.termsUrl || "/legal/terms";
+    const privacyHref = smsConfig?.privacyUrl || "/legal/privacy";
+
+    const consentCheckbox = (
+        <label className="flex cursor-pointer items-start gap-2 pt-0.5 text-caption leading-5 text-ink-muted select-none">
+            <input
+                type="checkbox"
+                checked={consent}
+                disabled={loading}
+                className="mt-1 h-3.5 w-3.5 shrink-0 rounded accent-ink"
+                onChange={(event) => {
+                    setConsent(event.target.checked);
+                }}
+            />
+            <span>
+                {t("auth.sms.consent")}{" "}
+                <a
+                    className="text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                    href={termsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    {t("auth.sms.terms")}
+                </a>{" "}
+                {t("auth.sms.consentAnd")}{" "}
+                <a
+                    className="text-ink-secondary underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                    href={privacyHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    {t("auth.sms.privacy")}
+                </a>
+            </span>
+        </label>
+    );
 
     return (
         <main className={styles.page}>
-            <section className={styles.artwork}>
-                <div className={styles.artworkCanvasLayer}>
-                    <LoginTopologyCanvas
-                        pulseSignal={pulseSignal}
-                        flipSignal={flipSignal}
-                        errorSignal={errorSignal}
-                        visualState={visualState}
-                        onTelemetry={setTelemetry}
-                    />
-                </div>
-                <div className={styles.artworkVignette} aria-hidden="true" />
-                <div className={styles.hudTop} aria-hidden="true">
-                    <span>{`θ ${telemetry.theta}° · φ ${telemetry.phi}°`}</span>
-                    <span>
-                        {`${t("auth.login.systemStatus")} ${t("auth.login.systemSecure")} · N=${telemetry.vertices}`}
-                    </span>
-                </div>
-                <div className={styles.artworkCopy}>
-                    <div className={styles.artworkEyebrow}>
-                        <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-ink/70"
-                        />
-                        <span>{t("auth.login.identityGateway")}</span>
-                    </div>
-                    <div className={styles.artworkTitle}>
-                        {t("auth.login.brandTagline")}
-                    </div>
-                </div>
-            </section>
+            <LoginAmbientBackdrop />
+            <div className={styles.ambientGlow} aria-hidden="true" />
 
-            <section className={styles.formSection}>
-                <div className={styles.formSectionMask} aria-hidden="true" />
-                <div className={styles.cardPerspective}>
+            <header className={styles.topBar}>
+                <Link to="/" aria-label="DinQorAI" className={styles.brand}>
+                    <img
+                        src="/assets/workspace/workspace-logo.png"
+                        alt=""
+                        className="h-8 w-8 rounded-lg object-contain"
+                    />
+                    <span className="text-title font-semibold tracking-tight text-ink">
+                        DinQor
+                    </span>
+                </Link>
+            </header>
+
+            <div className={styles.centerStage}>
+                <div className={styles.cardWrapper}>
                     <motion.div
-                        ref={cardRef}
-                        onPointerMove={handleCardPointerMove}
                         animate={
                             reduceMotion
                                 ? undefined
@@ -425,603 +449,597 @@ const LoginPage = () => {
                         initial={
                             reduceMotion
                                 ? false
-                                : { opacity: 0, y: 12, scale: 0.99 }
+                                : { opacity: 0, y: 10, scale: 0.99 }
                         }
                         transition={{
-                            duration: 0.28,
+                            duration: 0.24,
                             ease: [0.22, 1, 0.36, 1],
                         }}
                         className={styles.formCard}
                     >
                         <div
-                            className={styles.formSpotlight}
-                            aria-hidden="true"
-                        />
+                            className={twMerge(
+                                styles.splitGrid,
+                                !pendingPhoneBind &&
+                                    !showResetPassword &&
+                                    styles.splitGridLocked,
+                            )}
+                        >
+                            {/* Left Pane: Crisp WeChat Scan QR + Explicit Scan Consent */}
+                            <div className={styles.qrPane}>
+                                <div className="text-title font-semibold text-ink">
+                                    {t("auth.login.wechatQrTitle")}
+                                </div>
+                                <div className="mt-1 text-caption text-ink-muted">
+                                    {t("auth.login.qrHint")}
+                                </div>
 
-                        {!showResetPassword && (
-                            <button
-                                type="button"
-                                onClick={
-                                    showWechatQr ? closeWechatQr : openWechatQr
-                                }
-                                aria-label={t(
-                                    showWechatQr
-                                        ? "auth.login.passwordAuth"
-                                        : "auth.login.qrAuth",
-                                )}
-                                title={t(
-                                    showWechatQr
-                                        ? "auth.login.passwordAuth"
-                                        : "auth.login.qrAuth",
-                                )}
-                                className={styles.cornerPeel}
-                            >
-                                {showWechatQr ? (
-                                    <KeyRound
-                                        aria-hidden="true"
-                                        className="h-[18px] w-[18px]"
-                                    />
-                                ) : (
-                                    <QrCode
-                                        aria-hidden="true"
-                                        className="h-[18px] w-[18px]"
-                                    />
-                                )}
-                                <span
-                                    className={styles.cornerPeelFold}
-                                    aria-hidden="true"
-                                />
-                            </button>
-                        )}
-
-                        <div className={styles.formContainer}>
-                            <Link
-                                to="/"
-                                aria-label="DinQorAI"
-                                className={styles.brand}
-                            >
-                                <img
-                                    src="/assets/workspace/workspace-logo.png"
-                                    alt=""
-                                    className="h-9 w-9 rounded-xl object-contain"
-                                />
-                                <span className="text-heading font-semibold tracking-tight text-ink">
-                                    DinQor
-                                </span>
-                            </Link>
-
-                            <div
-                                role="heading"
-                                aria-level={1}
-                                className="pr-10 text-display font-bold tracking-tight text-ink"
-                            >
-                                {headingText}
-                            </div>
-                            <div className="mt-2 text-body leading-relaxed text-ink-muted">
-                                {subtitleText}
-                            </div>
-
-                            {showWechatQr ? (
-                                <div className="mt-6 flex min-w-0 flex-col items-center text-center">
-                                    <div className={styles.qrFrame}>
-                                        <span
-                                            aria-hidden="true"
-                                            className={twMerge(
-                                                styles.qrCorner,
-                                                styles.qrCornerTl,
-                                            )}
-                                        />
-                                        <span
-                                            aria-hidden="true"
-                                            className={twMerge(
-                                                styles.qrCorner,
-                                                styles.qrCornerTr,
-                                            )}
-                                        />
-                                        <span
-                                            aria-hidden="true"
-                                            className={twMerge(
-                                                styles.qrCorner,
-                                                styles.qrCornerBl,
-                                            )}
-                                        />
-                                        <span
-                                            aria-hidden="true"
-                                            className={twMerge(
-                                                styles.qrCorner,
-                                                styles.qrCornerBr,
-                                            )}
-                                        />
-                                        {qrState.status !== "EXPIRED" &&
-                                            qrState.status !== "error" && (
-                                                <span
-                                                    aria-hidden="true"
-                                                    className={
-                                                        styles.qrScanLine
-                                                    }
-                                                />
-                                            )}
+                                <div className="mt-6">
+                                    <div className={styles.qrTile}>
                                         {qrState.image ? (
                                             <img
                                                 src={qrState.image}
                                                 alt={t("auth.login.qrAlt")}
-                                                className="aspect-square w-52 max-w-full rounded-xl bg-white p-2"
+                                                className={twMerge(
+                                                    "h-full w-full rounded-lg object-contain transition-all duration-200",
+                                                    qrNeedsRefresh &&
+                                                        "scale-[0.98] opacity-15 blur-[1.5px]",
+                                                )}
                                             />
                                         ) : (
                                             <div
                                                 role="status"
-                                                className="h-52 w-52 animate-pulse rounded-xl bg-surface-muted"
-                                            />
-                                        )}
-                                    </div>
-                                    <div
-                                        role="status"
-                                        className="mt-4 text-caption text-ink-muted"
-                                    >
-                                        {qrState.status === "CONFIRMED"
-                                            ? t("auth.login.qrConfirmed")
-                                            : qrState.status === "EXPIRED"
-                                              ? t("auth.login.qrExpired")
-                                              : qrState.status === "error"
-                                                ? t("auth.login.qrUnavailable")
-                                                : t("auth.login.qrHint")}
-                                    </div>
-                                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                                        {(qrState.status === "EXPIRED" ||
-                                            qrState.status === "error") && (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                icon={RefreshCw}
-                                                onClick={startQrLogin}
-                                                variant="outline"
-                                                className="rounded-full"
+                                                className="h-full w-full p-1"
                                             >
-                                                {t("auth.login.qrRefresh")}
-                                            </Button>
+                                                <QrSkeletonMatrix
+                                                    pulse={!qrNeedsRefresh}
+                                                />
+                                            </div>
                                         )}
-                                        <button
-                                            type="button"
-                                            onClick={closeWechatQr}
-                                            className="rounded-full px-3.5 py-1.5 text-caption font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none"
-                                        >
-                                            {t("auth.login.qrBack")}
-                                        </button>
+
+                                        {qrNeedsRefresh ? (
+                                            <button
+                                                type="button"
+                                                onClick={startQrLogin}
+                                                className={
+                                                    styles.qrRefreshOverlay
+                                                }
+                                            >
+                                                <span
+                                                    className={
+                                                        styles.qrRefreshBadge
+                                                    }
+                                                >
+                                                    <RefreshCw
+                                                        aria-hidden="true"
+                                                        className="h-4 w-4"
+                                                    />
+                                                </span>
+                                                <span className="mt-2.5 text-caption font-semibold">
+                                                    {qrState.status ===
+                                                    "EXPIRED"
+                                                        ? t(
+                                                              "auth.login.qrExpired",
+                                                          )
+                                                        : t(
+                                                              "auth.login.qrUnavailable",
+                                                          )}
+                                                </span>
+                                                <span className="mt-0.5 text-micro font-medium opacity-65">
+                                                    {t("auth.login.qrRefresh")}
+                                                </span>
+                                            </button>
+                                        ) : null}
                                     </div>
                                 </div>
-                            ) : showResetPassword ? (
-                                <form
-                                    onSubmit={handleResetPassword}
-                                    className="mt-6 space-y-5"
+
+                                <div
+                                    role="status"
+                                    className="mt-5 inline-flex items-center gap-1.5 text-caption text-ink-secondary"
                                 >
-                                    <div className="space-y-4">
-                                        <FormField
-                                            label={t("auth.login.emailLabel")}
-                                            htmlFor="reset-email"
-                                        >
-                                            <div className="relative">
-                                                <input
-                                                    id="reset-email"
-                                                    type="email"
-                                                    autoComplete="email"
-                                                    required
-                                                    value={resetEmail}
-                                                    onChange={(event) => {
-                                                        setResetEmail(
-                                                            event.target.value,
-                                                        );
-                                                        triggerPulse();
-                                                    }}
-                                                    className={twMerge(
-                                                        inputClassName,
-                                                        "pr-32",
-                                                    )}
-                                                    placeholder={t(
-                                                        "auth.login.emailPlaceholder",
-                                                    )}
-                                                />
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    disabled={
-                                                        countdown > 0 ||
-                                                        sendingCode
-                                                    }
-                                                    loading={sendingCode}
-                                                    onClick={
-                                                        handleSendResetCode
-                                                    }
-                                                    className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full px-2.5 text-ink hover:bg-surface-muted hover:text-ink-secondary"
-                                                >
+                                    <WechatIcon className="h-4 w-4 shrink-0 text-success" />
+                                    <span>
+                                        {qrState.status === "CONFIRMED"
+                                            ? t("auth.login.qrConfirmed")
+                                            : t("auth.login.qrAutoBindHint")}
+                                    </span>
+                                </div>
+
+                                <div className="mt-3 max-w-[232px] text-micro leading-relaxed text-ink-faint">
+                                    {t("auth.login.qrConsentPrefix")}{" "}
+                                    <a
+                                        href={termsHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-ink-muted underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                                    >
+                                        {t("auth.sms.terms")}
+                                    </a>{" "}
+                                    {t("auth.sms.consentAnd")}{" "}
+                                    <a
+                                        href={privacyHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-ink-muted underline decoration-border-strong underline-offset-2 transition-colors hover:text-ink"
+                                    >
+                                        {t("auth.sms.privacy")}
+                                    </a>
+                                </div>
+                            </div>
+
+                            {/* Right Pane: Zero-Tab Focused Auth + Bottom Method Switcher */}
+                            <div className={styles.formPane}>
+                                <div className="flex items-center justify-between gap-2">
+                                    <div
+                                        role="heading"
+                                        aria-level={1}
+                                        className="text-display font-semibold tracking-tight text-ink"
+                                    >
+                                        {headingText}
+                                    </div>
+                                    {!pendingPhoneBind && !showResetPassword ? (
+                                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface/65 px-2.5 py-1 text-micro font-medium text-ink-secondary">
+                                            <activeMeta.icon
+                                                aria-hidden="true"
+                                                className="h-3 w-3 text-ink-muted"
+                                            />
+                                            <span>{activeMeta.label}</span>
+                                        </span>
+                                    ) : null}
+                                </div>
+                                <div className="mt-1.5 text-caption leading-relaxed text-ink-muted">
+                                    {subtitleText}
+                                </div>
+
+                                {pendingPhoneBind ? (
+                                    <PhoneBindForm
+                                        config={smsConfig}
+                                        pendingBindToken={
+                                            pendingPhoneBind.token
+                                        }
+                                        onBack={() =>
+                                            setPendingPhoneBind(null)
+                                        }
+                                        onSuccess={() => {
+                                            setPendingPhoneBind(null);
+                                            toast.success(
+                                                t("auth.login.authSuccess"),
+                                            );
+                                            navigate(
+                                                `${fromPath}${fromSearch}`,
+                                                { replace: true },
+                                            );
+                                        }}
+                                    />
+                                ) : showResetPassword ? (
+                                    <form
+                                        onSubmit={handleResetPassword}
+                                        className="mt-5 space-y-3.5"
+                                    >
+                                        <div className={styles.inputShell}>
+                                            <Mail
+                                                aria-hidden="true"
+                                                className="ml-3.5 h-[17px] w-[17px] shrink-0 text-ink-faint"
+                                            />
+                                            <input
+                                                id="reset-email"
+                                                aria-label={t(
+                                                    "auth.login.emailLabel",
+                                                )}
+                                                type="email"
+                                                autoComplete="email"
+                                                required
+                                                value={resetEmail}
+                                                onChange={(event) =>
+                                                    setResetEmail(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-body text-ink placeholder:text-ink-muted focus:outline-none"
+                                                placeholder={t(
+                                                    "auth.login.emailPlaceholder",
+                                                )}
+                                            />
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    countdown > 0 || sendingCode
+                                                }
+                                                onClick={handleSendResetCode}
+                                                className={styles.inlineCodeBtn}
+                                            >
+                                                {sendingCode ? (
+                                                    <Loader2
+                                                        className="h-3.5 w-3.5 animate-spin"
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : null}
+                                                <span>
                                                     {countdown > 0
                                                         ? `${countdown}s`
                                                         : t(
                                                               "auth.login.sendCode",
                                                           )}
-                                                </Button>
-                                            </div>
-                                        </FormField>
-                                        <FormField
-                                            label={t("auth.login.codeLabel")}
-                                            htmlFor="reset-code"
-                                        >
-                                            <OtpCodeInput
-                                                id="reset-code"
-                                                name="resetCode"
-                                                value={resetCode}
-                                                onChange={(value) => {
-                                                    setResetCode(value);
-                                                    triggerPulse();
-                                                }}
-                                                ariaLabel={t(
-                                                    "auth.login.codeLabel",
-                                                )}
-                                                disabled={loading}
-                                            />
-                                        </FormField>
-                                        <FormField
-                                            label={t(
+                                                </span>
+                                            </button>
+                                        </div>
+
+                                        <OtpCodeInput
+                                            id="reset-code"
+                                            name="resetCode"
+                                            value={resetCode}
+                                            onChange={setResetCode}
+                                            ariaLabel={t(
+                                                "auth.login.codeLabel",
+                                            )}
+                                            disabled={loading}
+                                        />
+
+                                        <PasswordInput
+                                            id="reset-new-password"
+                                            aria-label={t(
                                                 "auth.login.newPasswordLabel",
                                             )}
-                                            htmlFor="reset-new-password"
-                                            hint={t(
-                                                "auth.login.passwordLength",
-                                            )}
-                                        >
-                                            <div
-                                                onFocus={() =>
-                                                    setPasswordFocused(true)
-                                                }
-                                                onBlur={() =>
-                                                    setPasswordFocused(false)
-                                                }
-                                            >
-                                                <PasswordInput
-                                                    id="reset-new-password"
-                                                    autoComplete="new-password"
-                                                    required
-                                                    minLength={6}
-                                                    maxLength={72}
-                                                    value={resetNewPassword}
-                                                    onChange={(event) => {
-                                                        setResetNewPassword(
-                                                            event.target.value,
-                                                        );
-                                                        triggerPulse();
-                                                    }}
-                                                    className={inputClassName}
-                                                    placeholder={t(
-                                                        "auth.login.newPasswordPlaceholder",
-                                                    )}
-                                                />
-                                            </div>
-                                        </FormField>
-                                        <FormField
-                                            label={t(
-                                                "auth.login.confirmPasswordLabel",
-                                            )}
-                                            htmlFor="reset-confirm-password"
-                                        >
-                                            <div
-                                                onFocus={() =>
-                                                    setPasswordFocused(true)
-                                                }
-                                                onBlur={() =>
-                                                    setPasswordFocused(false)
-                                                }
-                                            >
-                                                <PasswordInput
-                                                    id="reset-confirm-password"
-                                                    autoComplete="new-password"
-                                                    required
-                                                    minLength={6}
-                                                    maxLength={72}
-                                                    value={resetConfirmPassword}
-                                                    onChange={(event) => {
-                                                        setResetConfirmPassword(
-                                                            event.target.value,
-                                                        );
-                                                        triggerPulse();
-                                                    }}
-                                                    className={inputClassName}
-                                                    placeholder={t(
-                                                        "auth.login.confirmPasswordPlaceholder",
-                                                    )}
-                                                />
-                                            </div>
-                                        </FormField>
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        loading={loading}
-                                        variant="ink"
-                                        size="lg"
-                                        block
-                                        className={twMerge(
-                                            "min-h-11 rounded-full",
-                                            styles.submitSheen,
-                                        )}
-                                    >
-                                        {t("auth.login.resetPasswordSubmit")}
-                                    </Button>
-                                    <button
-                                        type="button"
-                                        onClick={closePasswordReset}
-                                        className="w-full text-center text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none"
-                                    >
-                                        {t("auth.login.backToLogin")}
-                                    </button>
-                                </form>
-                            ) : (
-                                <form
-                                    onSubmit={handleSubmit}
-                                    className="mt-6 space-y-5"
-                                >
-                                    <div className="space-y-4">
-                                        <FormField
-                                            label={
-                                                isCodeFlow
-                                                    ? t("auth.login.emailLabel")
-                                                    : t(
-                                                          "auth.login.accountLabel",
-                                                      )
-                                            }
-                                            htmlFor="account"
-                                        >
-                                            <div className="relative">
-                                                <Mail
-                                                    aria-hidden="true"
-                                                    className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-faint"
-                                                />
-                                                <input
-                                                    type={
-                                                        isCodeFlow
-                                                            ? "email"
-                                                            : "text"
-                                                    }
-                                                    id="account"
-                                                    name="account"
-                                                    autoComplete={
-                                                        isCodeFlow
-                                                            ? "email"
-                                                            : "username"
-                                                    }
-                                                    required
-                                                    value={formData.account}
-                                                    onChange={handleChange}
-                                                    className={twMerge(
-                                                        inputClassName,
-                                                        isCodeFlow
-                                                            ? "pl-11 pr-32"
-                                                            : "pl-11",
-                                                    )}
-                                                    placeholder={
-                                                        isCodeFlow
-                                                            ? t(
-                                                                  "auth.login.emailPlaceholder",
-                                                              )
-                                                            : t(
-                                                                  "auth.login.accountPlaceholder",
-                                                              )
-                                                    }
-                                                />
-                                                {isCodeFlow && (
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        disabled={countdown > 0}
-                                                        loading={sendingCode}
-                                                        onClick={handleSendCode}
-                                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-2.5 text-ink hover:bg-surface-muted hover:text-ink-secondary"
-                                                    >
-                                                        {countdown > 0
-                                                            ? `${countdown}s`
-                                                            : t(
-                                                                  "auth.login.sendCode",
-                                                              )}
-                                                    </Button>
-                                                )}
-                                            </div>
-                                        </FormField>
-
-                                        {isCodeFlow ? (
-                                            <FormField
-                                                label={t(
-                                                    "auth.login.codeLabel",
-                                                )}
-                                                htmlFor="code"
-                                            >
-                                                <OtpCodeInput
-                                                    id="code"
-                                                    name="code"
-                                                    value={formData.code}
-                                                    onChange={handleOtpChange}
-                                                    ariaLabel={t(
-                                                        "auth.login.codeLabel",
-                                                    )}
-                                                    disabled={loading}
-                                                />
-                                            </FormField>
-                                        ) : (
-                                            <FormField
-                                                label={t(
-                                                    "auth.login.passwordLabel",
-                                                )}
-                                                htmlFor="password"
-                                            >
-                                                <div
-                                                    onFocus={() =>
-                                                        setPasswordFocused(true)
-                                                    }
-                                                    onBlur={() =>
-                                                        setPasswordFocused(
-                                                            false,
-                                                        )
-                                                    }
-                                                >
-                                                    <PasswordInput
-                                                        id="password"
-                                                        name="password"
-                                                        autoComplete="current-password"
-                                                        required
-                                                        value={
-                                                            formData.password
-                                                        }
-                                                        onChange={handleChange}
-                                                        leading={
-                                                            <LockKeyhole
-                                                                aria-hidden="true"
-                                                                className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-faint"
-                                                            />
-                                                        }
-                                                        className={twMerge(
-                                                            inputClassName,
-                                                            "pl-11",
-                                                        )}
-                                                        placeholder={t(
-                                                            "auth.login.passwordPlaceholder",
-                                                        )}
-                                                    />
-                                                </div>
-                                            </FormField>
-                                        )}
-
-                                        {authMode === "login" && (
-                                            <div className="flex items-center justify-between gap-3">
-                                                <button
-                                                    type="button"
-                                                    onClick={toggleLoginType}
-                                                    className="text-caption font-medium text-ink-secondary transition-colors hover:text-ink focus-visible:outline-none"
-                                                >
-                                                    {t(
-                                                        loginType === "password"
-                                                            ? "auth.login.switchToCode"
-                                                            : "auth.login.switchToPassword",
-                                                    )}
-                                                </button>
-                                                {!isCodeFlow && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={
-                                                            openPasswordReset
-                                                        }
-                                                        className="text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none"
-                                                    >
-                                                        {t(
-                                                            "auth.login.forgotPassword",
-                                                        )}
-                                                    </button>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <Button
-                                        type="submit"
-                                        loading={loading}
-                                        variant="ink"
-                                        size="lg"
-                                        block
-                                        icon={ArrowRight}
-                                        iconPosition="right"
-                                        className={twMerge(
-                                            "min-h-11 rounded-full",
-                                            styles.submitSheen,
-                                        )}
-                                    >
-                                        {authMode === "register"
-                                            ? t("auth.login.registerSubmit")
-                                            : t("auth.login.login")}
-                                    </Button>
-
-                                    {isCodeFlow && (
-                                        <div className="text-center text-caption leading-relaxed text-ink-faint">
-                                            {authMode === "register"
-                                                ? t(
-                                                      "auth.login.autoRegisterHint",
-                                                  )
-                                                : t("auth.login.codeLoginHint")}
-                                        </div>
-                                    )}
-                                </form>
-                            )}
-
-                            {!showWechatQr && !showResetPassword && (
-                                <>
-                                    <div className="my-5 flex items-center gap-3">
-                                        <span className="h-px flex-1 bg-border-subtle" />
-                                        <span className="text-caption text-ink-faint">
-                                            {t("auth.login.socialDivider")}
-                                        </span>
-                                        <span className="h-px flex-1 bg-border-subtle" />
-                                    </div>
-
-                                    <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
-                                        <button
-                                            type="button"
-                                            onClick={openWechatQr}
-                                            className="flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-body font-medium text-ink transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:outline-none"
-                                        >
-                                            <MessageCircle
-                                                aria-hidden="true"
-                                                className="h-4 w-4 text-[#07c160]"
-                                            />
-                                            {t("auth.login.wechat")}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                toast.warning(
-                                                    t(
-                                                        "auth.login.googleUnavailable",
-                                                    ),
+                                            autoComplete="new-password"
+                                            required
+                                            minLength={6}
+                                            maxLength={72}
+                                            value={resetNewPassword}
+                                            onChange={(event) =>
+                                                setResetNewPassword(
+                                                    event.target.value,
                                                 )
                                             }
-                                            className="flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-body font-medium text-ink transition-colors hover:border-border-strong hover:bg-surface-hover focus-visible:outline-none"
-                                            aria-label={t("auth.login.google")}
-                                        >
-                                            <GoogleMark />
-                                            {t("auth.login.google")}
-                                        </button>
-                                    </div>
-
-                                    <div className="mt-5 border-t border-border-subtle pt-4 text-center">
-                                        {authMode === "login" ? (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    selectAuthMode("register")
-                                                }
-                                                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-caption font-semibold text-ink transition-colors hover:bg-surface-hover focus-visible:outline-none"
-                                            >
-                                                <span>
-                                                    {t("auth.login.register")}
-                                                </span>
-                                                <ArrowRight
+                                            leading={
+                                                <LockKeyhole
                                                     aria-hidden="true"
-                                                    className="h-3.5 w-3.5"
+                                                    className="pointer-events-none absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-ink-faint"
                                                 />
-                                            </button>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    selectAuthMode("login")
+                                            }
+                                            className={standalonePasswordCls}
+                                            placeholder={t(
+                                                "auth.login.newPasswordPlaceholder",
+                                            )}
+                                        />
+
+                                        <PasswordInput
+                                            id="reset-confirm-password"
+                                            aria-label={t(
+                                                "auth.login.confirmPasswordLabel",
+                                            )}
+                                            autoComplete="new-password"
+                                            required
+                                            minLength={6}
+                                            maxLength={72}
+                                            value={resetConfirmPassword}
+                                            onChange={(event) =>
+                                                setResetConfirmPassword(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            leading={
+                                                <LockKeyhole
+                                                    aria-hidden="true"
+                                                    className="pointer-events-none absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-ink-faint"
+                                                />
+                                            }
+                                            className={standalonePasswordCls}
+                                            placeholder={t(
+                                                "auth.login.confirmPasswordPlaceholder",
+                                            )}
+                                        />
+
+                                        <Button
+                                            type="submit"
+                                            loading={loading}
+                                            variant="ink"
+                                            size="lg"
+                                            block
+                                            className="h-11 rounded-xl font-semibold"
+                                        >
+                                            {t(
+                                                "auth.login.resetPasswordSubmit",
+                                            )}
+                                        </Button>
+
+                                        <button
+                                            type="button"
+                                            onClick={closePasswordReset}
+                                            className="w-full pt-0.5 text-center text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none"
+                                        >
+                                            {t("auth.login.backToLogin")}
+                                        </button>
+                                    </form>
+                                ) : (
+                                    <div className="mt-6 flex flex-1 flex-col">
+                                        <AnimatePresence mode="wait" initial={false}>
+                                            <motion.div
+                                                key={authMethod}
+                                                initial={
+                                                    reduceMotion
+                                                        ? false
+                                                        : { opacity: 0 }
                                                 }
-                                                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-caption font-semibold text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink focus-visible:outline-none"
+                                                animate={{ opacity: 1 }}
+                                                exit={
+                                                    reduceMotion
+                                                        ? undefined
+                                                        : { opacity: 0 }
+                                                }
+                                                transition={{
+                                                    duration: 0.14,
+                                                    ease: "easeOut",
+                                                }}
                                             >
-                                                {t("auth.login.backToLogin")}
-                                            </button>
-                                        )}
+                                                {authMethod === "phone" ? (
+                                                    <SmsLoginForm
+                                                        config={smsConfig}
+                                                        consent={consent}
+                                                        onConsentChange={
+                                                            setConsent
+                                                        }
+                                                        onSuccess={() => {
+                                                            toast.success(
+                                                                t(
+                                                                    "auth.login.authSuccess",
+                                                                ),
+                                                            );
+                                                            navigate(
+                                                                `${fromPath}${fromSearch}`,
+                                                                {
+                                                                    replace: true,
+                                                                },
+                                                            );
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    <form
+                                                        onSubmit={handleSubmit}
+                                                        className="space-y-3.5"
+                                                    >
+                                                        <div
+                                                            className={
+                                                                styles.inputShell
+                                                            }
+                                                        >
+                                                            {isEmailCodeFlow ? (
+                                                                <Mail
+                                                                    aria-hidden="true"
+                                                                    className="ml-3.5 h-[17px] w-[17px] shrink-0 text-ink-faint"
+                                                                />
+                                                            ) : (
+                                                                <User
+                                                                    aria-hidden="true"
+                                                                    className="ml-3.5 h-[17px] w-[17px] shrink-0 text-ink-faint"
+                                                                />
+                                                            )}
+                                                            <input
+                                                                type={
+                                                                    isEmailCodeFlow
+                                                                        ? "email"
+                                                                        : "text"
+                                                                }
+                                                                id="account"
+                                                                name="account"
+                                                                aria-label={
+                                                                    isEmailCodeFlow
+                                                                        ? t(
+                                                                              "auth.login.emailLabel",
+                                                                          )
+                                                                        : t(
+                                                                              "auth.login.accountLabel",
+                                                                          )
+                                                                }
+                                                                autoComplete={
+                                                                    isEmailCodeFlow
+                                                                        ? "email"
+                                                                        : "username"
+                                                                }
+                                                                required
+                                                                value={
+                                                                    formData.account
+                                                                }
+                                                                onChange={
+                                                                    handleChange
+                                                                }
+                                                                className="h-full min-w-0 flex-1 bg-transparent px-3 text-body text-ink placeholder:text-ink-muted focus:outline-none"
+                                                                placeholder={
+                                                                    isEmailCodeFlow
+                                                                        ? t(
+                                                                              "auth.login.emailPlaceholder",
+                                                                          )
+                                                                        : t(
+                                                                              "auth.login.accountPlaceholder",
+                                                                          )
+                                                                }
+                                                            />
+                                                            {isEmailCodeFlow ? (
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={
+                                                                        countdown >
+                                                                            0 ||
+                                                                        sendingCode
+                                                                    }
+                                                                    onClick={
+                                                                        handleSendCode
+                                                                    }
+                                                                    className={
+                                                                        styles.inlineCodeBtn
+                                                                    }
+                                                                >
+                                                                    {sendingCode ? (
+                                                                        <Loader2
+                                                                            className="h-3.5 w-3.5 animate-spin"
+                                                                            aria-hidden="true"
+                                                                        />
+                                                                    ) : null}
+                                                                    <span>
+                                                                        {countdown >
+                                                                        0
+                                                                            ? `${countdown}s`
+                                                                            : t(
+                                                                                  "auth.login.sendCode",
+                                                                              )}
+                                                                    </span>
+                                                                </button>
+                                                            ) : null}
+                                                        </div>
+
+                                                        {isEmailCodeFlow ? (
+                                                            <OtpCodeInput
+                                                                id="code"
+                                                                name="code"
+                                                                value={
+                                                                    formData.code
+                                                                }
+                                                                onChange={
+                                                                    handleOtpChange
+                                                                }
+                                                                ariaLabel={t(
+                                                                    "auth.login.codeLabel",
+                                                                )}
+                                                                disabled={
+                                                                    loading
+                                                                }
+                                                            />
+                                                        ) : (
+                                                            <PasswordInput
+                                                                id="password"
+                                                                name="password"
+                                                                aria-label={t(
+                                                                    "auth.login.passwordLabel",
+                                                                )}
+                                                                autoComplete="current-password"
+                                                                required
+                                                                value={
+                                                                    formData.password
+                                                                }
+                                                                onChange={
+                                                                    handleChange
+                                                                }
+                                                                leading={
+                                                                    <LockKeyhole
+                                                                        aria-hidden="true"
+                                                                        className="pointer-events-none absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-ink-faint"
+                                                                    />
+                                                                }
+                                                                className={
+                                                                    standalonePasswordCls
+                                                                }
+                                                                placeholder={t(
+                                                                    "auth.login.passwordPlaceholder",
+                                                                )}
+                                                            />
+                                                        )}
+
+                                                        <div className="flex h-5 items-center justify-end">
+                                                            {!isEmailCodeFlow ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={
+                                                                        openPasswordReset
+                                                                    }
+                                                                    className="text-caption font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-none"
+                                                                >
+                                                                    {t(
+                                                                        "auth.login.forgotPassword",
+                                                                    )}
+                                                                </button>
+                                                            ) : null}
+                                                        </div>
+
+                                                        {consentCheckbox}
+
+                                                        <Button
+                                                            type="submit"
+                                                            loading={loading}
+                                                            variant="ink"
+                                                            size="lg"
+                                                            block
+                                                            className="h-11 rounded-xl font-semibold"
+                                                        >
+                                                            {isEmailCodeFlow
+                                                                ? t(
+                                                                      "auth.login.submit",
+                                                                  )
+                                                                : t(
+                                                                      "auth.login.login",
+                                                                  )}
+                                                        </Button>
+                                                    </form>
+                                                )}
+                                            </motion.div>
+                                        </AnimatePresence>
+
+                                        {/* Minimal Pinned Footer Method Switcher (0px Layout Shift) */}
+                                        <div className={styles.methodSwitchBar}>
+                                            <span className="shrink-0 text-caption text-ink-faint">
+                                                {t("auth.login.socialDivider")}
+                                            </span>
+                                            <div className="flex items-center gap-1">
+                                                {alternativeMethods.map(
+                                                    (item) => {
+                                                        const Icon = item.icon;
+                                                        return (
+                                                            <button
+                                                                key={item.value}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    switchMethod(
+                                                                        item.value,
+                                                                    )
+                                                                }
+                                                                className={
+                                                                    styles.methodLink
+                                                                }
+                                                            >
+                                                                <Icon
+                                                                    aria-hidden="true"
+                                                                    className="h-3.5 w-3.5 shrink-0 text-ink-muted"
+                                                                />
+                                                                <span>
+                                                                    {item.label}
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
-                                </>
-                            )}
+                                )}
+                            </div>
                         </div>
                     </motion.div>
                 </div>
-            </section>
+            </div>
+
+            <footer className={styles.footerBar}>
+                <span className="text-micro text-ink-faint">© DinQorAI</span>
+                <span aria-hidden="true" className="text-micro text-ink-faint">
+                    ·
+                </span>
+                <a
+                    href={termsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-micro text-ink-faint transition-colors hover:text-ink-secondary"
+                >
+                    {t("auth.sms.terms")}
+                </a>
+                <span aria-hidden="true" className="text-micro text-ink-faint">
+                    ·
+                </span>
+                <a
+                    href={privacyHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-micro text-ink-faint transition-colors hover:text-ink-secondary"
+                >
+                    {t("auth.sms.privacy")}
+                </a>
+            </footer>
         </main>
     );
 };

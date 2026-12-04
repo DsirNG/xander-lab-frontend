@@ -7,7 +7,7 @@ import { lazy } from "react";
  * explicitly supported capabilities.
  */
 export { default as AdminMcpServersPanel } from "./components/AdminMcpServersPanel";
-export { listAgentConversations } from "./capabilities";
+export { getAgentConfig, listAgentConversations } from "./capabilities";
 export { useAgentConversation } from "./hooks/useAgentConversation";
 export { agentPluginService } from "./services/agentPluginService";
 

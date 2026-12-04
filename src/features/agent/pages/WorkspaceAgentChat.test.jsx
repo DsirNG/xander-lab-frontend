@@ -108,6 +108,44 @@ const makeFiles = (count) =>
         (_, index) => new File(["x"], `f${index}.txt`, { type: "text/plain" }),
     );
 
+describe("WorkspaceAgentChat message editing", () => {
+    const attachment = { name: "dance.m4a", url: "https://cdn.example.com/dance.m4a", contentType: "audio/mp4" };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        hookState.current = {
+            ...baseState,
+            messages: [{ id: 21, role: "user", content: "Make a score", attachments: [attachment] }],
+            errorMessage: "The agent failed this turn",
+            sendMessage: vi.fn().mockResolvedValue(true),
+        };
+    });
+
+    it("opens an editor after a failed turn and sends edited text with its audio", async () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        expect(editor).toHaveValue("Make a score");
+        expect(editor).toHaveFocus();
+        expect(screen.getByText("dance.m4a")).toBeInTheDocument();
+        fireEvent.change(editor, { target: { value: "Make a violin score" } });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        await waitFor(() => expect(hookState.current.sendMessage).toHaveBeenCalledWith("Make a violin score", { attachments: [attachment] }));
+        expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+    });
+
+    it("cancels editing without sending or changing the original message", () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.change(editor, { target: { value: "Discard this" } });
+        fireEvent.keyDown(editor, { key: "Escape" });
+        expect(screen.getByText("Make a score")).toBeInTheDocument();
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+    });
+});
+
 describe("WorkspaceAgentChat 答题卡提交", () => {
     beforeEach(() => {
         vi.clearAllMocks();

@@ -66,7 +66,7 @@ const useAgentAttachments = ({ t, toast }) => {
 
             const onProgress = (percent) => {
                 if (!mountedRef.current || controller.signal.aborted) return;
-                const clamped = Math.max(0, Math.min(99, Number(percent) || 0));
+                const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
                 updateItems((current) =>
                     current.map((item) =>
                         item.clientId === clientId && item.status === "uploading"
@@ -99,14 +99,18 @@ const useAgentAttachments = ({ t, toast }) => {
                     if (!mountedRef.current || controller.signal.aborted || isCanceledError(error)) {
                         return;
                     }
+                    const message =
+                        error?.response?.data?.message ||
+                        (error?.name === "HttpError" ? error.message : "") ||
+                        t("blog.agentChat.attachmentUploadFailed");
                     updateItems((current) =>
                         current.map((item) =>
                             item.clientId === clientId
-                                ? { ...item, status: "error", progress: 0 }
+                                ? { ...item, status: "error", progress: 0, errorMessage: message }
                                 : item,
                         ),
                     );
-                    toast.error(t("blog.agentChat.attachmentUploadFailed"));
+                    toast.error(message);
                 });
         },
         [t, toast, updateItems],
@@ -203,7 +207,7 @@ const useAgentAttachments = ({ t, toast }) => {
             updateItems((current) =>
                 current.map((item) =>
                     item.clientId === clientId
-                        ? { ...item, status: "uploading", progress: 0 }
+                        ? { ...item, status: "uploading", progress: 0, errorMessage: null }
                         : item,
                 ),
             );
