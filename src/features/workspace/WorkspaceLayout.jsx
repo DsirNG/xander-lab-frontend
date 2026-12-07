@@ -239,7 +239,9 @@ const WorkspaceLayoutInner = () => {
         getAgentConfig({ signal: controller.signal })
             .then((config) => {
                 if (!controller.signal.aborted) {
-                    setChatEnabled(Boolean(config?.chatEnabled));
+                    setChatEnabled(
+                        Boolean(config?.webChatEnabled ?? config?.chatEnabled),
+                    );
                 }
             })
             .catch(() => {
