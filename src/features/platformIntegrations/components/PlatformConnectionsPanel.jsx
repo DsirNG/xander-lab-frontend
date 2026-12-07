@@ -1,6 +1,6 @@
 import Button from "@shared/ui/primitives/Button";
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -12,6 +12,10 @@ import {
     getPlatformConnectionStatuses,
     juejinService,
 } from "../services/publishingService";
+
+const EXTENSION_DOWNLOAD_URL =
+    import.meta.env.VITE_PLATFORM_EXTENSION_DOWNLOAD_URL ||
+    "https://api-ppt.dsircity.top/downloads/dinqorai-platform-connector.zip";
 
 const PLATFORM_DEFINITIONS = [
     { id: "csdn", publishing: true },
@@ -115,19 +119,33 @@ const PlatformConnectionsPanel = () => {
                         {t("profile.platformConnections.extensionRequired")}
                     </div>
                 </div>
-                <details className="group">
-                    <summary className="cursor-pointer list-none rounded-full border border-border-subtle bg-surface/60 px-3 py-1 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink">
-                        {t("profile.platformConnections.securityDetails")}
-                    </summary>
-                    <div className="mt-2.5 max-w-md space-y-2 rounded-card border border-border-subtle bg-surface p-3.5 text-left text-caption leading-5 text-ink-muted shadow-subtle">
-                        <div>
-                            {t("profile.platformConnections.extensionHint")}
+                <div className="flex flex-wrap items-start gap-2">
+                    <a
+                        href={EXTENSION_DOWNLOAD_URL}
+                        download="dinqorai-platform-connector.zip"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-caption font-medium text-brand-contrast transition-opacity hover:opacity-90"
+                    >
+                        <Download className="h-3.5 w-3.5 shrink-0" />
+                        {t("profile.platformConnections.downloadExtension")}
+                    </a>
+                    <details className="group">
+                        <summary className="cursor-pointer list-none rounded-full border border-border-subtle bg-surface/60 px-3 py-1 text-caption font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink">
+                            {t("profile.platformConnections.securityDetails")}
+                        </summary>
+                        <div className="mt-2.5 max-w-md space-y-2 rounded-card border border-border-subtle bg-surface p-3.5 text-left text-caption leading-5 text-ink-muted shadow-subtle">
+                            <div>
+                                {t("profile.platformConnections.extensionHint")}
+                            </div>
+                            <div>
+                                {t("profile.platformConnections.installGuide")}
+                            </div>
+                            <div>
+                                {t("profile.platformConnections.securityNote")}
+                            </div>
                         </div>
-                        <div>
-                            {t("profile.platformConnections.securityNote")}
-                        </div>
-                    </div>
-                </details>
+                    </details>
+                </div>
             </div>
             {statuses === null ? (
                 <PageSkeleton variant="cards" compact />

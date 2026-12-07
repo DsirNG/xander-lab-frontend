@@ -2361,6 +2361,8 @@ export default {
             title: "Publishing accounts",
             extensionRequired: "Install the DinQorAI browser extension to connect accounts",
             securityDetails: "Extension and security details",
+            downloadExtension: "Download extension",
+            installGuide: "Install steps: Download and unzip the package -> open chrome://extensions or edge://extensions -> enable Developer mode -> click Load unpacked and select the extracted folder.",
             description: "Manage account connections for content platforms. One-click publishing is available for CSDN and Juejin; other platforms currently support account binding only.",
             extensionHint: "Install and enable the DinQorAI browser extension. Binding opens the selected platform in a new tab for you to sign in.",
             securityNote: "Authorization uses the browser extension to detect and transfer platform cookies; it is not official platform OAuth. Cookies for the selected platform are encrypted in DinQor Workers. Disconnecting deletes DinQor's saved copy but does not sign you out of the platform.",
