@@ -34,9 +34,10 @@ const ALLOWED_TAGS = new Set([
     "td",
     "pre",
     "code",
+    "img",
 ]);
 
-const VOID_TAGS = new Set(["br", "hr"]);
+const VOID_TAGS = new Set(["br", "hr", "img"]);
 
 const ALLOWED_CSS_PROPS = new Set([
     "color",
@@ -102,13 +103,38 @@ const UNSAFE_CSS_VALUE =
 
 const TAG_TOKEN_PATTERN = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g;
 
-function extractStyleAttr(attrString) {
+function extractAttr(attrString, name) {
     if (!attrString) return "";
-    const doubleQuoted = attrString.match(/\bstyle\s*=\s*"([^"]*)"/i);
+    const doubleQuoted = attrString.match(
+        new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i"),
+    );
     if (doubleQuoted) return doubleQuoted[1];
-    const singleQuoted = attrString.match(/\bstyle\s*=\s*'([^']*)'/i);
+    const singleQuoted = attrString.match(
+        new RegExp(`\\b${name}\\s*=\\s*'([^']*)'`, "i"),
+    );
     if (singleQuoted) return singleQuoted[1];
     return "";
+}
+
+function safeRemoteImageUrl(raw) {
+    if (!raw) return null;
+    try {
+        const url = new URL(raw.trim());
+        if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+        if (url.username || url.password) return null;
+        const host = url.hostname.toLowerCase();
+        if (
+            host === "localhost" ||
+            host.endsWith(".localhost") ||
+            host.endsWith(".local") ||
+            host.endsWith(".internal")
+        ) {
+            return null;
+        }
+        return url.href;
+    } catch {
+        return null;
+    }
 }
 
 export function sanitizeInlineStyleString(rawStyle) {
@@ -138,7 +164,22 @@ function makeElementNode(tag, rawAttrs, children = [], mode = "wechat") {
     const cleanStyle =
         mode === "web"
             ? ""
-            : sanitizeInlineStyleString(extractStyleAttr(rawAttrs));
+            : sanitizeInlineStyleString(extractAttr(rawAttrs, "style"));
+    if (tag === "img") {
+        const safeSrc = safeRemoteImageUrl(extractAttr(rawAttrs, "src"));
+        if (!safeSrc) return null;
+        const alt = extractAttr(rawAttrs, "alt").trim();
+        const hProperties = {
+            src: safeSrc,
+            alt,
+            ...(cleanStyle ? { style: cleanStyle } : {}),
+        };
+        return {
+            type: "safeHtmlElement",
+            data: { hName: "img", hProperties },
+            children: [],
+        };
+    }
     const hProperties = cleanStyle ? { style: cleanStyle } : {};
     return {
         type: "safeHtmlElement",
@@ -220,6 +261,7 @@ function parseHtmlBlockFragment(rawHtml, mode = "wechat") {
         }
 
         const element = makeElementNode(tag, rawAttrs, [], mode);
+        if (!element) continue;
         top.children.push(element);
         if (!isSelfClosing) {
             stack.push({ tag, children: element.children, skip: false });
@@ -280,6 +322,7 @@ function transformChildren(children, mode = "wechat") {
                     [],
                     mode,
                 );
+                if (!element) continue;
                 top.children.push(element);
                 if (!single.isSelfClosing) {
                     stack.push({

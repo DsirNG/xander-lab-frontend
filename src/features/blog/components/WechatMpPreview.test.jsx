@@ -100,6 +100,8 @@ describe("WechatMpPreview", () => {
         const markdown = [
             `<section data-wechat-only="1"><p style="color:#71717a;">公众号专属关注引导</p></section>`,
             "",
+            `<img src="https://api.xiaodongding.dpdns.org/api/public/blog/media/1/demo.png" alt="示意图" style="display:block;width:100%;height:auto;" />`,
+            "",
             `<p style="color:#ea580c;font-style:italic;background-image:url(https://evil.test/x.png)" onclick="alert(1)">每周更新导语</p>`,
             "",
             `文末提醒：<span style="color:#dc2626;font-weight:700">重点标红</span> <script>alert(1)</script>`,
@@ -110,6 +112,10 @@ describe("WechatMpPreview", () => {
         );
 
         expect(screen.getByText("公众号专属关注引导")).toBeInTheDocument();
+        const inlineImg = container.querySelector(
+            'img[src="https://api.xiaodongding.dpdns.org/api/public/blog/media/1/demo.png"]',
+        );
+        expect(inlineImg).not.toBeNull();
         const lead = screen.getByText("每周更新导语");
         expect(lead).toHaveStyle({ color: "#ea580c", fontStyle: "italic" });
         expect(lead.getAttribute("onclick")).toBeNull();
