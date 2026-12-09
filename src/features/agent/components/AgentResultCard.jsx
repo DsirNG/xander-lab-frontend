@@ -66,8 +66,10 @@ export default function AgentResultCard({
         !card.failed
     )
         return null;
+    const isReadOnlyAction = (action) =>
+        action.kind === "navigate" || action.kind === "external";
     const perform = async (action, row) => {
-        if (lock.current || disabled) return;
+        if (lock.current || (disabled && !isReadOnlyAction(action))) return;
         if (action.kind === "external") {
             window.open(action.id, "_blank", "noopener,noreferrer");
             return;
@@ -266,7 +268,8 @@ export default function AgentResultCard({
                                             variant="outline"
                                             size="sm"
                                             disabled={
-                                                disabled ||
+                                                (!isReadOnlyAction(action) &&
+                                                    disabled) ||
                                                 busy !== null ||
                                                 (action.kind === "prompt" &&
                                                     !onPrompt)
