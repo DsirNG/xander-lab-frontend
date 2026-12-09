@@ -104,6 +104,8 @@ describe("WechatMpPreview", () => {
             "",
             `<p style="color:#ea580c;font-style:italic;background-image:url(https://evil.test/x.png)" onclick="alert(1)">每周更新导语</p>`,
             "",
+            `<p>来源：<a href="https://www.anything.com/docs/closure">Anything 官方关闭说明</a></p>`,
+            "",
             `文末提醒：<span style="color:#dc2626;font-weight:700">重点标红</span> <script>alert(1)</script>`,
         ].join("\n");
 
@@ -112,6 +114,11 @@ describe("WechatMpPreview", () => {
         );
 
         expect(screen.getByText("公众号专属关注引导")).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                "[1] Anything 官方关闭说明: https://www.anything.com/docs/closure",
+            ),
+        ).toBeInTheDocument();
         const inlineImg = container.querySelector(
             'img[src="https://api.xiaodongding.dpdns.org/api/public/blog/media/1/demo.png"]',
         );

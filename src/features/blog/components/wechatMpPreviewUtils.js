@@ -119,17 +119,34 @@ export function extractWechatPreviewMeta(markdown) {
         if (safe) images.add(safe);
     }
 
-    const linkPattern =
-        /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
-    for (const match of cleaned.matchAll(linkPattern)) {
-        const rawLabel = match[1].replace(/[*_~`]/g, "").trim();
-        const safe = safeRemoteUrl(match[2]);
-        if (!safe || isWechatMpHost(safe)) continue;
+    const htmlImagePattern = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>/gi;
+    for (const match of cleaned.matchAll(htmlImagePattern)) {
+        const safe = safeRemoteUrl(match[1] || match[2] || "");
+        if (safe) images.add(safe);
+    }
+
+    const registerRef = (rawLabel, rawHref) => {
+        const safe = safeRemoteUrl(rawHref);
+        if (!safe || isWechatMpHost(safe)) return;
         if (!referenceIndex.has(safe)) {
             const idx = references.length + 1;
             referenceIndex.set(safe, idx);
             references.push({ label: rawLabel || safe, href: safe });
         }
+    };
+
+    const linkPattern =
+        /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
+    for (const match of cleaned.matchAll(linkPattern)) {
+        const rawLabel = match[1].replace(/[*_~`]/g, "").trim();
+        registerRef(rawLabel, match[2]);
+    }
+
+    const htmlLinkPattern =
+        /<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi;
+    for (const match of cleaned.matchAll(htmlLinkPattern)) {
+        const rawLabel = (match[3] || "").replace(/<[^>]+>/g, "").trim();
+        registerRef(rawLabel, match[1] || match[2] || "");
     }
 
     return {

@@ -35,6 +35,7 @@ const ALLOWED_TAGS = new Set([
     "pre",
     "code",
     "img",
+    "a",
 ]);
 
 const VOID_TAGS = new Set(["br", "hr", "img"]);
@@ -178,6 +179,27 @@ function makeElementNode(tag, rawAttrs, children = [], mode = "wechat") {
             type: "safeHtmlElement",
             data: { hName: "img", hProperties },
             children: [],
+        };
+    }
+    if (tag === "a") {
+        const safeHref = safeRemoteImageUrl(extractAttr(rawAttrs, "href"));
+        if (!safeHref) {
+            return {
+                type: "safeHtmlElement",
+                data: { hName: "span", hProperties: {} },
+                children,
+            };
+        }
+        return {
+            type: "safeHtmlElement",
+            data: {
+                hName: "a",
+                hProperties: {
+                    href: safeHref,
+                    ...(cleanStyle ? { style: cleanStyle } : {}),
+                },
+            },
+            children,
         };
     }
     const hProperties = cleanStyle ? { style: cleanStyle } : {};
