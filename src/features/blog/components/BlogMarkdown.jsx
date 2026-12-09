@@ -169,7 +169,11 @@ const BlogMarkdown = ({ content, className = "" }) => (
         className={`prose prose-sm max-w-none break-words min-w-0 sm:prose-base prose-li:leading-relaxed prose-li:text-ink-secondary prose-strong:text-ink prose-li:my-0.5 prose-pre:m-0 prose-pre:bg-transparent prose-pre:p-0 ${className}`}
     >
         <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkMath, remarkSafeInlineHtml]}
+            remarkPlugins={[
+                remarkGfm,
+                remarkMath,
+                [remarkSafeInlineHtml, { mode: "web" }],
+            ]}
             rehypePlugins={[rehypeKatex]}
             components={markdownComponents}
         >

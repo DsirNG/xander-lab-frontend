@@ -130,8 +130,15 @@ export function sanitizeInlineStyleString(rawStyle) {
     return safe.join(";");
 }
 
-function makeElementNode(tag, rawAttrs, children = []) {
-    const cleanStyle = sanitizeInlineStyleString(extractStyleAttr(rawAttrs));
+function hasWechatOnlyAttr(attrString) {
+    return /\bdata-wechat-only\b/i.test(attrString || "");
+}
+
+function makeElementNode(tag, rawAttrs, children = [], mode = "wechat") {
+    const cleanStyle =
+        mode === "web"
+            ? ""
+            : sanitizeInlineStyleString(extractStyleAttr(rawAttrs));
     const hProperties = cleanStyle ? { style: cleanStyle } : {};
     return {
         type: "safeHtmlElement",
@@ -156,18 +163,19 @@ function parseSingleTag(value) {
     };
 }
 
-function parseHtmlBlockFragment(rawHtml) {
+function parseHtmlBlockFragment(rawHtml, mode = "wechat") {
     const rootChildren = [];
-    const stack = [{ tag: null, children: rootChildren }];
+    const stack = [{ tag: null, children: rootChildren, skip: false }];
     let lastIndex = 0;
 
     TAG_TOKEN_PATTERN.lastIndex = 0;
     let match;
     while ((match = TAG_TOKEN_PATTERN.exec(rawHtml)) !== null) {
-        if (match.index > lastIndex) {
+        const top = stack[stack.length - 1];
+        if (match.index > lastIndex && !top.skip) {
             const textChunk = rawHtml.slice(lastIndex, match.index);
             if (textChunk) {
-                stack[stack.length - 1].children.push({
+                top.children.push({
                     type: "text",
                     value: textChunk,
                 });
@@ -182,10 +190,12 @@ function parseHtmlBlockFragment(rawHtml) {
             /\/\s*$/.test(rawAttrs) || VOID_TAGS.has(tag);
 
         if (!ALLOWED_TAGS.has(tag)) {
-            stack[stack.length - 1].children.push({
-                type: "text",
-                value: match[0],
-            });
+            if (!top.skip) {
+                top.children.push({
+                    type: "text",
+                    value: match[0],
+                });
+            }
             continue;
         }
 
@@ -200,17 +210,27 @@ function parseHtmlBlockFragment(rawHtml) {
             continue;
         }
 
-        const element = makeElementNode(tag, rawAttrs, []);
-        stack[stack.length - 1].children.push(element);
+        const shouldSkip =
+            top.skip || (mode === "web" && hasWechatOnlyAttr(rawAttrs));
+        if (shouldSkip) {
+            if (!isSelfClosing) {
+                stack.push({ tag, children: [], skip: true });
+            }
+            continue;
+        }
+
+        const element = makeElementNode(tag, rawAttrs, [], mode);
+        top.children.push(element);
         if (!isSelfClosing) {
-            stack.push({ tag, children: element.children });
+            stack.push({ tag, children: element.children, skip: false });
         }
     }
 
-    if (lastIndex < rawHtml.length) {
+    const finalTop = stack[stack.length - 1];
+    if (lastIndex < rawHtml.length && !finalTop.skip) {
         const trailing = rawHtml.slice(lastIndex);
         if (trailing) {
-            stack[stack.length - 1].children.push({
+            finalTop.children.push({
                 type: "text",
                 value: trailing,
             });
@@ -220,12 +240,13 @@ function parseHtmlBlockFragment(rawHtml) {
     return rootChildren;
 }
 
-function transformChildren(children) {
+function transformChildren(children, mode = "wechat") {
     if (!Array.isArray(children) || !children.length) return children;
     const rootChildren = [];
-    const stack = [{ tag: null, children: rootChildren }];
+    const stack = [{ tag: null, children: rootChildren, skip: false }];
 
     for (const child of children) {
+        const top = stack[stack.length - 1];
         if (child?.type === "html" && typeof child.value === "string") {
             const single = parseSingleTag(child.value);
             if (single) {
@@ -240,31 +261,51 @@ function transformChildren(children) {
                     }
                     continue;
                 }
+                const shouldSkip =
+                    top.skip ||
+                    (mode === "web" && hasWechatOnlyAttr(single.rawAttrs));
+                if (shouldSkip) {
+                    if (!single.isSelfClosing) {
+                        stack.push({
+                            tag: single.tag,
+                            children: [],
+                            skip: true,
+                        });
+                    }
+                    continue;
+                }
                 const element = makeElementNode(
                     single.tag,
                     single.rawAttrs,
                     [],
+                    mode,
                 );
-                stack[stack.length - 1].children.push(element);
+                top.children.push(element);
                 if (!single.isSelfClosing) {
                     stack.push({
                         tag: single.tag,
                         children: element.children,
+                        skip: false,
                     });
                 }
                 continue;
             }
 
             // Block or multi-tag HTML snippet (e.g. <section style="...">...</section>)
-            const parsedNodes = parseHtmlBlockFragment(child.value);
-            stack[stack.length - 1].children.push(...parsedNodes);
+            if (!top.skip) {
+                const parsedNodes = parseHtmlBlockFragment(child.value, mode);
+                top.children.push(...parsedNodes);
+            }
             continue;
         }
 
-        if (Array.isArray(child?.children)) {
-            child.children = transformChildren(child.children);
+        if (top.skip) {
+            continue;
         }
-        stack[stack.length - 1].children.push(child);
+        if (Array.isArray(child?.children)) {
+            child.children = transformChildren(child.children, mode);
+        }
+        top.children.push(child);
     }
 
     return rootChildren;
@@ -273,11 +314,16 @@ function transformChildren(children) {
 /**
  * Remark plugin that safely converts whitelisted WeChat-compatible inline HTML tags
  * and inline styles into HAST elements without requiring dangerouslySetInnerHTML.
+ *
+ * Options:
+ * - `mode: "wechat"` (default): preserves `data-wechat-only` blocks and safe inline styles.
+ * - `mode: "web"`: hides `data-wechat-only` blocks and strips WeChat inline styles for clean web rendering.
  */
-export default function remarkSafeInlineHtml() {
+export default function remarkSafeInlineHtml(options = {}) {
+    const mode = options?.mode === "web" ? "web" : "wechat";
     return (tree) => {
         if (Array.isArray(tree?.children)) {
-            tree.children = transformChildren(tree.children);
+            tree.children = transformChildren(tree.children, mode);
         }
     };
 }
