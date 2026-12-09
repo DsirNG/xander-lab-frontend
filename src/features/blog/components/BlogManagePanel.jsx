@@ -11,9 +11,17 @@ import ArticleSyncModal from "./manage/ArticleSyncModal";
 import Button from "@shared/ui/primitives/Button";
 import BlogPreviewModal from "./manage/BlogPreviewModal";
 import BlogManageTable from "./BlogManageTable";
+import {
+    CollectionViewControls,
+    readStoredPreference,
+    writeStoredPreference,
+} from "./CollectionViewControls";
 
 const DEFAULT_PAGE_SIZE = 10;
+const INFINITE_PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 300;
+const VIEW_MODE_KEY = "dinqor.articles.viewMode";
+const LOAD_MODE_KEY = "dinqor.articles.loadMode";
 
 const FILTERS = [
     { id: "all", status: undefined, key: "contentLibrary.all" },
@@ -43,11 +51,22 @@ const BlogManagePanel = () => {
     const [statusFilter, setStatusFilter] = useState("all");
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
+    const [viewMode, setViewMode] = useState(() =>
+        readStoredPreference(VIEW_MODE_KEY, ["list", "grid"], "list"),
+    );
+    const [loadMode, setLoadMode] = useState(() =>
+        readStoredPreference(
+            LOAD_MODE_KEY,
+            ["infinite", "pagination"],
+            "infinite",
+        ),
+    );
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [posts, setPosts] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [loadError, setLoadError] = useState(false);
     const [actionKey, setActionKey] = useState("");
     const [confirmAction, setConfirmAction] = useState(null);
@@ -56,6 +75,20 @@ const BlogManagePanel = () => {
 
     const abortRef = useRef(null);
     const requestSeq = useRef(0);
+
+    const effectivePageSize =
+        loadMode === "infinite" ? INFINITE_PAGE_SIZE : pageSize;
+
+    const handleViewModeChange = useCallback((nextMode) => {
+        setViewMode(nextMode);
+        writeStoredPreference(VIEW_MODE_KEY, nextMode);
+    }, []);
+
+    const handleLoadModeChange = useCallback((nextMode) => {
+        setLoadMode(nextMode);
+        writeStoredPreference(LOAD_MODE_KEY, nextMode);
+        setPage(1);
+    }, []);
 
     const activeFilter =
         FILTERS.find((item) => item.id === statusFilter) || FILTERS[0];
@@ -67,8 +100,13 @@ const BlogManagePanel = () => {
             const controller = new AbortController();
             abortRef.current = controller;
             const seq = ++requestSeq.current;
+            const append = loadMode === "infinite" && page > 1;
 
-            if (showLoading) setLoading(true);
+            if (append) {
+                setLoadingMore(true);
+            } else if (showLoading) {
+                setLoading(true);
+            }
             setLoadError(false);
 
             try {
@@ -77,12 +115,20 @@ const BlogManagePanel = () => {
                         status: effectiveStatus,
                         search,
                         page,
-                        size: pageSize,
+                        size: effectivePageSize,
                     },
                     { signal: controller.signal },
                 );
                 if (seq !== requestSeq.current) return;
-                setPosts(getList(result));
+                const incoming = getList(result);
+                setPosts((prev) => {
+                    if (!append) return incoming;
+                    const seen = new Set(prev.map((item) => item.id));
+                    return [
+                        ...prev,
+                        ...incoming.filter((item) => !seen.has(item.id)),
+                    ];
+                });
                 setTotal(
                     Number(result?.total) ||
                         (Array.isArray(result) ? result.length : 0),
@@ -91,15 +137,34 @@ const BlogManagePanel = () => {
                 if (err.name === "CanceledError" || err.code === "ERR_CANCELED")
                     return;
                 if (seq !== requestSeq.current) return;
-                setPosts([]);
-                setTotal(0);
+                if (!append) {
+                    setPosts([]);
+                    setTotal(0);
+                }
                 setLoadError(true);
             } finally {
-                if (seq === requestSeq.current) setLoading(false);
+                if (seq === requestSeq.current) {
+                    setLoading(false);
+                    setLoadingMore(false);
+                }
             }
         },
-        [effectiveStatus, page, pageSize, search],
+        [effectivePageSize, effectiveStatus, loadMode, page, search],
     );
+
+    const hasMore = loadMode === "infinite" && posts.length < total;
+    const handleLoadMore = useCallback(() => {
+        if (loading || loadingMore || !hasMore) return;
+        setPage((current) => current + 1);
+    }, [hasMore, loading, loadingMore]);
+
+    const handleRefresh = useCallback(() => {
+        if (loadMode === "infinite" && page !== 1) {
+            setPage(1);
+            return;
+        }
+        loadPosts();
+    }, [loadMode, loadPosts, page]);
 
     useEffect(() => {
         loadPosts();
@@ -186,7 +251,7 @@ const BlogManagePanel = () => {
                         size="sm"
                         icon={RefreshCw}
                         loading={loading}
-                        onClick={() => loadPosts()}
+                        onClick={handleRefresh}
                         aria-label={t("contentLibrary.refresh")}
                         className="rounded-full"
                     />
@@ -194,7 +259,7 @@ const BlogManagePanel = () => {
                         variant="ink"
                         size="sm"
                         icon={Plus}
-                        onClick={() => navigate("/app?view=publish")}
+                        onClick={() => navigate("/creator?tab=publish")}
                         className="rounded-full px-4"
                     >
                         {t("blogManage.createNew")}
@@ -202,7 +267,7 @@ const BlogManagePanel = () => {
                 </div>
             </div>
 
-            {/* Fluid Segmented Filter Pills */}
+            {/* Fluid Segmented Filter Pills + View/Load Controls */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-3.5">
                 <SegmentedTabs
                     mode="group"
@@ -218,16 +283,27 @@ const BlogManagePanel = () => {
                         label: t(filter.key),
                     }))}
                 />
+
+                <CollectionViewControls
+                    viewMode={viewMode}
+                    onViewModeChange={handleViewModeChange}
+                    loadMode={loadMode}
+                    onLoadModeChange={handleLoadModeChange}
+                    t={t}
+                />
             </div>
 
-            {/* Single-layer Elevated Table Surface */}
+            {/* Single-layer Elevated Table / Grid Surface */}
             <div className="flex min-h-0 flex-1 flex-col">
                 <BlogManageTable
                     t={t}
                     posts={posts}
                     loading={loading}
+                    loadingMore={loadingMore}
+                    hasMore={hasMore}
+                    onLoadMore={handleLoadMore}
                     loadError={loadError}
-                    loadPosts={loadPosts}
+                    loadPosts={handleRefresh}
                     page={page}
                     pageSize={pageSize}
                     total={total}
@@ -236,9 +312,11 @@ const BlogManagePanel = () => {
                         setPageSize(size);
                         setPage(1);
                     }}
+                    viewMode={viewMode}
+                    loadMode={loadMode}
                     onPreview={(post) => setPreviewPostId(post.id)}
                     onEdit={(post) =>
-                        navigate(`/app?view=publish&id=${post.id}`)
+                        navigate(`/creator?tab=publish&id=${post.id}`)
                     }
                     onStatusChange={handleStatus}
                     onSync={setSyncPost}

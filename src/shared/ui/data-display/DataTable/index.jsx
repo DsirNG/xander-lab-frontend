@@ -40,6 +40,8 @@ const DataTable = ({
     paginationDisabled = false,
     header,
     onRowClick,
+    scrollContainerRef,
+    scrollFooter,
 }) => {
     const alignClass = (align) => ALIGN_CLASSES[align] || ALIGN_CLASSES.left;
     const stickyHeaderClass = (sticky) =>
@@ -60,7 +62,10 @@ const DataTable = ({
             className={`isolate flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-elevated shadow-subtle ${className}`}
         >
             {header ? <div className="shrink-0">{header}</div> : null}
-            <div className="min-h-[220px] min-w-0 flex-1 overflow-auto">
+            <div
+                ref={scrollContainerRef}
+                className="min-h-[220px] min-w-0 flex-1 overflow-auto"
+            >
                 {loading ? (
                     <div className="flex min-h-[220px] items-center justify-center">
                         <PageSkeleton variant="table" compact text={loadingText} />
@@ -102,10 +107,11 @@ const DataTable = ({
                         ) : null}
                     </div>
                 ) : (
-                    <table
-                        className="w-full table-fixed text-left"
-                        style={{ minWidth }}
-                    >
+                    <>
+                        <table
+                            className="w-full table-fixed text-left"
+                            style={{ minWidth }}
+                        >
                         <colgroup>
                             {columns.map((column) => (
                                 <col
@@ -153,6 +159,8 @@ const DataTable = ({
                             ))}
                         </tbody>
                     </table>
+                    {scrollFooter || null}
+                    </>
                 )}
             </div>
 
