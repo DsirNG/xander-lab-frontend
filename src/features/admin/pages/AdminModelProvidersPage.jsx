@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { KeyRound, Pencil, Plus, Server, Trash2 } from "lucide-react";
+import { KeyRound, Pencil, Plus, RefreshCw, Server, Trash2, Wallet } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { formInputCls } from "@shared/ui/forms/formStyles";
@@ -12,6 +12,12 @@ import { isRequestCancelled } from "@api";
 import { adminService } from "../services/adminService";
 import ProviderFormModal from "../components/ProviderFormModal";
 import { OperationsHeader } from "../components/OperationsUI";
+
+function formatMoney(amount, currency = "USD") {
+    if (typeof amount !== "number" || !Number.isFinite(amount)) return "";
+    const symbol = currency === "CNY" ? "¥" : "$";
+    return `${symbol}${amount.toFixed(2)}`;
+}
 
 /**
  * 管理台-模型供应商：CRUD + 启用/停用。
@@ -27,19 +33,54 @@ const AdminModelProvidersPage = () => {
     const [editingProvider, setEditingProvider] = useState(null);
     const [pendingDelete, setPendingDelete] = useState(null);
     const [busyId, setBusyId] = useState(null);
+    const [balances, setBalances] = useState({});
+
+    const fetchBalance = useCallback(async (providerId) => {
+        setBalances((prev) => ({
+            ...prev,
+            [providerId]: { ...prev[providerId], loading: true },
+        }));
+        try {
+            const data = await adminService.getProviderBalance(providerId, {
+                _silent: true,
+            });
+            setBalances((prev) => ({
+                ...prev,
+                [providerId]: { loading: false, data },
+            }));
+        } catch (error) {
+            if (isRequestCancelled(error)) return;
+            setBalances((prev) => ({
+                ...prev,
+                [providerId]: {
+                    loading: false,
+                    data: {
+                        ok: false,
+                        message:
+                            error?.response?.data?.message ||
+                            t("admin.providers.balanceQueryFailed"),
+                    },
+                },
+            }));
+        }
+    }, [t]);
 
     const loadProviders = useCallback(async () => {
         try {
             setLoading(true);
             const data = await adminService.listProviders({ _silent: true });
-            setProviders(data || []);
+            const list = data || [];
+            setProviders(list);
+            list.filter((item) => item.balanceProvider).forEach((item) => {
+                void fetchBalance(item.id);
+            });
         } catch (error) {
             if (isRequestCancelled(error)) return;
             toast.error(error?.message || t("admin.providers.loadFailed"));
         } finally {
             setLoading(false);
         }
-    }, [toast, t]);
+    }, [toast, t, fetchBalance]);
 
     useEffect(() => {
         loadProviders();
@@ -187,6 +228,69 @@ const AdminModelProvidersPage = () => {
                                     </div>
                                 )}
                             </button>
+                            {provider.balanceProvider && (() => {
+                                const state = balances[provider.id];
+                                const bal = state?.data;
+                                const isLoading = Boolean(state?.loading);
+                                const detailParts = [];
+                                if (bal?.ok) {
+                                    if (typeof bal.used === "number") {
+                                        detailParts.push(
+                                            t("admin.providers.balanceUsed", {
+                                                amount: formatMoney(bal.used, bal.currency),
+                                            }),
+                                        );
+                                    }
+                                    if (typeof bal.requestCount === "number") {
+                                        detailParts.push(
+                                            t("admin.providers.balanceRequests", {
+                                                count: bal.requestCount.toLocaleString(),
+                                            }),
+                                        );
+                                    }
+                                }
+                                return (
+                                    <div className="flex items-center gap-1.5">
+                                        <span
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-micro font-medium ${
+                                                isLoading
+                                                    ? "bg-surface-muted text-ink-muted"
+                                                    : bal?.ok
+                                                        ? "bg-success-soft text-success-fg"
+                                                        : bal
+                                                            ? "bg-danger/10 text-danger"
+                                                            : "bg-surface-muted text-ink-muted"
+                                            }`}
+                                            title={
+                                                bal?.ok
+                                                    ? detailParts.join(" · ") || undefined
+                                                    : bal?.message || undefined
+                                            }
+                                        >
+                                            <Wallet className="h-3.5 w-3.5" />
+                                            {isLoading
+                                                ? t("admin.providers.balanceLoading")
+                                                : bal?.ok
+                                                    ? bal.unlimited
+                                                        ? t("admin.providers.balanceUnlimited")
+                                                        : formatMoney(bal.remaining, bal.currency)
+                                                    : t("admin.providers.balanceQueryFailed")}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => fetchBalance(provider.id)}
+                                            disabled={isLoading}
+                                            aria-label={t("admin.providers.balanceRefresh")}
+                                            title={t("admin.providers.balanceRefresh")}
+                                            className="inline-flex h-6 w-6 items-center justify-center rounded-control text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+                                        >
+                                            <RefreshCw
+                                                className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
+                                            />
+                                        </button>
+                                    </div>
+                                );
+                            })()}
                             <span
                                 className={`rounded-full px-2 py-0.5 text-micro font-medium ${provider.enabled ? "bg-success-soft text-success-fg" : "bg-surface-muted text-ink-faint"}`}
                             >

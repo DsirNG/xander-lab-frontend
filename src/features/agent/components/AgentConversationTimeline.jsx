@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { AlertCircle, FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2 } from "lucide-react";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import AgentApprovalCard from "./AgentApprovalCard";
 import {
@@ -17,7 +17,7 @@ import {
 import { AgentTraceCard, SelfCheckCard } from "./AgentTraceCard";
 import { parseToolPayload } from "../services/agentConversationService";
 import {
-    containsResultUrl,
+    formatImageReplyContent,
     imageToolResult,
     liveImageStepResult,
 } from "./imageResult";
@@ -34,6 +34,14 @@ const quizSubmission = (messages, message) => {
 const userText = (content, t) => {
     const value = objectPayload(content);
     return value.type === "submit_quiz" && Array.isArray(value.answers) ? `${t("agentCards.submitted")}\n${value.answers.map(row => `${row.question_id}: ${Array.isArray(row.answer) ? row.answer.join(", ") : row.answer ?? "—"}`).join("\n")}` : content;
+};
+const formatFailureReply = (message, t) => {
+    const detail = String(message || "").trim();
+    if (!detail) return t("blog.agentChat.failed");
+    const formatted = t("blog.agentChat.failureReply", { message: detail });
+    return formatted && formatted !== "blog.agentChat.failureReply"
+        ? formatted
+        : detail;
 };
 
 const AgentConversationTimeline = memo(
@@ -214,18 +222,20 @@ const AgentConversationTimeline = memo(
                             message.kind === "answer" ||
                             message.kind === "message"
                         ) {
+                            const displayContent = formatImageReplyContent(
+                                message.content,
+                                historicalImageUrls,
+                            );
                             if (
-                                !message.presentationDeliveries?.length && containsResultUrl(
-                                    message.content,
-                                    historicalImageUrls,
-                                )
+                                !message.presentationDeliveries?.length &&
+                                !displayContent
                             )
                                 return null;
                             return (
                                 <MessageComponent
                                     key={message.id}
                                     role="assistant"
-                                    content={message.content}
+                                    content={displayContent}
                                     imageUrls={historicalImageUrls}
                                     createdAt={message.createdAt}
                                     onRegenerate={onRegenerateMessage}
@@ -340,14 +350,22 @@ const AgentConversationTimeline = memo(
                             step.type === "answer" ||
                             step.type === "answer_delta"
                         ) {
-                            if (!step.presentationDeliveries?.length && containsResultUrl(step.content, liveImageUrls))
+                            const combinedUrls = new Set([
+                                ...(historicalImageUrls || []),
+                                ...(liveImageUrls || []),
+                            ]);
+                            const displayContent = formatImageReplyContent(
+                                step.content,
+                                combinedUrls,
+                            );
+                            if (!step.presentationDeliveries?.length && !displayContent)
                                 return null;
                             return (
                                 <MessageComponent
                                     key={`live-${index}`}
                                     role="assistant"
-                                    content={step.content}
-                                    imageUrls={liveImageUrls}
+                                    content={displayContent}
+                                    imageUrls={combinedUrls}
                                     isStreaming={step.type === "answer_delta"}
                                     onRegenerate={onRegenerateMessage}
                                 >
@@ -359,15 +377,15 @@ const AgentConversationTimeline = memo(
                         }
                         if (step.type === "error") {
                             return (
-                                <div
+                                <MessageComponent
                                     key={`live-${index}`}
-                                    className="flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-xs font-semibold text-danger"
-                                >
-                                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                    <span className="truncate">
-                                        {step.message}
-                                    </span>
-                                </div>
+                                    role="assistant"
+                                    content={formatFailureReply(
+                                        step.message,
+                                        t,
+                                    )}
+                                    onRegenerate={onRegenerateMessage}
+                                />
                             );
                         }
                         return null;
@@ -413,24 +431,25 @@ const AgentConversationTimeline = memo(
                                 startedAt={thinkingStartedAt}
                             />
                         )}
-                    {(reconnecting || errorMessage || cancelling) && (
-                        <div
-                                    className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-body font-semibold ${
-                                errorMessage
-                                    ? "border-danger/30 bg-danger-soft text-danger"
-                                    : "border-border bg-surface-muted text-ink-secondary"
-                            }`}
-                        >
-                            {errorMessage ? (
-                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                            ) : (
-                                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                            )}
+                    {errorMessage &&
+                        !steps.some(
+                            (step) =>
+                                step.type === "error" &&
+                                step.message === errorMessage,
+                        ) && (
+                            <MessageComponent
+                                role="assistant"
+                                content={formatFailureReply(errorMessage, t)}
+                                onRegenerate={onRegenerateMessage}
+                            />
+                        )}
+                    {(reconnecting || cancelling) && (
+                        <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-muted px-4 py-3 text-body font-semibold text-ink-secondary">
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                             <span className="min-w-0 whitespace-pre-wrap break-words">
-                                {errorMessage ||
-                                    (cancelling
-                                        ? t("blog.agentChat.stopping")
-                                        : statusLine)}
+                                {cancelling
+                                    ? t("blog.agentChat.stopping")
+                                    : statusLine}
                             </span>
                         </div>
                     )}

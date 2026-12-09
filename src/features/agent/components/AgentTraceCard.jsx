@@ -95,18 +95,26 @@ export const AgentTraceCard = ({ trace }) => {
     const active = trace.status === "running";
     const web = isWebResearchTool(trace.tool);
     const audio = trace.tool === "read_audio" || trace.tool === "transcribe_music";
+    const sandbox = trace.tool === "run_python";
     const presentation = presentationTools.has(trace.tool) || presentationSupportTools.has(trace.tool);
     const tool = presentation ? t(`presentation.tools.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
         : audio ? t(`audioTools.${trace.tool}`)
+        : sandbox ? t("codeSandbox.toolName")
         : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
     const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
         value: trace.args?.query || trace.args?.url || "",
-    }) : audio ? t(`audioTools.progress.${trace.tool}`) : trace.message : "";
-    const toolLabel = active
+    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
+    const sandboxInspectedCount = sandbox && trace.status === "done"
+        ? Number(trace.result?.result?.inspectedImageCount ?? trace.result?.inspectedImageCount ?? 0)
+        : 0;
+    const baseToolLabel = active
         ? t("blog.agentChat.toolUsing", { tool })
         : trace.status === "done"
           ? t("blog.agentChat.toolUsed", { tool })
           : tool;
+    const toolLabel = sandboxInspectedCount > 0
+        ? `${baseToolLabel} · ${t("codeSandbox.inspectedCount", { count: sandboxInspectedCount })}`
+        : baseToolLabel;
     const accessibleLabel = active || trace.status === "done"
         ? toolLabel
         : `${tool} · ${t(`blog.agentChat.${status.label}`)}`;

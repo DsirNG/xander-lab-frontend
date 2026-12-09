@@ -8,7 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
-import { cleanImageMarkdown } from "./imageResult";
+import { formatImageReplyContent } from "./imageResult";
 import { formatActivityDuration } from "../utils/formatActivityDuration";
 
 const formatMessageTime = (value) => {
@@ -142,7 +142,7 @@ export const AgentConversationMessage = memo(
                 ) : isStreaming ? (
                     content ? (
                         <AgentMarkdown
-                            content={cleanImageMarkdown(content, imageUrls, true)}
+                            content={formatImageReplyContent(content, imageUrls)}
                             isStreaming
                         />
                     ) : (
@@ -164,7 +164,7 @@ export const AgentConversationMessage = memo(
                     )
                 ) : (
                     <AgentMarkdown
-                        content={cleanImageMarkdown(content, imageUrls, true)}
+                        content={formatImageReplyContent(content, imageUrls)}
                     />
                 )}
                 {role === "assistant" && children ? <div className="mt-4 flex min-w-0 flex-col gap-4">{children}</div> : null}

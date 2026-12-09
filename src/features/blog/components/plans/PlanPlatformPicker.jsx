@@ -1,27 +1,29 @@
 import { useState } from "react";
+import { Cloud, Laptop } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { getPlatformLogoSrc } from "@features/platformIntegrations";
+import {
+    getPlatformLogoSrc,
+    PUBLISHING_PLATFORMS,
+} from "@features/platformIntegrations";
 
-const PLATFORMS = [
+const CLOUD_PLAN_PLATFORMS = [
     { id: "local", nameKey: "blogPlans.localPlatform", available: true },
-    { id: "csdn", nameKey: "profile.platformConnections.platforms.csdn", available: true },
-    { id: "juejin", nameKey: "profile.platformConnections.platforms.juejin", available: true },
-    { id: "wechat_mp", nameKey: "profile.platformConnections.platforms.wechat_mp" },
-    { id: "weibo", nameKey: "profile.platformConnections.platforms.weibo" },
-    { id: "zhihu", nameKey: "profile.platformConnections.platforms.zhihu" },
-    { id: "baijiahao", nameKey: "profile.platformConnections.platforms.baijiahao" },
-    { id: "cnblogs", nameKey: "profile.platformConnections.platforms.cnblogs" },
-    { id: "douyin", nameKey: "profile.platformConnections.platforms.douyin" },
-    { id: "xiaohongshu", nameKey: "profile.platformConnections.platforms.xiaohongshu" },
-    { id: "toutiao", nameKey: "profile.platformConnections.platforms.toutiao" },
-    { id: "51cto", nameKey: "profile.platformConnections.platforms.51cto" },
-    { id: "jianshu", nameKey: "profile.platformConnections.platforms.jianshu" },
-    { id: "segmentfault", nameKey: "profile.platformConnections.platforms.segmentfault" },
-    { id: "oschina", nameKey: "profile.platformConnections.platforms.oschina" },
-    { id: "bilibili", nameKey: "profile.platformConnections.platforms.bilibili" },
-    { id: "tencent_dev", nameKey: "profile.platformConnections.platforms.tencent_dev" },
-    { id: "aliyun_dev", nameKey: "profile.platformConnections.platforms.aliyun_dev" },
+    ...PUBLISHING_PLATFORMS.filter((item) => item.scheduledSupported).map(
+        (item) => ({
+            id: item.id,
+            nameKey: item.nameKey,
+            available: true,
+        }),
+    ),
 ];
+
+const LOCAL_PLAN_PLATFORMS = PUBLISHING_PLATFORMS.filter(
+    (item) => !item.scheduledSupported,
+).map((item) => ({
+    id: item.id,
+    nameKey: item.nameKey,
+    available: false,
+}));
 
 const PlatformLogo = ({ platformId, name }) => {
     const [failed, setFailed] = useState(false);
@@ -65,36 +67,74 @@ const PlanPlatformPicker = ({
         onChange(["local", ...[...next].filter((item) => item !== "local")]);
     };
 
+    const renderItem = ({ id, nameKey, available }, badgeKey) => {
+        const checked = selected.has(id);
+        const isDisabled = disabled || !available || id === "local";
+        const name = t(nameKey);
+        return (
+            <label
+                key={id}
+                className={`flex min-h-14 items-center gap-2.5 rounded-xl border px-3 py-2 text-caption ${
+                    checked
+                        ? "border-border-strong bg-surface-muted text-ink"
+                        : "border-border bg-canvas text-ink-secondary"
+                } ${
+                    isDisabled && id !== "local"
+                        ? "cursor-not-allowed opacity-65"
+                        : "cursor-pointer"
+                }`}
+                title={name}
+            >
+                <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={isDisabled}
+                    aria-label={name}
+                    onChange={() => toggle(id)}
+                    className="h-4 w-4 rounded border-border accent-ink outline-none"
+                />
+                <PlatformLogo platformId={id} name={name} />
+                <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{name}</div>
+                    <div className="truncate text-micro text-ink-muted">
+                        {t(badgeKey)}
+                    </div>
+                </div>
+            </label>
+        );
+    };
+
     return (
         <div
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+            className="space-y-3"
             aria-label={t("blogPlans.publishPlatforms")}
         >
-            {PLATFORMS.map(({ id, nameKey, available }) => {
-                const checked = selected.has(id);
-                const isDisabled = disabled || !available || id === "local";
-                const name = t(nameKey);
-                return (
-                    <label
-                        key={id}
-                        className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 py-2 text-caption ${checked ? "border-border-strong bg-surface-muted text-ink" : "border-border bg-canvas text-ink-secondary"} ${isDisabled && id !== "local" ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
-                        title={name}
-                    >
-                        <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={isDisabled}
-                            aria-label={name}
-                            onChange={() => toggle(id)}
-                            className="h-4 w-4 rounded border-border accent-ink outline-none"
-                        />
-                        <PlatformLogo platformId={id} name={name} />
-                        <span className="min-w-0 flex-1 truncate">
-                            {name}
-                        </span>
-                    </label>
-                );
-            })}
+            <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5 text-micro font-medium text-ink-secondary">
+                    <Cloud className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                    <span>{t("blogPlans.cloudTrackGroup")}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {CLOUD_PLAN_PLATFORMS.map((item) =>
+                        renderItem(item, "blogPlans.cloudTrackBadge"),
+                    )}
+                </div>
+            </div>
+
+            <div className="space-y-1.5 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-ink-muted">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+                        <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t("blogPlans.localTrackGroup")}
+                    </span>
+                    <span>{t("blogPlans.localTrackPlanNote")}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {LOCAL_PLAN_PLATFORMS.map((item) =>
+                        renderItem(item, "blogPlans.localTrackBadge"),
+                    )}
+                </div>
+            </div>
         </div>
     );
 };

@@ -13,6 +13,7 @@ import {
     X,
 } from "lucide-react";
 import BlogMarkdown from "../BlogMarkdown";
+import WechatMpPreview, { PreviewStyleSwitch } from "../WechatMpPreview";
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 
@@ -34,6 +35,7 @@ const AgentPreviewPanel = ({
 }) => {
     const { t } = useTranslation();
     const [metaOpen, setMetaOpen] = useState(false);
+    const [previewStyle, setPreviewStyle] = useState("web");
     const task = taskData?.task;
     const versions = asArray(taskData?.versions);
     const selectedVersion = versions.find(
@@ -156,9 +158,25 @@ const AgentPreviewPanel = ({
                 </div>
             </header>
 
+            <div className="flex shrink-0 items-center justify-end border-b border-border-subtle bg-canvas/80 px-4 py-2 sm:px-5">
+                <PreviewStyleSwitch
+                    value={previewStyle}
+                    onChange={setPreviewStyle}
+                    layoutId="blog-agent-preview-style"
+                />
+            </div>
+
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 pb-safe sm:px-6">
                 {article.content ? (
-                    <BlogMarkdown content={article.content} />
+                    previewStyle === "wechat" ? (
+                        <WechatMpPreview
+                            title={article.title}
+                            coverImage={article.coverImage}
+                            content={article.content}
+                        />
+                    ) : (
+                        <BlogMarkdown content={article.content} />
+                    )
                 ) : (
                     <div className="text-sm text-ink-muted">{statusText}</div>
                 )}

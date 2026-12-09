@@ -12,8 +12,10 @@ export const CARD_TOOLS = {
     transcribe_music: "music",
     blog_generate: "article",
     query_posts: "posts",
+    get_blog_post: "posts",
     query_unsynced_posts: "posts",
     create_blog_draft: "posts",
+    update_blog_draft: "posts",
     publish_post: "publication",
     query_plan_series: "series",
     create_plan_series: "series",
@@ -122,7 +124,7 @@ export function resultCardModel(tool, raw) {
               ? [result.series]
               : [];
     if (!Array.isArray(values))
-        values = [result.email || result.draft || result.plan || result.reminder || result];
+        values = [result.email || result.draft || result.post || result.plan || result.reminder || result];
     const rows = values
         .filter((value) => value && typeof value === "object")
         .map((value) => {
@@ -186,8 +188,12 @@ export function resultCardModel(tool, raw) {
                     action("openArticle", positiveId(row.taskId), "navigate"),
                 );
             const url = safeExternalUrl(row.externalUrl || row.url);
-            if (family === "publication" && url)
-                actions.push(action("openExternal", url, "external"));
+            if (!failed && family === "publication") {
+                const postId = positiveId(row.postId || result.postId);
+                if (postId)
+                    actions.push(action("openPost", postId, "navigate"));
+                if (url) actions.push(action("openExternal", url, "external"));
+            }
             const topics = Array.isArray(row.topics)
                 ? row.topics
                 : Array.isArray(row.items)
@@ -195,6 +201,7 @@ export function resultCardModel(tool, raw) {
                   : [];
             return {
                 id: id || text(row.memoryKey),
+                platform: text(row.platform || result.platform),
                 title: text(
                     row.title ||
                         row.topic ||

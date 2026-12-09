@@ -35,6 +35,7 @@ const LocalPlatformAuthorizationPanel = ({
     initialStatus,
     initialProfile = null,
     allowProfileRefresh = false,
+    badgeLabel = null,
 }) => {
     const { t, i18n } = useTranslation();
     const toast = useToast();
@@ -390,7 +391,14 @@ const LocalPlatformAuthorizationPanel = ({
                 <div className="flex min-w-0 items-center gap-3">
                     {brandMark}
                     <div className="min-w-0 flex-1">
-                        <div className="truncate text-body font-semibold text-ink" title={title}>{title}</div>
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <div className="truncate text-body font-semibold text-ink" title={title}>{title}</div>
+                            {badgeLabel ? (
+                                <span className="inline-flex shrink-0 items-center rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                                    {badgeLabel}
+                                </span>
+                            ) : null}
+                        </div>
                         <div className={`mt-0.5 flex min-w-0 items-center gap-1 truncate text-caption ${compactStatusColor}`} title={compactStatus}>
                             <span className="truncate">{compactStatus}</span>
                             {authorized && <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-label={compactStatus} />}

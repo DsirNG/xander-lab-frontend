@@ -51,7 +51,7 @@ describe("cross-client result contract", () => {
     });
     it("covers the complete tool card contract in standalone frontend CI", () => {
         const names =
-            `remember recall_memory query_knowledge create_knowledge start_knowledge_quiz record_knowledge_quiz emit_quiz emit_artifact generate_document convert_document read_skill read_audio transcribe_music blog_generate plan_tasks image_generate image_resend query_posts query_plans query_plan_series query_email_reminders query_unsynced_posts delegate_subtask create_blog_draft create_plan_series update_plan_series activate_plan_series retry_plan_series schedule_plan update_plan send_email email_reminder update_email_reminder publish_post`.split(
+            `remember recall_memory query_knowledge create_knowledge start_knowledge_quiz record_knowledge_quiz emit_quiz emit_artifact generate_document convert_document read_skill read_audio transcribe_music blog_generate plan_tasks image_generate image_resend query_posts get_blog_post query_plans query_plan_series query_email_reminders query_unsynced_posts delegate_subtask create_blog_draft update_blog_draft create_plan_series update_plan_series activate_plan_series retry_plan_series schedule_plan update_plan send_email email_reminder update_email_reminder publish_post`.split(
                 " ",
             );
         expect(Object.keys(CARD_TOOLS).sort()).toEqual(names.sort());
@@ -74,6 +74,14 @@ describe("cross-client result contract", () => {
         expect(card.rows[0]).toMatchObject({
             title: "Draft",
             actions: [{ key: "openPost", id: "12", kind: "navigate" }],
+        });
+        const loadedPost = resultCardModel("get_blog_post", {
+            ok: true,
+            post: { id: 140, title: "Full Draft", status: "draft" },
+        });
+        expect(loadedPost.rows[0]).toMatchObject({
+            title: "Full Draft",
+            actions: [{ key: "openPost", id: "140", kind: "navigate" }],
         });
     });
     it("shows all daily themes, uses actual state, and never invents an ID", () => {

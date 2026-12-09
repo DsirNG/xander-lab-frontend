@@ -24,6 +24,7 @@ import {
 import { useToast } from "@shared/hooks/useToast";
 import BlogMarkdown from "./BlogMarkdown";
 import BlogImageLibraryModal from "./BlogImageLibraryModal";
+import WechatMpPreview, { PreviewStyleSwitch } from "./WechatMpPreview";
 
 const codeFence = String.fromCharCode(96).repeat(3);
 const blockMarkerPattern = /^(?:#{1,6}\s+|>\s+|- \[[ xX]\]\s+|-\s+)/;
@@ -72,6 +73,7 @@ const PublishEditor = forwardRef(
             onTitleChange,
             content,
             onContentChange,
+            coverImage,
             disabled,
         },
         forwardedRef,
@@ -87,6 +89,7 @@ const PublishEditor = forwardRef(
         const librarySelectionRef = useRef({ start: 0, end: 0 });
         const libraryViewportRef = useRef({ windowY: 0, editorY: 0 });
         const [isImageLibraryOpen, setIsImageLibraryOpen] = useState(false);
+        const [previewStyle, setPreviewStyle] = useState("web");
         const lineCount = content ? content.split(/\r?\n/).length : 0;
 
         const syncScroll = (source, target) => {
@@ -293,25 +296,63 @@ const PublishEditor = forwardRef(
             </div>
         );
 
-        const renderPreview = () => (
-            <article className="prose mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 lg:py-10">
-                {title && (
-                    <div className="mb-8 text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">
-                        {title}
-                    </div>
-                )}
-                {content ? (
-                    <BlogMarkdown content={content} />
-                ) : (
-                    <div className="flex min-h-[45vh] flex-col items-center justify-center text-ink-faint">
-                        <Info className="mb-3 h-8 w-8 opacity-30" />
-                        <div className="text-caption font-medium">
-                            {t("blog.noContent", "No content yet")}
-                        </div>
-                    </div>
-                )}
-            </article>
+        const renderPreviewToolbar = (layoutId) => (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas/80 px-5 py-2 sm:px-8">
+                <span className="text-micro font-medium text-ink-muted">
+                    {t("blog.editor.previewMode")}
+                </span>
+                <PreviewStyleSwitch
+                    value={previewStyle}
+                    onChange={setPreviewStyle}
+                    layoutId={layoutId}
+                />
+            </div>
         );
+
+        const renderPreview = () => {
+            if (!content && !title) {
+                return (
+                    <article className="prose mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 lg:py-10">
+                        <div className="flex min-h-[45vh] flex-col items-center justify-center text-ink-faint">
+                            <Info className="mb-3 h-8 w-8 opacity-30" />
+                            <div className="text-caption font-medium">
+                                {t("blog.noContent", "No content yet")}
+                            </div>
+                        </div>
+                    </article>
+                );
+            }
+            if (previewStyle === "wechat") {
+                return (
+                    <div className="px-4 py-6 sm:px-8 lg:py-8">
+                        <WechatMpPreview
+                            title={title}
+                            coverImage={coverImage}
+                            content={content}
+                        />
+                    </div>
+                );
+            }
+            return (
+                <article className="prose mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 lg:py-10">
+                    {title && (
+                        <div className="mb-8 text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">
+                            {title}
+                        </div>
+                    )}
+                    {content ? (
+                        <BlogMarkdown content={content} />
+                    ) : (
+                        <div className="flex min-h-[45vh] flex-col items-center justify-center text-ink-faint">
+                            <Info className="mb-3 h-8 w-8 opacity-30" />
+                            <div className="text-caption font-medium">
+                                {t("blog.noContent", "No content yet")}
+                            </div>
+                        </div>
+                    )}
+                </article>
+            );
+        };
 
         const isWriteOnly = editorMode === "write";
 
@@ -375,6 +416,7 @@ const PublishEditor = forwardRef(
                 <div className="h-full min-h-0">
                     {editorMode === "preview" ? (
                         <section className="flex h-full min-h-0 flex-col bg-canvas">
+                            {renderPreviewToolbar("publish-preview-only-style")}
                             <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
                                 {renderPreview()}
                             </div>
@@ -385,6 +427,9 @@ const PublishEditor = forwardRef(
                         <div className="grid h-full min-h-0 grid-cols-2">
                             {renderEditor()}
                             <section className="flex min-h-0 flex-col border-l border-border-subtle bg-surface/40">
+                                {renderPreviewToolbar(
+                                    "publish-split-preview-style",
+                                )}
                                 <div
                                     ref={previewScrollRef}
                                     onScroll={(event) =>
@@ -398,7 +443,9 @@ const PublishEditor = forwardRef(
                                     {renderPreview()}
                                 </div>
                                 <div className="flex h-8 shrink-0 items-center justify-end border-t border-border-subtle px-5 text-micro text-ink-faint">
-                                    {t("blog.editor.previewMode")}
+                                    {previewStyle === "wechat"
+                                        ? t("blog.wechatPreview.wechatStyle")
+                                        : t("blog.editor.previewMode")}
                                 </div>
                             </section>
                         </div>

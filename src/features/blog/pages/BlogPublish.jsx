@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import PublishHeader from "../components/PublishHeader";
 import PublishSettings from "../components/PublishSettings";
 import PublishEditor from "../components/PublishEditor";
+import ArticleSyncModal from "../components/manage/ArticleSyncModal";
 import usePublishData from "../hooks/usePublishData";
 import usePublishForm from "../hooks/usePublishForm";
 import usePublishSubmit from "../hooks/usePublishSubmit";
@@ -27,6 +28,8 @@ const BlogPublish = () => {
     const [editorMode, setEditorMode] = useState("split");
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
+    const [syncModalOpen, setSyncModalOpen] = useState(false);
+    const [syncedFlags, setSyncedFlags] = useState({});
     const toggleSettings = () => setIsSettingsOpen((prev) => !prev);
     const editorRef = useRef(null);
     const dirtyRef = useRef(false);
@@ -141,6 +144,11 @@ const BlogPublish = () => {
                 showDraftStatus={isDraftStatusVisible && !isEditMode}
                 onBack={handleBack}
                 onSaveDraft={handleSaveDraft}
+                onOpenSync={
+                    isEditMode && editId
+                        ? () => setSyncModalOpen(true)
+                        : undefined
+                }
                 onToggleSettings={toggleSettings}
                 onPublish={handlePublish}
             />
@@ -160,6 +168,7 @@ const BlogPublish = () => {
                         onContentChange={(content) =>
                             markDirty("content", content)
                         }
+                        coverImage={formData.coverImage}
                         disabled={loading}
                     />
                 </main>
@@ -184,6 +193,26 @@ const BlogPublish = () => {
                 confirmText={t("common.confirm")}
                 cancelText={t("common.cancel")}
             />
+
+            {syncModalOpen && isEditMode && editId ? (
+                <ArticleSyncModal
+                    post={{
+                        id: Number(editId) || editId,
+                        title:
+                            formData.title || t("profile.blogManage.untitled"),
+                        content: formData.content,
+                        summary: formData.summary,
+                        ...syncedFlags,
+                    }}
+                    onClose={() => setSyncModalOpen(false)}
+                    onSynced={(platformId) =>
+                        setSyncedFlags((prev) => ({
+                            ...prev,
+                            [`${platformId}Synced`]: true,
+                        }))
+                    }
+                />
+            ) : null}
         </div>
     );
 };

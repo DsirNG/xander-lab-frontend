@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ArticleSyncModal from "./ArticleSyncModal";
 import { blogService } from "../../services/blogService";
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key) => key }) }));
-vi.mock("../../services/blogService", () => ({ blogService: { syncToCsdn: vi.fn(), syncToJuejin: vi.fn() } }));
+vi.mock("../../services/blogService", () => ({ blogService: { syncToCsdn: vi.fn(), syncToJuejin: vi.fn(), syncToWechatMp: vi.fn() } }));
 const mount = (post = {}, callbacks = {}) => render(<ArticleSyncModal post={{ id: 17, title: "Article", ...post }} onClose={vi.fn()} {...callbacks} />);
-beforeEach(() => { vi.clearAllMocks(); blogService.syncToCsdn.mockResolvedValue({}); blogService.syncToJuejin.mockResolvedValue({}); });
+beforeEach(() => { vi.clearAllMocks(); blogService.syncToCsdn.mockResolvedValue({}); blogService.syncToJuejin.mockResolvedValue({}); blogService.syncToWechatMp.mockResolvedValue({ url: "https://mp.weixin.qq.com/" }); });
 describe("platform sync selection", () => {
     it("waits for explicit confirmation and disables platforms already synced", async () => {
         mount({ csdnSynced: true });
@@ -46,5 +46,27 @@ describe("platform sync selection", () => {
         expect(onClose).not.toHaveBeenCalled();
         expect(blogService.syncToCsdn).toHaveBeenCalledTimes(1);
         await act(async () => finish({}));
+    });
+    it("displays local extension track platforms and requires extension when not connected", async () => {
+        mount({ content: "# Test markdown" });
+        const zhihuBox = screen.getByRole("checkbox", {
+            name: /profile\.platformConnections\.platforms\.zhihu/,
+        });
+        fireEvent.click(zhihuBox);
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        const alert = await screen.findByRole("alert");
+        expect(alert).toHaveTextContent("articleSync.localExtensionRequired");
+    });
+    it("syncs WeChat Official Account via cloud draft API and disables when wechatMpSynced is true", async () => {
+        const onSynced = vi.fn();
+        mount({}, { onSynced });
+        const wechatBox = screen.getByRole("checkbox", {
+            name: /profile\.platformConnections\.platforms\.wechat_mp/,
+        });
+        fireEvent.click(wechatBox);
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        await waitFor(() => expect(wechatBox).toBeDisabled());
+        expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, { _silent: true });
+        expect(onSynced).toHaveBeenCalledWith("wechat_mp");
     });
 });

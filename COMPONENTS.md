@@ -15,7 +15,7 @@
 - `PresentationResultCard`：聊天消息内读取 PPT 任务的最新状态，等待、渲染和保存时自动更新；完成后显示交付提示及可编辑 PPTX 下载。封面与标题整块点击打开聊天右侧非模态预览，独立下载入口；与预览面板的修改、取消和重试同步，返回窗口时刷新状态和签名链接，卸载时取消请求与定时器。历史工具结果只作任务定位，不作为当前完成状态。
 - `WebResearchResultCard`（`src/features/agent/components/WebResearchResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `search_web` / `read_webpage`；展示安全来源链接、发布时间与获取时间、可展开的纯文本正文摘录，以及空态、失败与截断提示。实时结果与历史恢复共用此组件。`AgentTraceCard` 为搜索和读取显示本地化进度。
 - `AudioToolResultCard`（`src/features/agent/components/AudioToolResultCard.jsx`）：接收 `tool`、`result`，由 `AgentResultCard` 分派 `read_audio` / `transcribe_music`；紧凑展示音频文件名、调式、BPM 拍速、拍号、音域、小节与音符数、可展开的小节和弦走向或语音转写/听感分析摘录，隐藏内部模型提示词。实时结果与历史恢复共用此组件。
-- 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、FormField 和 LoadingSpinner；保存联网开关与只写 API Key，测试仅针对已保存配置，密钥留空保留、显式勾选清除。
+- 管理台 `/workspace/admin/agent-web-search` 复用共享 Button、Modal、ConfirmModal、FormField、PasswordInput、CustomSelect 和 PageSkeleton；维护 Tavily 多密钥池（只写 API Key、优先级排序、逐条连通性测试、已用/剩余积分可视化）及全局开关与使用率百分比自动切换阈值。
 
 - `AgentResultCard`（`src/features/agent/components/AgentResultCard.jsx`）：接收 `tool`、`result`、`onPrompt(text): Promise<boolean>`、`disabled`；统一呈现文章、系列、定时计划、邮件、知识、测验结果、记忆、子任务、发布结果及未知 MCP 结果。查看操作读取真实资源；写操作发送明确工具请求，服务端审批规则保持有效。异步按钮有同步锁、loading 和失败恢复。
 - `QuizMessage` / `QuizCardStack` 支持 `disabled`、`answered`，分别锁定执行/审批中的卡片和已提交的历史卡片；`onSubmit` 返回 `false` 时保留答案供重试。
@@ -124,8 +124,8 @@
 
 | 能力              | 入口路径                                                              | 使用说明                                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 多平台账号绑定页 | `@features/platformIntegrations/components/PlatformConnectionsPanel` | 设置页中的多平台绑定目录；CSDN / 掘金提供一键发文，其余平台显示为账号绑定。 |
-| 平台账号授权卡片 | `@features/platformIntegrations/components/LocalPlatformAuthorizationPanel` | 浏览器扩展绑定卡片；接收 `platform`、对应的 `service` 和可选授权成功后的 `extraActions`。 |
+| 多平台账号绑定页 | `@features/platformIntegrations/components/PlatformConnectionsPanel` | 设置页中的双轨多平台绑定目录：CSDN / 掘金走云端代发轨（支持离线定时），其余 15 个高风控平台走浏览器扩展本地直发轨（本地探测登录态、免上传凭证）。 |
+| 平台账号授权卡片 | `@features/platformIntegrations/components/LocalPlatformAuthorizationPanel` | 云端轨平台授权卡片；接收 `platform`、对应的 `service`、可选 `badgeLabel` 和授权成功后的 `extraActions`。本地轨卡片使用 `LocalTrackPlatformCard`。 |
 
 ## 基础服务与注册表
 

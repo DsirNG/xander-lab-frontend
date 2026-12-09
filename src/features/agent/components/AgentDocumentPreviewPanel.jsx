@@ -21,6 +21,7 @@ const AUDIO_MIME_BY_EXT = {
 const fileKind = (file) => {
     if (/\.docx$/i.test(file.name) || file.contentType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "word";
     if (/\.pdf$/i.test(file.name) || file.contentType === "application/pdf") return "pdf";
+    if (/\.(png|jpe?g|webp|gif|svg)$/i.test(file.name) || file.contentType?.startsWith("image/")) return "image";
     if (/\.(mp3|m4a|wav|aac|ogg|opus|flac|webm)$/i.test(file.name) || file.contentType?.startsWith("audio/")) return "audio";
     if (/\.(txt|md|json|html|xml|musicxml|abc|csv|tsv|java|js|jsx|ts|tsx|py|css)$/i.test(file.name) || file.contentType?.startsWith("text/")) return "text";
     return "unsupported";
@@ -93,6 +94,7 @@ export default function AgentDocumentPreviewPanel({ file }) {
                 : preview.status === "failed" ? <div className="p-4"><div role="alert" className="mb-3 text-body text-danger-fg">{t("attachmentPreview.failed")}</div><Button size="sm" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{t("attachmentPreview.retry")}</Button></div>
                 : kind === "word" ? <iframe title={file.name} srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" className="h-full w-full border-0" />
                 : kind === "pdf" ? <iframe title={file.name} src={`${preview.url}#view=FitH`} referrerPolicy="no-referrer" className="h-full w-full border-0" />
+                : kind === "image" ? <img src={preview.url} alt={file.name} className="mx-auto max-h-full max-w-full rounded-control object-contain" />
                 : kind === "audio" ? <div className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-4"><audio controls src={preview.url} aria-label={file.name} className="w-full" /></div>
                 : kind === "unsupported" ? <div className="text-body text-ink-muted">{t("attachmentPreview.unsupported")}</div>
                 : <div className="whitespace-pre-wrap break-words text-body leading-7">{preview.text}</div>}

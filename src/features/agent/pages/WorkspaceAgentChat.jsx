@@ -36,6 +36,7 @@ import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
 import AgentPresentationDialog from "../components/AgentPresentationDialog";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
+import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
 import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
@@ -50,7 +51,7 @@ import {
 const EMPTY_ITEMS = [];
 
 const WorkspaceAgentChatContent = () => {
-    const { image, file, artifact: previewArtifact } = useAgentImagePreview();
+    const { image, file, artifact: previewArtifact, post: previewPost, openPost } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -120,6 +121,7 @@ const WorkspaceAgentChatContent = () => {
         cancelTurn,
         decideApproval,
         createConversation,
+        rewindConversation,
     } = agent;
 
     useEffect(() => {
@@ -127,7 +129,8 @@ const WorkspaceAgentChatContent = () => {
         setMemoryOpen(false);
         setPublishOpen(false);
         setFilePreview(null);
-    }, [conversationId]);
+        openPost(null);
+    }, [conversationId, openPost]);
 
     const conversationMatchesRoute = conversationId
         ? String(conversation?.id ?? "") === String(conversationId)
@@ -345,11 +348,20 @@ const WorkspaceAgentChatContent = () => {
     const handleSubmitEdit = useCallback(async () => {
         const text = editingText.trim();
         if (!text || locked) return;
+        const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
+        const numericId = Number(originalMessage?.id);
+        if (rewindConversation && Number.isSafeInteger(numericId) && numericId > 0) {
+            try {
+                const rewound = await rewindConversation(numericId);
+                if (!rewound) return;
+            } catch {
+                return;
+            }
+        }
         setEditingMessageId(null);
         setEditingText("");
-        const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
         await submitText(text, originalMessage?.attachments || []);
-    }, [editingText, editingMessageId, visibleMessages, locked, submitText]);
+    }, [editingText, editingMessageId, visibleMessages, locked, rewindConversation, submitText]);
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -417,9 +429,15 @@ const WorkspaceAgentChatContent = () => {
     );
 
     const handleApprovalDecision = useCallback(
-        async (approvalId, approved, reason, location) => {
+        async (approvalId, approved, reason, location, localPublishResult) => {
             try {
-                await decideApproval(approvalId, approved, reason, location);
+                await decideApproval(
+                    approvalId,
+                    approved,
+                    reason,
+                    location,
+                    localPublishResult,
+                );
             } catch (error) {
                 toast.error(error.message || t("blog.agentChat.sendFailed"));
             }
@@ -692,15 +710,20 @@ const WorkspaceAgentChatContent = () => {
                     key={previewArtifact.id || previewArtifact.name || "artifact"}
                     artifact={previewArtifact}
                 />
+            ) : previewPost ? (
+                <AgentPostPreviewPanel
+                    key={previewPost.id}
+                    post={previewPost}
+                />
             ) : file ? (
-                <AgentDocumentPreviewPanel key={file.url} file={file} />
+                <AgentDocumentPreviewPanel key={file.id || file.url} file={file} />
             ) : image ? (
                 <AgentImagePreviewPanel />
             ) : (
                 <AgentPresentationDialog />
             )}
             <AnimatePresence>
-                {blogTaskId && !image && !file && !previewArtifact && !searchParams.has("presentation") ? (
+                {blogTaskId && !image && !file && !previewArtifact && !previewPost && !searchParams.has("presentation") ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}

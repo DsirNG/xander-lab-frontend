@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     cleanImageMarkdown,
     containsResultUrl,
+    formatImageReplyContent,
     imageToolResult,
     imageUrlsFromMessages,
     imageUrlsFromSteps,
@@ -190,5 +191,53 @@ describe("cleanImageMarkdown", () => {
     it("keeps commentary but removes an image already rendered by its card", () => {
         expect(cleanImageMarkdown(`Here is the original.\n\n![Cover](${URL})`, new Set([URL]), true))
             .toBe("Here is the original.");
+    });
+});
+
+
+describe("formatImageReplyContent", () => {
+    const COVER_URL = "https://cdn.example.com/photos/blog/agent/cover.png";
+    const INLINE_URL = "https://cdn.example.com/photos/blog/agent/inline.png";
+    const KNOWN = new Set([COVER_URL, INLINE_URL]);
+
+    it("hides pure single-image echoes and incomplete streaming image URLs", () => {
+        expect(formatImageReplyContent(`![封面](${COVER_URL})`, KNOWN)).toBe("");
+        expect(formatImageReplyContent(`![封面](${COVER_URL.slice(0, 24)}`, KNOWN)).toBe("");
+        expect(formatImageReplyContent(`图片已生成：${COVER_URL.slice(0, 12)}`, KNOWN)).toBe("");
+    });
+
+    it("preserves short post-generation commentary without duplicating the image card", () => {
+        expect(
+            formatImageReplyContent(
+                `![形象照](${COVER_URL})\n\n已将这张图片保存为我的形象照，之后你说“给我你的形象”时我会直接发送它。`,
+                KNOWN,
+            ),
+        ).toBe("已将这张图片保存为我的形象照，之后你说“给我你的形象”时我会直接发送它。");
+    });
+
+    it("preserves rich illustrated articles and their inline Markdown images across sections", () => {
+        const article = [
+            "# 你下班了，AI 还在上班",
+            "",
+            `![封面图](${COVER_URL})`,
+            "",
+            "> 过去，我们担心 AI 回答错问题；当它开始替我们办事，我们还得关心：它会不会把错误执行下去。",
+            "",
+            "## 01 | 从给答案到执行任务",
+            "",
+            "当智能体进入工作流后，授权边界与复核机制成了团队协作的核心议题。",
+            "",
+            `![协作流程](${INLINE_URL})`,
+            "",
+            "## 02 | 谁授权、谁检查、出错谁负责",
+            "",
+            "用清晰的审批节点兜住高风险外部动作，才能让不会下线的同事真正可靠。",
+        ].join("\n");
+
+        const rendered = formatImageReplyContent(article, KNOWN);
+        expect(rendered).toContain("# 你下班了，AI 还在上班");
+        expect(rendered).toContain(`![封面图](${COVER_URL})`);
+        expect(rendered).toContain(`![协作流程](${INLINE_URL})`);
+        expect(rendered).toContain("## 02 | 谁授权、谁检查、出错谁负责");
     });
 });

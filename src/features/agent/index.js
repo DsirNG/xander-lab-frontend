@@ -9,6 +9,7 @@ import { lazy } from "react";
 export { default as AdminMcpServersPanel } from "./components/AdminMcpServersPanel";
 export { getAgentConfig, listAgentConversations } from "./capabilities";
 export { useAgentConversation } from "./hooks/useAgentConversation";
+export { agentConversationService } from "./services/agentConversationService";
 export { agentPluginService } from "./services/agentPluginService";
 
 export { listAgentConversationPage } from "./capabilities";

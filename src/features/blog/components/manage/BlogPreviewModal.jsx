@@ -5,6 +5,7 @@ import Button from "@shared/ui/primitives/Button";
 import { useTranslation } from "react-i18next";
 import { blogService } from "../../services/blogService";
 import BlogMarkdown from "../BlogMarkdown";
+import WechatMpPreview, { PreviewStyleSwitch } from "../WechatMpPreview";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
 const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
@@ -12,6 +13,7 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
     const [post, setPost] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+    const [previewStyle, setPreviewStyle] = useState("web");
 
     useEffect(() => {
         if (!postId) return undefined;
@@ -78,9 +80,27 @@ const BlogPreviewModal = ({ postId, onClose, onEdit, onSync }) => {
                         {t("profile.blogManage.loadError")}
                     </div>
                 ) : post ? (
-                    <article className="prose max-w-none">
-                        <BlogMarkdown content={post.content || ""} />
-                    </article>
+                    <div className="space-y-4">
+                        <div className="flex items-center justify-end border-b border-border-subtle pb-3">
+                            <PreviewStyleSwitch
+                                value={previewStyle}
+                                onChange={setPreviewStyle}
+                                layoutId="blog-preview-modal-style"
+                            />
+                        </div>
+                        {previewStyle === "wechat" ? (
+                            <WechatMpPreview
+                                title={post.title}
+                                coverImage={post.coverImage}
+                                author={post.authorName || post.author}
+                                content={post.content || ""}
+                            />
+                        ) : (
+                            <article className="prose max-w-none">
+                                <BlogMarkdown content={post.content || ""} />
+                            </article>
+                        )}
+                    </div>
                 ) : null}
             </div>
         </Drawer>

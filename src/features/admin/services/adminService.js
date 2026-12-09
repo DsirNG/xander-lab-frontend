@@ -21,15 +21,24 @@ export const adminService = {
     updateRegisteredService: (id, payload, config) => put(`/api/admin/services/registry/${encodeURIComponent(id)}`, payload, config),
     removeRegisteredService: (id, revision, config) => del(`/api/admin/services/registry/${encodeURIComponent(id)}`, undefined, { ...config, data: { revision } }),
     getServiceProbeHistory: (id, config) => get(`/api/admin/services/registry/${encodeURIComponent(id)}/history`, undefined, config),
+    getCloudflareAccounts: (config) => get("/api/admin/services/cloudflare-accounts", undefined, config),
+    createCloudflareAccount: (payload, config) => post("/api/admin/services/cloudflare-accounts", payload, config),
+    updateCloudflareAccount: (id, payload, config) => put(`/api/admin/services/cloudflare-accounts/${encodeURIComponent(id)}`, payload, config),
+    syncCloudflareAccount: (id, config) => post(`/api/admin/services/cloudflare-accounts/${encodeURIComponent(id)}/sync`, {}, config),
+    deleteCloudflareAccount: (id, config) => del(`/api/admin/services/cloudflare-accounts/${encodeURIComponent(id)}`, undefined, config),
 
     documentServiceInfo: (config) => get("/api/admin/document-service/info", undefined, config),
     testDocumentService: (format, config) => post(`/api/admin/document-service/test-${format}`, {}, { ...config, responseType: "arraybuffer", timeout: 120000, _retry: 0, _silent: true }),
+    codeSandboxInfo: (config) => get("/api/admin/code-sandbox/info", undefined, config),
+    testCodeSandbox: (config) => post("/api/admin/code-sandbox/test", {}, { ...config, responseType: "arraybuffer", timeout: 90000, _retry: 0, _silent: true }),
     conversationDiagnostics: ({ id, ...params }, config) =>
         get(`/api/admin/agent-conversations/${encodeURIComponent(id)}`, params, config),
     getServiceSettings: ({ owner, section = "runtime" }, config) =>
         get(section === "runtime" ? `/api/admin/runtime-settings/${owner}` : `/api/admin/settings/${owner}/${section}`, undefined, config),
     saveServiceSettings: (owner, section, payload, config) =>
         put(section === "runtime" ? `/api/admin/runtime-settings/${owner}` : `/api/admin/settings/${owner}/${section}`, payload, config),
+    revealServiceSecret: (owner, payload, config) =>
+        post(`/api/admin/runtime-settings/${owner}/reveal`, payload, { ...config, _retry: 0 }),
     syncSharedRuntimeSettings: (config) =>
         post("/api/admin/runtime-settings/shared/sync", {}, config),
     bootstrapClusterConfig: (config) =>
@@ -70,6 +79,20 @@ export const adminService = {
         put("/api/admin/agent-web-search", payload, config),
     testAgentWebSearch: (config) =>
         post("/api/admin/agent-web-search/test", {}, config),
+    createAgentWebSearchKey: (payload, config) =>
+        post("/api/admin/agent-web-search/keys", payload, config),
+    updateAgentWebSearchKey: (id, payload, config) =>
+        put(`/api/admin/agent-web-search/keys/${encodeURIComponent(id)}`, payload, config),
+    deleteAgentWebSearchKey: (id, config) =>
+        del(`/api/admin/agent-web-search/keys/${encodeURIComponent(id)}`, undefined, config),
+    testAgentWebSearchKey: (id, config) =>
+        post(`/api/admin/agent-web-search/keys/${encodeURIComponent(id)}/test`, {}, config),
+    authorizeAgentWebSearchKeyConsole: (id, payload, config) =>
+        post(
+            `/api/admin/agent-web-search/keys/${encodeURIComponent(id)}/console-session`,
+            payload,
+            config,
+        ),
     /* ---------- 用户封禁/解封 ---------- */
     listUsers: ({ keyword, page = 1, size = 10 } = {}, config) =>
         get("/api/admin/users", { keyword, page, size }, config),
@@ -81,6 +104,10 @@ export const adminService = {
         get("/api/admin/model-providers", undefined, config),
     testProvider: (payload, config) =>
         post("/api/admin/model-providers/test", payload, config),
+    getProviderBalance: (id, config) =>
+        get(`/api/admin/model-providers/${id}/balance`, undefined, config),
+    testProviderBalance: (payload, config) =>
+        post("/api/admin/model-providers/balance", payload, config),
     testFeatureModel: (featureKey, payload, config) =>
         post(
             `/api/admin/feature-model-configs/${featureKey}/test`,

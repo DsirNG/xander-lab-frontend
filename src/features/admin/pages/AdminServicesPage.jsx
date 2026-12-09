@@ -1,4 +1,5 @@
 import ServiceRegistryPanel from "../components/ServiceRegistryPanel";
+import InfrastructureStatusPanel from "../components/InfrastructureStatusPanel";
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import ServiceSettingsForm from "../components/ServiceSettingsForm";
@@ -75,7 +76,16 @@ export default function AdminServicesPage() {
     const { t, i18n } = useTranslation();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedView = searchParams.get("view");
-    const view = ["services", "registry", "bindings", "config", "traffic"].includes(requestedView) ? requestedView : "services";
+    const view = [
+        "services",
+        "infrastructure",
+        "registry",
+        "bindings",
+        "config",
+        "traffic",
+    ].includes(requestedView)
+        ? requestedView
+        : "services";
     const requestedOwner = searchParams.get("owner");
     const settingsOwner = RUNTIME_OWNERS.includes(requestedOwner) ? requestedOwner : "core";
     const requestedSection = searchParams.get("section");
@@ -371,6 +381,7 @@ export default function AdminServicesPage() {
                         layoutId="service-console-tabs"
                         tabs={[
                             "services",
+                            "infrastructure",
                             "config",
                             "bindings",
                             "traffic",
@@ -456,6 +467,15 @@ export default function AdminServicesPage() {
                             </Button>
                         )}
                     </div>
+                )}
+                {view === "infrastructure" && (
+                    <InfrastructureStatusPanel
+                        topology={topology}
+                        services={services}
+                        standaloneRegistered={standaloneRegistered}
+                        onSelectService={setDetailName}
+                        formatNumber={formatNumber}
+                    />
                 )}
                 {view === "registry" && (
                     <div className="space-y-4">
@@ -763,10 +783,12 @@ export default function AdminServicesPage() {
                                             const configTargetOwner =
                                                 svc.name === "document-converter"
                                                     ? "document-service"
-                                                    : svc.configOwner ||
-                                                      (svc.supportsRuntimeSettings
-                                                          ? svc.name
-                                                          : null);
+                                                    : svc.name === "code-sandbox"
+                                                      ? "code-sandbox"
+                                                      : svc.configOwner ||
+                                                        (svc.supportsRuntimeSettings
+                                                            ? svc.name
+                                                            : null);
                                             const svcTraffic = svc.traffic24h;
                                             const workerMeta = [
                                                 svc.workerName,

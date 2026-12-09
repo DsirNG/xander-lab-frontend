@@ -89,9 +89,9 @@ export default function LegalDocumentPage({ kind = "privacy" }) {
                     <div className="text-caption font-medium text-ink-muted">
                         {t("legal.brand")}
                     </div>
-                    <div className="mt-1 text-display font-semibold tracking-tight text-ink">
+                    <h1 className="mt-1 text-display font-semibold tracking-tight text-ink">
                         {title}
-                    </div>
+                    </h1>
                     <div className="mt-2 text-body text-ink-secondary">
                         {subtitle}
                     </div>

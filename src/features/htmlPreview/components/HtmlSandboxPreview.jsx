@@ -170,6 +170,8 @@ const buildFallbackSrcDoc = (code, language) => {
  * `srcdoc` iframe with `sandbox="allow-scripts"` (no allow-same-origin) and a
  * restrictive CSP meta tag instead.
  */
+const HOSTED_HANDSHAKE_TIMEOUT_MS = 2500;
+
 const HtmlSandboxPreview = ({
     code,
     language = "html",
@@ -184,6 +186,8 @@ const HtmlSandboxPreview = ({
     const [contentHeight, setContentHeight] = useState(null);
     const latestCodeRef = useRef(code);
     const debounceRef = useRef(null);
+    const hostedReadyRef = useRef(false);
+    const hostedTimeoutRef = useRef(null);
 
     const srcDoc = useMemo(
         () =>
@@ -211,6 +215,7 @@ const HtmlSandboxPreview = ({
                         setUseFallback(true);
                         return;
                     }
+                    hostedReadyRef.current = false;
                     setPageUrl(data.pageUrl);
                     setUseFallback(false);
                 })
@@ -222,6 +227,26 @@ const HtmlSandboxPreview = ({
         }, 300);
         return () => clearTimeout(debounceRef.current);
     }, [code, language]);
+
+    // If the hosted iframe is blocked (e.g. frame-ancestors CSP, 403/503, or DNS failure),
+    // it never sends a handshake postMessage — fall back to sandboxed srcDoc automatically.
+    useEffect(() => {
+        clearTimeout(hostedTimeoutRef.current);
+        if (useFallback || !pageUrl) return undefined;
+        hostedReadyRef.current = false;
+        const frame = frameRef.current;
+        const handleHostedError = () => setUseFallback(true);
+        frame?.addEventListener("error", handleHostedError);
+        hostedTimeoutRef.current = setTimeout(() => {
+            if (!hostedReadyRef.current) {
+                setUseFallback(true);
+            }
+        }, HOSTED_HANDSHAKE_TIMEOUT_MS);
+        return () => {
+            frame?.removeEventListener("error", handleHostedError);
+            clearTimeout(hostedTimeoutRef.current);
+        };
+    }, [pageUrl, useFallback]);
 
     const clampHeight = useCallback(
         (value) => Math.min(Math.max(Math.round(value), minHeight), maxHeight),
@@ -239,6 +264,8 @@ const HtmlSandboxPreview = ({
                     return;
                 }
                 if (event.origin !== expectedOrigin) return;
+                hostedReadyRef.current = true;
+                clearTimeout(hostedTimeoutRef.current);
             } else if (event.origin !== "null") {
                 return;
             }
@@ -288,10 +315,24 @@ const HtmlSandboxPreview = ({
     if (!useFallback && pageUrl) {
         // Hosted mode: standalone page on an independent origin, no sandbox
         // attribute needed (the origin itself is the isolation boundary).
-        return <iframe {...iframeProps} src={pageUrl} />;
+        return (
+            <iframe
+                key="hosted"
+                {...iframeProps}
+                src={pageUrl}
+                onError={() => setUseFallback(true)}
+            />
+        );
     }
 
-    return <iframe {...iframeProps} srcDoc={srcDoc} sandbox="allow-scripts" />;
+    return (
+        <iframe
+            key="fallback"
+            {...iframeProps}
+            srcDoc={srcDoc}
+            sandbox="allow-scripts"
+        />
+    );
 };
 
 HtmlSandboxPreview.displayName = "HtmlSandboxPreview";

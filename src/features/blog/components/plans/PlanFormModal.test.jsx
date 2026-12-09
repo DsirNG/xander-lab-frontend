@@ -43,6 +43,7 @@ describe("PlanFormModal business controls", () => {
         fireEvent.click(screen.getByText("blogPlans.aiPractical"));
         fireEvent.click(screen.getByLabelText("profile.platformConnections.platforms.csdn"));
         fireEvent.click(screen.getByLabelText("profile.platformConnections.platforms.juejin"));
+        fireEvent.click(screen.getByLabelText("profile.platformConnections.platforms.wechat_mp"));
         fireEvent.click(screen.getByRole("button", { name: "common.save" }));
 
         await waitFor(() =>
@@ -54,6 +55,7 @@ describe("PlanFormModal business controls", () => {
                     aiOption: "PRACTICAL",
                     syncCsdn: true,
                     syncJuejin: true,
+                    syncWechatMp: true,
                 }),
             ),
         );

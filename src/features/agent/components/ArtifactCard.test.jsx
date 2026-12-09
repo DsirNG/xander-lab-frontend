@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ArtifactCard from "./ArtifactCard";
 import AgentArtifactPreviewPanel from "./AgentArtifactPreviewPanel";
@@ -8,6 +8,7 @@ import {
     useAgentImagePreview,
 } from "./AgentImagePreview";
 import { parseArtifactPayload } from "./artifactPayload";
+import { agentConversationService } from "../services/agentConversationService";
 
 const { translate } = vi.hoisted(() => ({
     // 断言不跟着界面语言走：key 直出，插值拼在后面。
@@ -16,6 +17,7 @@ const { translate } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-i18next", () => ({
+    initReactI18next: { type: "3rdParty", init: () => {} },
     useTranslation: () => ({ t: translate }),
 }));
 
@@ -471,4 +473,118 @@ describe("ArtifactCard", () => {
         expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     });
 
+    it("does not loop when parent recreates payload with the same id and closes cleanly via the close button", () => {
+        const artifactWithId = { ...payload, id: "art-loop-1" };
+
+        function Host() {
+            const { artifact } = useAgentImagePreview();
+            const freshPayload = {
+                ...artifactWithId,
+                files: artifactWithId.files.map((file) => ({ ...file })),
+            };
+            return (
+                <>
+                    <ArtifactCard payload={freshPayload} />
+                    {artifact ? (
+                        <AgentArtifactPreviewPanel artifact={artifact} />
+                    ) : null}
+                </>
+            );
+        }
+
+        render(
+            <AgentImagePreviewProvider>
+                <Host />
+            </AgentImagePreviewProvider>,
+        );
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
+        expect(
+            screen.getByRole("complementary", { name: "WebSocket 聊天示例" }),
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "presentation.close" }),
+        );
+        expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+    });
+
+    it("previews and downloads attachmentId-backed PDFs via authenticated API instead of expiring OSS URLs", async () => {
+        const pdfBytes = new TextEncoder().encode("%PDF-1.7 edited").buffer;
+        const readSpy = vi
+            .spyOn(agentConversationService, "readAttachment")
+            .mockResolvedValue(pdfBytes);
+
+        const pdfPayload = {
+            id: "sandbox-286-3",
+            kind: "document",
+            name: "合同_签定日期2026年09月30日.pdf",
+            summary: "仅修改右上角签定日期，原有印章、签名保持不变。",
+            entry: "合同_签定日期2026年09月30日.pdf",
+            files: [
+                {
+                    path: "合同_签定日期2026年09月30日.pdf",
+                    content: "",
+                    contentType: "application/pdf",
+                    attachmentId: 144,
+                    url: "https://expired.oss.example/agent-attachments/1/file.pdf?x-oss-expires=300",
+                },
+            ],
+        };
+
+        function Host() {
+            const { file } = useAgentImagePreview();
+            return (
+                <>
+                    <ArtifactCard payload={pdfPayload} />
+                    {file ? (
+                        <div data-testid="opened-doc-preview">
+                            {`${file.id}:${file.name}:${file.contentType}`}
+                        </div>
+                    ) : null}
+                </>
+            );
+        }
+
+        render(
+            <AgentImagePreviewProvider>
+                <Host />
+            </AgentImagePreviewProvider>,
+        );
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
+        expect(screen.getByTestId("opened-doc-preview")).toHaveTextContent(
+            "144:合同_签定日期2026年09月30日.pdf:application/pdf",
+        );
+        expect(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactViewing",
+            }),
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactDownloadFile:合同_签定日期2026年09月30日.pdf",
+            }),
+        );
+        await waitFor(() => expect(readSpy).toHaveBeenCalledWith(144));
+        await waitFor(() =>
+            expect(clicks).toEqual([
+                {
+                    href: "blob:artifact",
+                    download: "合同_签定日期2026年09月30日.pdf",
+                },
+            ]),
+        );
+        expect(blobs).toHaveLength(1);
+        expect(blobs[0].type).toBe("application/pdf");
+    });
 });

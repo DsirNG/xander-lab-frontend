@@ -22,7 +22,8 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
         run.errorMessage ||
         (run.reviewPass === false ? run.reviewReason : "") ||
         run.csdnErrorMessage ||
-        run.juejinErrorMessage;
+        run.juejinErrorMessage ||
+        run.wechatMpErrorMessage;
 
     return (
         <Drawer
@@ -101,6 +102,19 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
                         {run.juejinErrorCode}
                     </Row>
                 )}
+                <Row label={t("profile.platformConnections.platforms.wechat_mp")}>
+                    {run.wechatMpStatus || "—"}
+                </Row>
+                {run.wechatMpExternalId && (
+                    <Row label={t("blogPlans.wechatMpExternalId")}>
+                        {run.wechatMpExternalId}
+                    </Row>
+                )}
+                {run.wechatMpErrorCode && (
+                    <Row label={t("blogPlans.wechatMpErrorCode")}>
+                        {run.wechatMpErrorCode}
+                    </Row>
+                )}
                 {run.localPostId && (
                     <Row label={t("blogPlans.localPost")}>
                         <a
@@ -132,6 +146,18 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
                             className="text-ink hover:text-brand hover:underline underline-offset-4"
                         >
                             {t("blogPlans.juejin")}
+                        </a>
+                    </Row>
+                )}
+                {run.wechatMpUrl && (
+                    <Row label={t("blogPlans.wechatMpLink")}>
+                        <a
+                            href={run.wechatMpUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-ink hover:text-brand hover:underline underline-offset-4"
+                        >
+                            {t("profile.platformConnections.platforms.wechat_mp")}
                         </a>
                     </Row>
                 )}

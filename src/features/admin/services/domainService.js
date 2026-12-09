@@ -10,5 +10,6 @@ export const domainService = {
     save: (draft, config) => draft.id
         ? put(`/api/admin/domains/${draft.id}`, draft, config)
         : post("/api/admin/domains", draft, config),
+    saveBatch: (draft, config) => post("/api/admin/domains/batch", draft, config),
     remove: (draft, config) => del(`/api/admin/domains/${draft.id}`, undefined, { ...config, data: { revision: draft.revision } }),
 };

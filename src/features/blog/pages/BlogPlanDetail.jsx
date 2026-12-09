@@ -62,7 +62,8 @@ const BlogPlanDetail = () => {
         run.errorMessage ||
         (run.reviewPass === false ? run.reviewReason : "") ||
         run.csdnErrorMessage ||
-        run.juejinErrorMessage;
+        run.juejinErrorMessage ||
+        run.wechatMpErrorMessage;
 
     if (loading) return <PageSkeleton variant="detail" />;
 
@@ -219,6 +220,13 @@ const BlogPlanDetail = () => {
                                     ? t("blogPlans.yes")
                                     : t("blogPlans.no")}
                             </span>
+                            <span>·</span>
+                            <span>
+                                {t("blogPlans.syncWechatMp")}:{" "}
+                                {plan.syncWechatMp
+                                    ? t("blogPlans.yes")
+                                    : t("blogPlans.no")}
+                            </span>
                         </div>
                     </div>
 
@@ -285,6 +293,9 @@ const BlogPlanDetail = () => {
                                                 {t("blogPlans.juejin")}
                                             </th>
                                             <th className="px-4 py-3 font-medium">
+                                                {t("profile.platformConnections.platforms.wechat_mp")}
+                                            </th>
+                                            <th className="px-4 py-3 font-medium">
                                                 {t("blogPlans.result")}
                                             </th>
                                             <th className="w-10 px-3 py-3" />
@@ -328,6 +339,10 @@ const BlogPlanDetail = () => {
                                                     </td>
                                                     <td className="whitespace-nowrap px-4 py-3 text-ink-muted">
                                                         {run.juejinStatus ||
+                                                            "—"}
+                                                    </td>
+                                                    <td className="whitespace-nowrap px-4 py-3 text-ink-muted">
+                                                        {run.wechatMpStatus ||
                                                             "—"}
                                                     </td>
                                                     <td

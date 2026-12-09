@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
@@ -12,24 +12,34 @@ export function AgentImagePreviewProvider({ children }) {
     const [image, setImage] = useState(null);
     const [file, setFile] = useState(null);
     const [artifact, setArtifact] = useState(null);
-    const openImage = (value) => {
+    const [post, setPost] = useState(null);
+    const openImage = useCallback((value) => {
         setFile(null);
         setArtifact(null);
+        setPost(null);
         setImage(value);
-    };
-    const openFile = (value) => {
+    }, []);
+    const openFile = useCallback((value) => {
         setImage(null);
         setArtifact(null);
+        setPost(null);
         setFile(value);
-    };
-    const openArtifact = (value) => {
+    }, []);
+    const openArtifact = useCallback((value) => {
         setImage(null);
         setFile(null);
+        setPost(null);
         setArtifact(value);
-    };
+    }, []);
+    const openPost = useCallback((value) => {
+        setImage(null);
+        setFile(null);
+        setArtifact(null);
+        setPost(value);
+    }, []);
     return (
         <ImagePreviewContext.Provider
-            value={{ image, file, artifact, openImage, openFile, openArtifact }}
+            value={{ image, file, artifact, post, openImage, openFile, openArtifact, openPost }}
         >
             {children}
         </ImagePreviewContext.Provider>

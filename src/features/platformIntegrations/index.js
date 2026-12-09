@@ -7,3 +7,19 @@ export const PlatformConnectionsPanel = lazy(() => import("./components/Platform
 export const JuejinSyncDialog = lazy(() => import("./components/JuejinSyncDialog"));
 
 export { getPlatformLogoSrc } from "./platformLogos";
+export {
+    CLOUD_PUBLISHING_PLATFORMS,
+    EXTENSION_DOWNLOAD_URL,
+    getLocalSyncedPlatforms,
+    LOCAL_PUBLISHING_PLATFORMS,
+    markLocalPlatformSynced,
+    PUBLISHING_PLATFORMS,
+    PUBLISHING_TRACK,
+} from "./platformCatalog";
+export {
+    authorizeTavilyConsoleSession,
+    checkLocalPlatformAuthStatuses,
+    getPlatformConnectorInfo,
+    openLocalPlatformLogin,
+    syncArticleViaLocalConnector,
+} from "./connectorBridge";

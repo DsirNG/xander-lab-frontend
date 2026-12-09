@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Wallet } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import ProviderModelsEditor from "./ProviderModelsEditor";
 import ProviderPresetPicker from "./ProviderPresetPicker";
@@ -10,6 +11,21 @@ import PasswordInput from "@shared/ui/forms/PasswordInput";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useToast } from "@shared/hooks/useToast";
 import { adminService } from "../services/adminService";
+
+const BALANCE_PROVIDER_OPTIONS = [
+    { value: "", labelKey: "admin.providers.balanceProviderNone" },
+    { value: "NEW_API", labelKey: "admin.providers.balanceProviderNewApi" },
+    { value: "DEEPSEEK", labelKey: "admin.providers.balanceProviderDeepseek" },
+    { value: "OPENROUTER", labelKey: "admin.providers.balanceProviderOpenrouter" },
+    { value: "MOONSHOT", labelKey: "admin.providers.balanceProviderMoonshot" },
+    { value: "SILICONFLOW", labelKey: "admin.providers.balanceProviderSiliconflow" },
+];
+
+function formatMoney(amount, currency = "USD") {
+    if (typeof amount !== "number" || !Number.isFinite(amount)) return "";
+    const symbol = currency === "CNY" ? "¥" : "$";
+    return `${symbol}${amount.toFixed(2)}`;
+}
 
 /**
  * 模型供应商新建/编辑弹窗。
@@ -28,6 +44,12 @@ const ProviderFormModal = ({
     const [vendor, setVendor] = useState("");
     const [baseUrl, setBaseUrl] = useState("");
     const [apiKey, setApiKey] = useState("");
+    const [balanceProvider, setBalanceProvider] = useState("");
+    const [balanceToken, setBalanceToken] = useState("");
+    const [clearBalanceToken, setClearBalanceToken] = useState(false);
+    const [balanceUserId, setBalanceUserId] = useState("");
+    const [testingBalance, setTestingBalance] = useState(false);
+    const [balanceResult, setBalanceResult] = useState(null);
     const [description, setDescription] = useState("");
     const [enabled, setEnabled] = useState(true);
     const [priority, setPriority] = useState("0");
@@ -51,6 +73,10 @@ const ProviderFormModal = ({
             setVendor(provider.vendor || "OPENAI_COMPATIBLE");
             setBaseUrl(provider.baseUrl || "");
             setApiKey("");
+            setBalanceProvider(provider.balanceProvider || "");
+            setBalanceToken("");
+            setClearBalanceToken(false);
+            setBalanceUserId(provider.balanceUserId || "");
             setDescription(provider.description || "");
             setEnabled(provider.enabled !== false);
             setPriority(String(provider.priority ?? 0));
@@ -59,12 +85,46 @@ const ProviderFormModal = ({
             setVendor("OPENAI_COMPATIBLE");
             setBaseUrl("");
             setApiKey("");
+            setBalanceProvider("");
+            setBalanceToken("");
+            setClearBalanceToken(false);
+            setBalanceUserId("");
             setDescription("");
             setEnabled(true);
             setPriority("0");
         }
+        setBalanceResult(null);
         setFormError("");
     }, [isOpen, provider]);
+
+    const handleTestBalance = async () => {
+        if (testingBalance || !balanceProvider || !baseUrl.trim()) return;
+        try {
+            setTestingBalance(true);
+            setBalanceResult(null);
+            const res = await adminService.testProviderBalance(
+                {
+                    providerId: provider?.id,
+                    baseUrl: baseUrl.trim().replace(/\/+$/, ""),
+                    apiKey: apiKey.trim() || undefined,
+                    balanceProvider,
+                    balanceToken: balanceToken.trim() || undefined,
+                    balanceUserId: balanceUserId.trim() || null,
+                },
+                { _silent: true },
+            );
+            setBalanceResult(res);
+        } catch (err) {
+            setBalanceResult({
+                ok: false,
+                message:
+                    err?.response?.data?.message ||
+                    t("admin.providers.balanceQueryFailed"),
+            });
+        } finally {
+            setTestingBalance(false);
+        }
+    };
 
     const handleSubmit = async () => {
         if (savingRef.current) return;
@@ -94,6 +154,10 @@ const ProviderFormModal = ({
             vendor: vendor.trim() || "OPENAI_COMPATIBLE",
             baseUrl: trimmedBaseUrl.replace(/\/+$/, ""),
             apiKey: editing && !trimmedKey ? null : trimmedKey,
+            balanceProvider: balanceProvider || null,
+            balanceToken: balanceToken.trim() || null,
+            clearBalanceToken: Boolean(editing && clearBalanceToken && !balanceToken.trim()),
+            balanceUserId: balanceUserId.trim() || null,
             description: description.trim() || null,
             enabled,
             priority: Number(priority) || 0,
@@ -254,6 +318,152 @@ const ProviderFormModal = ({
                             (!apiKey.trim() && !provider?.apiKeyConfigured)
                         }
                     />
+                    <div className="space-y-3 rounded-card border border-border p-4">
+                        <div className="flex items-center gap-2 text-body font-semibold text-ink">
+                            <Wallet className="h-4 w-4 text-ink-muted" />
+                            <span>{t("admin.providers.balanceSection")}</span>
+                        </div>
+                        <FormField
+                            label={t("admin.providers.balanceProvider")}
+                            htmlFor="admin-provider-balance-provider"
+                        >
+                            <select
+                                id="admin-provider-balance-provider"
+                                value={balanceProvider}
+                                onChange={(e) => {
+                                    setBalanceProvider(e.target.value);
+                                    setBalanceResult(null);
+                                }}
+                                className={formInputCls}
+                            >
+                                {BALANCE_PROVIDER_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                        {t(opt.labelKey)}
+                                    </option>
+                                ))}
+                            </select>
+                        </FormField>
+
+                        {balanceProvider === "NEW_API" && (
+                            <>
+                                <FormField
+                                    label={t("admin.providers.balanceToken")}
+                                    hint={t("admin.providers.balanceTokenHint")}
+                                    htmlFor="admin-provider-balance-token"
+                                >
+                                    <PasswordInput
+                                        id="admin-provider-balance-token"
+                                        value={balanceToken}
+                                        onChange={(e) => {
+                                            setBalanceToken(e.target.value);
+                                            if (e.target.value) setClearBalanceToken(false);
+                                        }}
+                                        maskedHint={
+                                            editing && !clearBalanceToken
+                                                ? provider?.balanceTokenHint
+                                                : null
+                                        }
+                                        placeholder={
+                                            editing && provider?.balanceTokenConfigured && !clearBalanceToken
+                                                ? t("admin.providers.balanceTokenEditPlaceholder")
+                                                : t("admin.providers.balanceTokenPlaceholder")
+                                        }
+                                        spellCheck={false}
+                                        autoComplete="new-password"
+                                    />
+                                </FormField>
+                                {editing && provider?.balanceTokenConfigured && (
+                                    <label className="flex cursor-pointer items-center gap-2 text-caption text-ink-muted">
+                                        <input
+                                            type="checkbox"
+                                            checked={clearBalanceToken}
+                                            onChange={(e) => {
+                                                setClearBalanceToken(e.target.checked);
+                                                if (e.target.checked) setBalanceToken("");
+                                            }}
+                                            className="h-4 w-4 rounded border-border accent-ink"
+                                        />
+                                        {t("admin.providers.balanceTokenClear")}
+                                    </label>
+                                )}
+                                <FormField
+                                    label={t("admin.providers.balanceUserId")}
+                                    htmlFor="admin-provider-balance-user-id"
+                                >
+                                    <input
+                                        id="admin-provider-balance-user-id"
+                                        value={balanceUserId}
+                                        onChange={(e) => setBalanceUserId(e.target.value)}
+                                        placeholder={t("admin.providers.balanceUserIdPlaceholder")}
+                                        className={formInputCls}
+                                    />
+                                </FormField>
+                            </>
+                        )}
+
+                        {balanceProvider && (
+                            <div className="space-y-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    icon={Wallet}
+                                    loading={testingBalance}
+                                    disabled={saving || !baseUrl.trim()}
+                                    onClick={handleTestBalance}
+                                >
+                                    {t("admin.providers.balanceTest")}
+                                </Button>
+                                {balanceResult && (
+                                    <div
+                                        className={`rounded-control border px-3 py-2 text-caption ${
+                                            balanceResult.ok
+                                                ? "border-success-soft bg-success-soft/40 text-success-fg"
+                                                : "border-danger/30 bg-danger/5 text-danger"
+                                        }`}
+                                    >
+                                        {balanceResult.ok ? (
+                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                                <span className="font-semibold">
+                                                    {balanceResult.unlimited
+                                                        ? t("admin.providers.balanceUnlimited")
+                                                        : t("admin.providers.balanceRemaining", {
+                                                              amount: formatMoney(
+                                                                  balanceResult.remaining,
+                                                                  balanceResult.currency,
+                                                              ),
+                                                          })}
+                                                </span>
+                                                {typeof balanceResult.used === "number" && (
+                                                    <span>
+                                                        {t("admin.providers.balanceUsed", {
+                                                            amount: formatMoney(
+                                                                balanceResult.used,
+                                                                balanceResult.currency,
+                                                            ),
+                                                        })}
+                                                    </span>
+                                                )}
+                                                {typeof balanceResult.requestCount === "number" && (
+                                                    <span>
+                                                        {t("admin.providers.balanceRequests", {
+                                                            count: balanceResult.requestCount.toLocaleString(),
+                                                        })}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <span>
+                                                {balanceResult.message ||
+                                                    t("admin.providers.balanceQueryFailed")}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
                     <FormField
                         label={t("admin.providers.description")}
                         htmlFor="admin-provider-description"

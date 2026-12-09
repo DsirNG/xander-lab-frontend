@@ -1,0 +1,283 @@
+const ALLOWED_TAGS = new Set([
+    "section",
+    "div",
+    "p",
+    "span",
+    "strong",
+    "em",
+    "b",
+    "i",
+    "u",
+    "s",
+    "del",
+    "mark",
+    "blockquote",
+    "br",
+    "hr",
+    "sup",
+    "sub",
+    "small",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "ul",
+    "ol",
+    "li",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
+    "pre",
+    "code",
+]);
+
+const VOID_TAGS = new Set(["br", "hr"]);
+
+const ALLOWED_CSS_PROPS = new Set([
+    "color",
+    "background",
+    "background-color",
+    "font-size",
+    "font-weight",
+    "font-style",
+    "font-family",
+    "line-height",
+    "letter-spacing",
+    "text-align",
+    "text-decoration",
+    "text-indent",
+    "word-break",
+    "white-space",
+    "display",
+    "margin",
+    "margin-top",
+    "margin-right",
+    "margin-bottom",
+    "margin-left",
+    "padding",
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+    "border",
+    "border-top",
+    "border-right",
+    "border-bottom",
+    "border-left",
+    "border-color",
+    "border-width",
+    "border-style",
+    "border-radius",
+    "width",
+    "max-width",
+    "min-width",
+    "height",
+    "vertical-align",
+    "box-sizing",
+    "overflow-x",
+    "list-style",
+    "list-style-type",
+    "border-collapse",
+    "opacity",
+]);
+
+const ALLOWED_DISPLAY_VALUES = new Set([
+    "block",
+    "inline",
+    "inline-block",
+    "flex",
+    "inline-flex",
+    "table",
+    "table-cell",
+    "none",
+]);
+
+const UNSAFE_CSS_VALUE =
+    /url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|@import|behavior\s*:|-moz-binding|\/\*|\*\/|[<>\\]/i;
+
+const TAG_TOKEN_PATTERN = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g;
+
+function extractStyleAttr(attrString) {
+    if (!attrString) return "";
+    const doubleQuoted = attrString.match(/\bstyle\s*=\s*"([^"]*)"/i);
+    if (doubleQuoted) return doubleQuoted[1];
+    const singleQuoted = attrString.match(/\bstyle\s*=\s*'([^']*)'/i);
+    if (singleQuoted) return singleQuoted[1];
+    return "";
+}
+
+export function sanitizeInlineStyleString(rawStyle) {
+    if (!rawStyle) return "";
+    const safe = [];
+    for (const part of rawStyle.split(";")) {
+        const colon = part.indexOf(":");
+        if (colon <= 0) continue;
+        const prop = part.slice(0, colon).trim().toLowerCase();
+        const val = part.slice(colon + 1).trim();
+        if (!prop || !val || !ALLOWED_CSS_PROPS.has(prop)) continue;
+        if (UNSAFE_CSS_VALUE.test(val)) continue;
+        if (prop === "display" && !ALLOWED_DISPLAY_VALUES.has(val.toLowerCase())) {
+            continue;
+        }
+        const cleanVal = val.replaceAll('"', "'").replace(/[\r\n]+/g, " ").trim();
+        if (cleanVal) safe.push(`${prop}:${cleanVal}`);
+    }
+    return safe.join(";");
+}
+
+function makeElementNode(tag, rawAttrs, children = []) {
+    const cleanStyle = sanitizeInlineStyleString(extractStyleAttr(rawAttrs));
+    const hProperties = cleanStyle ? { style: cleanStyle } : {};
+    return {
+        type: "safeHtmlElement",
+        data: { hName: tag, hProperties },
+        children,
+    };
+}
+
+function parseSingleTag(value) {
+    const trimmed = String(value || "").trim();
+    const match = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*?)\s*(\/?)>$/.exec(
+        trimmed,
+    );
+    if (!match) return null;
+    const tag = match[2].toLowerCase();
+    if (!ALLOWED_TAGS.has(tag)) return null;
+    return {
+        tag,
+        isClosing: match[1] === "/",
+        isSelfClosing: match[4] === "/" || VOID_TAGS.has(tag),
+        rawAttrs: match[3] || "",
+    };
+}
+
+function parseHtmlBlockFragment(rawHtml) {
+    const rootChildren = [];
+    const stack = [{ tag: null, children: rootChildren }];
+    let lastIndex = 0;
+
+    TAG_TOKEN_PATTERN.lastIndex = 0;
+    let match;
+    while ((match = TAG_TOKEN_PATTERN.exec(rawHtml)) !== null) {
+        if (match.index > lastIndex) {
+            const textChunk = rawHtml.slice(lastIndex, match.index);
+            if (textChunk) {
+                stack[stack.length - 1].children.push({
+                    type: "text",
+                    value: textChunk,
+                });
+            }
+        }
+        lastIndex = match.index + match[0].length;
+
+        const isClosing = match[1] === "/";
+        const tag = match[2].toLowerCase();
+        const rawAttrs = match[3] || "";
+        const isSelfClosing =
+            /\/\s*$/.test(rawAttrs) || VOID_TAGS.has(tag);
+
+        if (!ALLOWED_TAGS.has(tag)) {
+            stack[stack.length - 1].children.push({
+                type: "text",
+                value: match[0],
+            });
+            continue;
+        }
+
+        if (isClosing) {
+            if (VOID_TAGS.has(tag)) continue;
+            for (let i = stack.length - 1; i >= 1; i -= 1) {
+                if (stack[i].tag === tag) {
+                    stack.length = i;
+                    break;
+                }
+            }
+            continue;
+        }
+
+        const element = makeElementNode(tag, rawAttrs, []);
+        stack[stack.length - 1].children.push(element);
+        if (!isSelfClosing) {
+            stack.push({ tag, children: element.children });
+        }
+    }
+
+    if (lastIndex < rawHtml.length) {
+        const trailing = rawHtml.slice(lastIndex);
+        if (trailing) {
+            stack[stack.length - 1].children.push({
+                type: "text",
+                value: trailing,
+            });
+        }
+    }
+
+    return rootChildren;
+}
+
+function transformChildren(children) {
+    if (!Array.isArray(children) || !children.length) return children;
+    const rootChildren = [];
+    const stack = [{ tag: null, children: rootChildren }];
+
+    for (const child of children) {
+        if (child?.type === "html" && typeof child.value === "string") {
+            const single = parseSingleTag(child.value);
+            if (single) {
+                if (single.isClosing) {
+                    if (!VOID_TAGS.has(single.tag)) {
+                        for (let i = stack.length - 1; i >= 1; i -= 1) {
+                            if (stack[i].tag === single.tag) {
+                                stack.length = i;
+                                break;
+                            }
+                        }
+                    }
+                    continue;
+                }
+                const element = makeElementNode(
+                    single.tag,
+                    single.rawAttrs,
+                    [],
+                );
+                stack[stack.length - 1].children.push(element);
+                if (!single.isSelfClosing) {
+                    stack.push({
+                        tag: single.tag,
+                        children: element.children,
+                    });
+                }
+                continue;
+            }
+
+            // Block or multi-tag HTML snippet (e.g. <section style="...">...</section>)
+            const parsedNodes = parseHtmlBlockFragment(child.value);
+            stack[stack.length - 1].children.push(...parsedNodes);
+            continue;
+        }
+
+        if (Array.isArray(child?.children)) {
+            child.children = transformChildren(child.children);
+        }
+        stack[stack.length - 1].children.push(child);
+    }
+
+    return rootChildren;
+}
+
+/**
+ * Remark plugin that safely converts whitelisted WeChat-compatible inline HTML tags
+ * and inline styles into HAST elements without requiring dangerouslySetInnerHTML.
+ */
+export default function remarkSafeInlineHtml() {
+    return (tree) => {
+        if (Array.isArray(tree?.children)) {
+            tree.children = transformChildren(tree.children);
+        }
+    };
+}

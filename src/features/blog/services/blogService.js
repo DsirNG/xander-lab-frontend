@@ -53,6 +53,10 @@ export const blogService = {
     syncToJuejin: (id, config) =>
         post(`${BASE}/posts/${id}/sync/juejin`, undefined, config),
 
+    /** POST /api/blog/posts/{id}/sync/wechat_mp */
+    syncToWechatMp: (id, config) =>
+        post(`${BASE}/posts/${id}/sync/wechat_mp`, undefined, config),
+
     /** PUT /api/blog/posts/{id} */
     updateBlog: (id, blogData, config) =>
         put(`${BASE}/posts/${id}`, blogData, config),

@@ -571,7 +571,13 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
     }, [isCurrent, t, updateCancelling, updateRunning]);
 
     const decideApproval = useCallback(
-        async (approvalId, approved, reason = "", location = null) => {
+        async (
+            approvalId,
+            approved,
+            reason = "",
+            location = null,
+            localPublishResult = null,
+        ) => {
             const id = activeIdRef.current;
             if (!id || !approvalId || approvalLockRef.current) return null;
             approvalLockRef.current = true;
@@ -584,6 +590,7 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
                     reason,
                     location,
                     { _silent: true, dedupe: false },
+                    localPublishResult,
                 );
                 const detail = await agentConversationService.get(id, {
                     _silent: true,
@@ -805,8 +812,32 @@ export const useAgentConversation = ({ conversationId, enabled = true }) => {
         return updated;
     }, [loadSessions]);
 
+    const rewindConversation = useCallback(async (messageId) => {
+        const id = asId(conversation?.id ?? routeConversationId);
+        const numericId = Number(messageId);
+        if (!id || !Number.isSafeInteger(numericId) || numericId <= 0) return false;
+        const detail = await agentConversationService.rewind(id, numericId, { dedupe: false });
+        if (!detail) return false;
+        const snapshot = detail.conversation || null;
+        setConversation(snapshot);
+        setWorkspaceResults(detail.workspaceResults || []);
+        setMessages(
+            collapsePlanUpdates(
+                restorePlanMessage(
+                    restoreResultMessages(detail.messages || [], detail.workspaceResults || [], snapshot?.id),
+                    snapshot,
+                ),
+            ),
+        );
+        setApprovals([]);
+        setErrorMessage(null);
+        clearLiveState({ preserveImagePreviews: false });
+        return true;
+    }, [clearLiveState, conversation?.id, routeConversationId]);
+
     return {
         renameConversation,
+        rewindConversation,
         sessions,
         sessionsLoading,
         sessionsHasMore,

@@ -133,3 +133,95 @@ export const cleanImageMarkdown = (text, urls, alreadyRendered = false) => {
         .join("\n")
         .trim();
 };
+
+const toUrlSet = (urls) => {
+    if (urls instanceof Set) return urls;
+    if (Array.isArray(urls)) return new Set(urls.filter(Boolean));
+    return null;
+};
+
+const stripStreamingImageTail = (text, urlSet) => {
+    let next = text;
+    const incompleteLinkMatch = /(!?\[[^\]\n]*\]\(\s*)([^\s)]*)$/.exec(next);
+    if (incompleteLinkMatch) {
+        const candidate = incompleteLinkMatch[2];
+        const matchesKnownPrefix =
+            candidate.length === 0 ||
+            [...urlSet].some((url) => url && url.startsWith(candidate));
+        if (matchesKnownPrefix) {
+            next = next.slice(0, incompleteLinkMatch.index);
+        }
+    }
+    for (const url of urlSet) {
+        if (!url) continue;
+        const longest = Math.min(url.length, next.length);
+        for (let length = longest; length >= MIN_PARTIAL_URL_PREFIX; length -= 1) {
+            if (next.endsWith(url.slice(0, length))) {
+                next = next.slice(0, next.length - length).replace(/<$/, "");
+                break;
+            }
+        }
+    }
+    return next;
+};
+
+const stripNonImageKnownUrls = (text, urlSet) => {
+    const protectedImages = [];
+    let next = text.replace(MARKDOWN_IMAGE, (full) => {
+        const token = `\uE000IMG${protectedImages.length}\uE001`;
+        protectedImages.push(full);
+        return token;
+    });
+    for (const url of urlSet) {
+        if (!url) continue;
+        const target = escapeRegExp(url);
+        next = next
+            .replace(new RegExp(`(?<!!)\\[[^\\]]*\\]\\(\\s*${target}[^)]*\\)`, "g"), "")
+            .replace(new RegExp(`<?${target}>?`, "g"), "");
+    }
+    return next
+        .replace(/\uE000IMG(\d+)\uE001/g, (_, index) => protectedImages[Number(index)])
+        .split("\n")
+        .map((line) => line.replace(/[ \t]+$/, ""))
+        .join("\n")
+        .trim();
+};
+
+/**
+ * 生成回复最终可渲染的 Markdown：
+ * 1. 纯图片回显（或流式半截图片地址）返回空串，避免重复渲染工具卡图片或闪现裸 OSS 地址；
+ * 2. 简短说明保留文字但去掉已由图片卡展示的重复图片与裸链接；
+ * 3. 图文并茂的结构化长文（含标题/引用/表格或长正文）完整保留内嵌的 Markdown 配图与全文排版。
+ */
+export const formatImageReplyContent = (content, urls) => {
+    if (!content) return content;
+    const urlSet = toUrlSet(urls);
+    if (!urlSet || urlSet.size === 0) return content;
+
+    const stabilized = stripStreamingImageTail(content, urlSet);
+    if (!stabilized.trim()) return "";
+
+    const withoutCode = stabilized.replace(
+        /```[\s\S]*?(?:```|$)|~~~[\s\S]*?(?:~~~|$)|(`+)[\s\S]*?\1/g,
+        "",
+    );
+    const proseWithoutKnownImages = cleanImageMarkdown(withoutCode, urlSet, true);
+    const isIllustratedArticle =
+        /(?:^|\n)\s*(?:#{1,6}\s+\S|>\s+\S|\|[^\n]+\|)/.test(proseWithoutKnownImages) ||
+        proseWithoutKnownImages.length >= 160;
+
+    if (isIllustratedArticle) {
+        return stripNonImageKnownUrls(stabilized, urlSet);
+    }
+
+    const cleaned = cleanImageMarkdown(stabilized, urlSet, true);
+    if (
+        !cleaned ||
+        /^(?:图片(?:已生成|已经生成(?:好了)?|地址|链接)?|已生成图片|生成好了|image(?:\s+url)?)\s*[:：。.]?\s*$/i.test(
+            cleaned,
+        )
+    ) {
+        return "";
+    }
+    return cleaned;
+};

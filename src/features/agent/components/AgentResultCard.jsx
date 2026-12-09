@@ -7,6 +7,7 @@ import { resultCardModel, cardFieldValue } from "./resultCardModel";
 import { getKnowledgeMaterial } from "@features/knowledge";
 import { getBlogAgentTask } from "@features/blog";
 import AgentMarkdown from "./AgentMarkdown";
+import { useAgentImagePreview } from "./AgentImagePreview";
 import WebResearchResultCard from "./WebResearchResultCard";
 import { isWebResearchTool } from "./webResearch";
 import AudioToolResultCard from "./AudioToolResultCard";
@@ -49,6 +50,7 @@ export default function AgentResultCard({
 }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const previewContext = useAgentImagePreview();
     const [busy, setBusy] = useState(null);
     const [error, setError] = useState(false);
     const [detail, setDetail] = useState(null);
@@ -58,12 +60,13 @@ export default function AgentResultCard({
     if (presentationTools.has(tool)) return <PresentationResultCard result={result} />;
     if (isWebResearchTool(tool)) return <WebResearchResultCard tool={tool} result={result} />;
     if (isAudioTool(tool)) return <AudioToolResultCard tool={tool} result={result} />;
+    if (tool === "run_python") return null;
     if (
         ["image", "quiz", "files", "steps", "skill"].includes(card.family) &&
         !card.failed
     )
         return null;
-    const perform = async (action) => {
+    const perform = async (action, row) => {
         if (lock.current || disabled) return;
         if (action.kind === "external") {
             window.open(action.id, "_blank", "noopener,noreferrer");
@@ -74,7 +77,18 @@ export default function AgentResultCard({
             !["openKnowledge", "openArticle"].includes(action.key)
         ) {
             if (action.key === "openPost") {
-                navigate(`/app?view=publish&id=${action.id}`);
+                if (previewContext?.openPost) {
+                    previewContext.openPost({
+                        id: action.id,
+                        title: row?.title || "",
+                        previewStyle:
+                            row?.platform === "wechat_mp"
+                                ? "wechat"
+                                : undefined,
+                    });
+                } else {
+                    navigate(`/app?view=publish&id=${action.id}`);
+                }
             }
             if (action.key === "openPlan")
                 navigate(`/app?view=plans&planId=${action.id}`);
@@ -192,13 +206,22 @@ export default function AgentResultCard({
                             className="mt-3 min-w-0 border-t border-border pt-3"
                         >
                             <div className="flex flex-wrap items-start justify-between gap-2">
-                                <span className="min-w-0 break-words font-semibold">
-                                    {card.family === "memory"
-                                        ? label("memory")
-                                        : row.title ||
-                                          (row.id
-                                              ? `#${row.id}`
-                                              : label(card.family))}
+                                <span className="flex min-w-0 flex-wrap items-center gap-1.5 break-words font-semibold">
+                                    <span>
+                                        {card.family === "memory"
+                                            ? label("memory")
+                                            : row.title ||
+                                              (row.id
+                                                  ? `#${row.id}`
+                                                  : label(card.family))}
+                                    </span>
+                                    {card.family === "posts" &&
+                                    row.title &&
+                                    row.id ? (
+                                        <span className="rounded bg-surface-muted px-1.5 py-0.5 font-mono text-micro font-normal text-ink-muted">
+                                            #{row.id}
+                                        </span>
+                                    ) : null}
                                 </span>
                                 {row.status ? (
                                     <span className="text-caption text-ink-muted">
@@ -252,7 +275,7 @@ export default function AgentResultCard({
                                                 busy ===
                                                 `${action.key}:${action.id}`
                                             }
-                                            onClick={() => perform(action)}
+                                            onClick={() => perform(action, row)}
                                         >
                                             {label(`actions.${action.key}`)}
                                         </Button>

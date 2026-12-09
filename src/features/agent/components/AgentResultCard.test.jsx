@@ -152,6 +152,18 @@ describe("business result card actions", () => {
         expect(onSubmit).not.toHaveBeenCalled();
     });
 
+    it("never renders a standalone business result card for intermediate run_python retries", () => {
+        const { container } = render(
+            <MemoryRouter>
+                <AgentResultCard
+                    tool="run_python"
+                    result={{ ok: false, exitCode: -9, stderr: "" }}
+                />
+            </MemoryRouter>,
+        );
+        expect(container).toBeEmptyDOMElement();
+    });
+
     it("restores submitted answers and completion after refreshing a quiz", async () => {
         const locale = createInstance();
         await locale.use(initReactI18next).init({ lng: "en", resources: { en: { translation: en } } });

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import DataTable from "@shared/ui/data-display/DataTable";
 import RowActionsMenu from "@shared/ui/overlays/RowActionsMenu";
+import { getLocalSyncedPlatforms } from "@features/platformIntegrations";
 import { BLOG_STATUS } from "../services/blogService";
 
 const BlogManageTable = ({
@@ -93,25 +94,58 @@ const BlogManageTable = ({
                 key: "platform",
                 title: t("profile.blogManage.platform", "平台"),
                 width: "15%",
-                render: (post) => (
-                    <div className="flex flex-wrap gap-1.5">
-                        {post.csdnSynced ? (
-                            <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
-                                CSDN
-                            </span>
-                        ) : null}
-                        {post.juejinSynced ? (
-                            <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
-                                {t("profile.blogManage.platformJuejin", "掘金")}
-                            </span>
-                        ) : null}
-                        {!post.csdnSynced && !post.juejinSynced ? (
-                            <span className="text-micro text-ink-faint">
-                                {t("contentLibrary.notSynced")}
-                            </span>
-                        ) : null}
-                    </div>
-                ),
+                render: (post) => {
+                    const localSynced = getLocalSyncedPlatforms(post.id);
+                    const wechatSynced = Boolean(
+                        post.wechatMpSynced || post.wechat_mpSynced,
+                    );
+                    const hasAny =
+                        post.csdnSynced ||
+                        post.juejinSynced ||
+                        wechatSynced ||
+                        localSynced.length > 0;
+                    return (
+                        <div className="flex flex-wrap gap-1.5">
+                            {post.csdnSynced ? (
+                                <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
+                                    CSDN
+                                </span>
+                            ) : null}
+                            {post.juejinSynced ? (
+                                <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
+                                    {t("profile.blogManage.platformJuejin", "掘金")}
+                                </span>
+                            ) : null}
+                            {wechatSynced ? (
+                                <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
+                                    {t(
+                                        "profile.platformConnections.platforms.wechat_mp",
+                                    )}
+                                </span>
+                            ) : null}
+                            {localSynced.slice(0, 2).map((platformId) => (
+                                <span
+                                    key={platformId}
+                                    className="rounded-md border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink-secondary"
+                                >
+                                    {t(
+                                        `profile.platformConnections.platforms.${platformId}`,
+                                    )}
+                                </span>
+                            ))}
+                            {localSynced.length > 2 ? (
+                                <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink-muted">
+                                    +{localSynced.length - 2}
+                                </span>
+                            ) : null}
+                            {!hasAny ? (
+                                <span className="text-micro text-ink-faint">
+                                    {t("contentLibrary.notSynced")}
+                                </span>
+                            ) : null}
+                        </div>
+                    );
+                },
             },
             {
                 key: "time",

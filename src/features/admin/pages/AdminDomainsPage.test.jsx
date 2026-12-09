@@ -85,3 +85,18 @@ it("retains the draft after failed save and allows retry",async()=>{
     expect(screen.getByLabelText("Registrar").value).toBe("Keep this");
     expect(screen.getByRole("button",{name:"Save"}).disabled).toBe(false);
 });
+it("batch adds deduplicated domains with shared provider and dates",async()=>{
+    const saveBatch=vi.spyOn(domainService,"saveBatch").mockResolvedValue({created:["inqor.cc.cd","dinqor.cc.cd"],skipped:[],createdCount:2,skippedCount:0});
+    await mount();
+    fireEvent.click(screen.getByRole("button",{name:"Batch add"}));
+    fireEvent.click(screen.getByRole("combobox",{name:"Choose a registrar account"}));
+    fireEvent.click(screen.getByRole("option",{name:"DigitalPlat · owner@example.test"}));
+    fireEvent.change(screen.getByLabelText("Domains (one per line, or separated by commas/spaces)"),{target:{value:"inqor.cc.cd\ndinqor.cc.cd, INQOR.CC.CD"}});
+    fireEvent.change(screen.getByLabelText("Expiry date"),{target:{value:"2027-12-08"}});
+    fireEvent.change(screen.getByLabelText("Renewal opens"),{target:{value:"2027-06-11"}});
+    const form=document.getElementById("domain-batch-form");
+    fireEvent.submit(form);fireEvent.submit(form);
+    await waitFor(()=>expect(saveBatch).toHaveBeenCalledTimes(1));
+    expect(saveBatch.mock.calls[0][0]).toMatchObject({providerId:provider.id,names:["inqor.cc.cd","dinqor.cc.cd"],expiresOn:"2027-12-08",renewalOn:"2027-06-11",recipient:"notify@example.test"});
+    await screen.findByText("Batch add complete: 2 added, 0 skipped.");
+});

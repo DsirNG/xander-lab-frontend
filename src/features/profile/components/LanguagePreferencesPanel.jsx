@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useToast } from "@shared/hooks/useToast";
 import { loadLocale } from "@/locales";
+import { agentConversationService } from "@features/agent";
 import {
     REPLY_LANGUAGES,
     setReplyLanguage,
@@ -23,10 +24,40 @@ export default function LanguagePreferencesPanel() {
     const reduceMotion = useReducedMotion();
     const replyLanguage = useReplyLanguage();
     const [changing, setChanging] = useState(false);
+    const [miniappLoading, setMiniappLoading] = useState(true);
+    const [miniappSaving, setMiniappSaving] = useState(false);
+    const [miniappAdminEnabled, setMiniappAdminEnabled] = useState(true);
+    const [userMiniappChatEnabled, setUserMiniappChatEnabled] = useState(false);
     const toast = useToast();
     const locale = (i18n.resolvedLanguage || i18n.language || "zh").split(
         "-",
     )[0];
+
+    useEffect(() => {
+        let active = true;
+        agentConversationService
+            .getConfig()
+            .then((config) => {
+                if (!active) return;
+                setMiniappAdminEnabled(
+                    config?.miniappChatAdminEnabled !== false,
+                );
+                setUserMiniappChatEnabled(
+                    Boolean(config?.userMiniappChatEnabled),
+                );
+            })
+            .catch(() => {
+                if (!active) return;
+                setMiniappAdminEnabled(false);
+                setUserMiniappChatEnabled(false);
+            })
+            .finally(() => {
+                if (active) setMiniappLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const changeLocale = async (value) => {
         if (changing || locale === value) return;
@@ -40,6 +71,42 @@ export default function LanguagePreferencesPanel() {
             setChanging(false);
         }
     };
+
+    const toggleMiniappChat = async () => {
+        if (miniappLoading || miniappSaving || !miniappAdminEnabled) return;
+        const nextEnabled = !userMiniappChatEnabled;
+        setMiniappSaving(true);
+        try {
+            const config =
+                await agentConversationService.updateConfigPreferences({
+                    miniappChatEnabled: nextEnabled,
+                });
+            const savedAdmin = config?.miniappChatAdminEnabled !== false;
+            const savedUser = Boolean(
+                config?.userMiniappChatEnabled ?? nextEnabled,
+            );
+            setMiniappAdminEnabled(savedAdmin);
+            setUserMiniappChatEnabled(savedUser);
+            toast.success(
+                savedUser
+                    ? t("profile.language.miniappChatEnabledToast")
+                    : t("profile.language.miniappChatDisabledToast"),
+            );
+        } catch (err) {
+            if (err?.response?.status === 403) {
+                setMiniappAdminEnabled(false);
+            }
+            toast.error(
+                err?.response?.data?.message ||
+                    t("profile.language.miniappChatSaveError"),
+            );
+        } finally {
+            setMiniappSaving(false);
+        }
+    };
+
+    const effectiveMiniappEnabled =
+        miniappAdminEnabled && userMiniappChatEnabled;
 
     return (
         <section className="space-y-6">
@@ -140,6 +207,48 @@ export default function LanguagePreferencesPanel() {
                         {t("profile.language.autoHint")}
                     </div>
                 </fieldset>
+
+                <div className="flex items-start justify-between gap-4 border-t border-border-subtle pt-5">
+                    <div className="min-w-0 space-y-1">
+                        <div className="text-body font-semibold text-ink">
+                            {t("profile.language.miniappChatTitle")}
+                        </div>
+                        <div className="text-caption leading-5 text-ink-muted">
+                            {t("profile.language.miniappChatDesc")}
+                        </div>
+                        {!miniappLoading && !miniappAdminEnabled ? (
+                            <div className="text-caption leading-5 text-amber-600 dark:text-amber-400">
+                                {t("profile.language.miniappChatAdminDisabled")}
+                            </div>
+                        ) : null}
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={effectiveMiniappEnabled}
+                        aria-label={t("profile.language.miniappChatTitle")}
+                        disabled={
+                            miniappLoading ||
+                            miniappSaving ||
+                            !miniappAdminEnabled
+                        }
+                        onClick={() => void toggleMiniappChat()}
+                        className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 ${
+                            effectiveMiniappEnabled
+                                ? "border-accent bg-accent"
+                                : "border-border-subtle bg-surface"
+                        }`}
+                    >
+                        <span
+                            aria-hidden="true"
+                            className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                                effectiveMiniappEnabled
+                                    ? "translate-x-5"
+                                    : "translate-x-1"
+                            }`}
+                        />
+                    </button>
+                </div>
             </div>
 
             <div className="rounded-xl border border-border-subtle bg-surface/50 px-4 py-3 text-caption leading-5 text-ink-muted">

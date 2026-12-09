@@ -3,6 +3,7 @@ import {
     Send,
     Save,
     ChevronLeft,
+    CloudUpload,
     Columns2,
     Edit3,
     Eye,
@@ -26,6 +27,7 @@ const PublishHeader = ({
     showDraftStatus,
     onBack,
     onSaveDraft,
+    onOpenSync,
     onToggleSettings,
     onPublish,
 }) => {
@@ -93,6 +95,22 @@ const PublishHeader = ({
             ) : null}
 
             <div className="flex shrink-0 items-center gap-1.5">
+                {onOpenSync ? (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={CloudUpload}
+                        onClick={onOpenSync}
+                        disabled={loading}
+                        title={t("articleSync.multiPlatformSync")}
+                        aria-label={t("articleSync.multiPlatformSync")}
+                        className="rounded-full max-md:w-9 max-md:px-0"
+                    >
+                        <span className="hidden md:inline">
+                            {t("articleSync.multiPlatformSync")}
+                        </span>
+                    </Button>
+                ) : null}
                 <Button
                     variant="ghost"
                     size="sm"

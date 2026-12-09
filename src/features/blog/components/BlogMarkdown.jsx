@@ -6,6 +6,7 @@ import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import CodeBlock from "@shared/ui/data-display/CodeBlock";
 import { HtmlSandboxPreview } from "@features/htmlPreview";
+import remarkSafeInlineHtml from "./remarkSafeInlineHtml";
 
 const normalizeMath = (text) => {
     if (typeof text !== "string") return text;
@@ -168,7 +169,7 @@ const BlogMarkdown = ({ content, className = "" }) => (
         className={`prose prose-sm max-w-none break-words min-w-0 sm:prose-base prose-li:leading-relaxed prose-li:text-ink-secondary prose-strong:text-ink prose-li:my-0.5 prose-pre:m-0 prose-pre:bg-transparent prose-pre:p-0 ${className}`}
     >
         <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkMath]}
+            remarkPlugins={[remarkGfm, remarkMath, remarkSafeInlineHtml]}
             rehypePlugins={[rehypeKatex]}
             components={markdownComponents}
         >

@@ -2,6 +2,10 @@
  * Public capabilities exposed by the blog feature.
  */
 export { default as AgentPreviewPanel } from "./components/agent/AgentPreviewPanel";
+export {
+    default as WechatMpPreview,
+    PreviewStyleSwitch,
+} from "./components/WechatMpPreview";
 export { NotificationProvider } from "./context/NotificationContext";
 import { lazy } from "react";
 export const BlogManagePage = lazy(() => import("./pages/BlogManagePage"));

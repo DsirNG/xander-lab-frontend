@@ -15,6 +15,7 @@ import {
     isDocumentArtifact,
 } from "./fileArtifact";
 import { useAgentImagePreview } from "./AgentImagePreview";
+import { agentConversationService } from "../services/agentConversationService";
 import styles from "./AgentPresentationPanel.module.css";
 
 const PREVIEWABLE = new Set(["html", "htm", "svg", "abc"]);
@@ -89,11 +90,44 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
         }
     };
 
-    const handleDownload = (file) => {
+    const handleDownload = async (file) => {
         setDownloadError(null);
+        const attachmentId =
+            Number.isSafeInteger(Number(file?.attachmentId)) &&
+            Number(file?.attachmentId) > 0
+                ? Number(file.attachmentId)
+                : null;
         const remoteUrl = typeof file.url === "string" ? file.url.trim() : "";
-        if (!remoteUrl && isDocumentArtifact(file, artifact)) {
+        if (!attachmentId && !remoteUrl && isDocumentArtifact(file, artifact)) {
             setDownloadError("blog.agentChat.artifactDocumentUnavailable");
+            return;
+        }
+        const filename = artifactFilename(file, downloadFormat);
+        if (attachmentId) {
+            let objectUrl;
+            let anchor;
+            try {
+                const bytes =
+                    await agentConversationService.readAttachment(attachmentId);
+                objectUrl = URL.createObjectURL(
+                    new Blob([bytes], {
+                        type: file.contentType || "application/octet-stream",
+                    }),
+                );
+                anchor = document.createElement("a");
+                anchor.href = objectUrl;
+                anchor.download = filename;
+                document.body.appendChild(anchor);
+                anchor.click();
+            } catch {
+                setDownloadError("blog.agentChat.artifactDownloadFailed");
+            } finally {
+                anchor?.remove();
+                if (objectUrl) {
+                    const urlToRevoke = objectUrl;
+                    window.setTimeout(() => URL.revokeObjectURL(urlToRevoke), 1000);
+                }
+            }
             return;
         }
         let objectUrl;
@@ -107,7 +141,7 @@ export default function AgentArtifactPreviewPanel({ artifact }) {
             }
             anchor = document.createElement("a");
             anchor.href = remoteUrl || objectUrl;
-            anchor.download = artifactFilename(file, downloadFormat);
+            anchor.download = filename;
             if (remoteUrl) {
                 anchor.target = "_blank";
                 anchor.rel = "noopener noreferrer";

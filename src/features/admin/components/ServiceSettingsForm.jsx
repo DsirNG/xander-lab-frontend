@@ -5,6 +5,7 @@ import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import PasswordInput from "@shared/ui/forms/PasswordInput";
+import Modal from "@shared/ui/overlays/Modal";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import SettingsNavigationGuard from "./SettingsNavigationGuard";
 import { formInputCls } from "@shared/ui/forms/formStyles";
@@ -12,6 +13,7 @@ import { useAdminResource } from "../hooks/useAdminResource";
 import { adminService } from "../services/adminService";
 import { LoadError } from "../components/OperationsUI";
 import DocumentServiceTests from "../components/DocumentServiceTests";
+import CodeSandboxServiceTests from "../components/CodeSandboxServiceTests";
 
 const ignoreDirty = () => {};
 const storageConnectionKeys = ["STORAGE_SERVICE_URL", "STORAGE_SERVICE_TOKEN"];
@@ -26,7 +28,10 @@ export default function ServiceSettingsForm({
     onDirty = ignoreDirty,
 }) {
     const { t } = useTranslation();
-    const settingsOwner = owner === "document-service" ? "agent" : owner;
+    const settingsOwner =
+        owner === "document-service" || owner === "code-sandbox"
+            ? "agent"
+            : owner;
     const params = useMemo(
         () => ({ owner: settingsOwner, section }),
         [settingsOwner, section],
@@ -40,6 +45,13 @@ export default function ServiceSettingsForm({
     const [syncSummary, setSyncSummary] = useState(null);
     const [storageMode, setStorageMode] = useState(null);
     const [sharedMode, setSharedMode] = useState(null);
+    const [revealTarget, setRevealTarget] = useState(null);
+    const [revealPassword, setRevealPassword] = useState("");
+    const [revealedValue, setRevealedValue] = useState(null);
+    const [revealPending, setRevealPending] = useState(false);
+    const [revealError, setRevealError] = useState("");
+    const [revealCopied, setRevealCopied] = useState("");
+    const revealLock = useRef(false);
     const lock = useRef(false),
         lifetime = useRef(null);
     const dirty = Object.keys(values).length > 0 || reset.length > 0;
@@ -129,6 +141,56 @@ export default function ServiceSettingsForm({
         } finally {
             lock.current = false;
             if (!signal.aborted) setSyncing(false);
+        }
+    };
+    const openReveal = (key, label) => {
+        setRevealTarget({ key, label });
+        setRevealPassword("");
+        setRevealedValue(null);
+        setRevealError("");
+        setRevealCopied("");
+    };
+    const closeReveal = () => {
+        if (revealLock.current) return;
+        setRevealTarget(null);
+        setRevealPassword("");
+        setRevealedValue(null);
+        setRevealError("");
+        setRevealCopied("");
+    };
+    const submitReveal = async (event) => {
+        event.preventDefault();
+        if (revealLock.current || !revealTarget || !revealPassword) return;
+        revealLock.current = true;
+        setRevealPending(true);
+        setRevealError("");
+        setRevealCopied("");
+        const signal = lifetime.current.signal;
+        try {
+            const response = await adminService.revealServiceSecret(
+                settingsOwner,
+                { key: revealTarget.key, password: revealPassword },
+                { signal, _silent: true },
+            );
+            if (signal.aborted) return;
+            setRevealedValue(response?.value ?? "");
+            setRevealPassword("");
+        } catch (error) {
+            if (!signal.aborted) {
+                setRevealError(error?.response?.data?.message || t("admin.runtime.revealFailed"));
+            }
+        } finally {
+            revealLock.current = false;
+            if (!signal.aborted) setRevealPending(false);
+        }
+    };
+    const copyRevealed = async () => {
+        if (!revealedValue) return;
+        try {
+            await navigator.clipboard.writeText(revealedValue);
+            setRevealCopied("copied");
+        } catch {
+            setRevealCopied("failed");
         }
     };
     if (!resource.data && resource.loading)
@@ -246,6 +308,11 @@ export default function ServiceSettingsForm({
                     disabled={dirty || pending || resource.loading}
                 />
             )}
+            {owner === "code-sandbox" && (section === "runtime" || section === "all") && (
+                <CodeSandboxServiceTests
+                    disabled={dirty || pending || resource.loading}
+                />
+            )}
             {data.fields.length === 0 && (
                 <p role="status" className="text-caption text-ink-muted">
                     {t("admin.settings.empty")}
@@ -294,11 +361,11 @@ export default function ServiceSettingsForm({
                     .filter(field => !(hasStorageChoice && connectionMode === "shared" && storageConnectionKeys.includes(field.key)))
                     .filter(field => !(sharedGroupMode === "shared" && sharedKeys.includes(field.key)))
                     .filter(field => !["ALIYUN_PNVS_ACCESS_KEY_ID", "ALIYUN_PNVS_ACCESS_KEY_SECRET"].includes(field.key))
-                    .filter((field) =>
-                        owner === "document-service"
-                            ? field.key.startsWith("DOCUMENT_CONVERTER_")
-                            : !field.key.startsWith("DOCUMENT_CONVERTER_"),
-                    )
+                    .filter((field) => {
+                        if (owner === "document-service") return field.key.startsWith("DOCUMENT_CONVERTER_");
+                        if (owner === "code-sandbox") return field.key.startsWith("CODE_SANDBOX_");
+                        return !field.key.startsWith("DOCUMENT_CONVERTER_") && !field.key.startsWith("CODE_SANDBOX_");
+                    })
                     .map((field) => {
                         const value = Object.hasOwn(values, field.key)
                             ? values[field.key]
@@ -367,6 +434,19 @@ export default function ServiceSettingsForm({
                                                 }
                                             >
                                                 {t("admin.runtime.clearSecret")}
+                                            </Button>
+                                        )}
+                                        {field.type === "secret" && field.configured && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="xs"
+                                                disabled={pending}
+                                                onClick={() =>
+                                                    openReveal(field.key, label)
+                                                }
+                                            >
+                                                {t("admin.runtime.revealSecret")}
                                             </Button>
                                         )}
                                         {!(hasStorageChoice && storageConnectionKeys.includes(field.key)) && (field.source === "admin" ||
@@ -539,6 +619,108 @@ export default function ServiceSettingsForm({
                     </span>
                 )}
             </div>
+            <Modal
+                isOpen={Boolean(revealTarget)}
+                onClose={closeReveal}
+                title={t("admin.runtime.revealTitle", {
+                    name: revealTarget?.label || revealTarget?.key || "",
+                })}
+                width="max-w-lg"
+                height={360}
+                hideCloseButton={revealPending}
+                closeOnOutsideClick={!revealPending}
+                footer={
+                    revealedValue === null ? (
+                        <>
+                            <Button
+                                variant="ghost"
+                                disabled={revealPending}
+                                onClick={closeReveal}
+                            >
+                                {t("admin.runtime.revealClose")}
+                            </Button>
+                            <Button
+                                type="button"
+                                loading={revealPending}
+                                disabled={!revealPassword}
+                                onClick={submitReveal}
+                            >
+                                {t("admin.runtime.revealSubmit")}
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button variant="outline" onClick={copyRevealed}>
+                                {t(
+                                    revealCopied === "copied"
+                                        ? "admin.runtime.revealCopied"
+                                        : "admin.runtime.revealCopy",
+                                )}
+                            </Button>
+                            <Button onClick={closeReveal}>
+                                {t("admin.runtime.revealClose")}
+                            </Button>
+                        </>
+                    )
+                }
+            >
+                {revealTarget && (
+                    <div className="space-y-4">
+                        <div className="text-caption text-ink-muted">
+                            {t("admin.runtime.revealHint")}
+                        </div>
+                        <div className="break-all font-mono text-micro text-ink-faint">
+                            {revealTarget.key}
+                        </div>
+                        {revealedValue === null ? (
+                            <FormField
+                                label={t("admin.runtime.revealPassword")}
+                                htmlFor="reveal-admin-password"
+                            >
+                                <PasswordInput
+                                    id="reveal-admin-password"
+                                    autoComplete="current-password"
+                                    value={revealPassword}
+                                    disabled={revealPending}
+                                    placeholder={t(
+                                        "admin.runtime.revealPasswordPlaceholder",
+                                    )}
+                                    onChange={(event) => {
+                                        setRevealPassword(event.target.value);
+                                        setRevealError("");
+                                    }}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                            void submitReveal(event);
+                                        }
+                                    }}
+                                />
+                            </FormField>
+                        ) : (
+                            <FormField
+                                label={t("admin.runtime.revealValue")}
+                                htmlFor="revealed-secret-value"
+                            >
+                                <PasswordInput
+                                    id="revealed-secret-value"
+                                    readOnly
+                                    value={revealedValue}
+                                />
+                            </FormField>
+                        )}
+                        {revealError && (
+                            <div role="alert" className="text-body text-danger-fg">
+                                {revealError}
+                            </div>
+                        )}
+                        {revealCopied === "failed" && (
+                            <div role="alert" className="text-caption text-danger-fg">
+                                {t("admin.runtime.revealCopyFailed")}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </Modal>
         </form>
     );
 }

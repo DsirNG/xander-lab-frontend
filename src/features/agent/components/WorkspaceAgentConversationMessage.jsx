@@ -4,7 +4,7 @@ import { useAgentImagePreview } from "./AgentImagePreview";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
 import { AgentThoughtCard } from "./AgentConversationMessage";
-import { cleanImageMarkdown } from "./imageResult";
+import { formatImageReplyContent } from "./imageResult";
 
 const formatMessageTime = (value) => {
     if (!value) return null;
@@ -150,7 +150,7 @@ const WorkspaceAgentConversationMessage = ({
                 ) : isStreaming ? (
                     content ? (
                         <AgentMarkdown
-                            content={cleanImageMarkdown(content, imageUrls)}
+                            content={formatImageReplyContent(content, imageUrls)}
                             isStreaming
                         />
                     ) : (
@@ -172,7 +172,7 @@ const WorkspaceAgentConversationMessage = ({
                     )
                 ) : (
                     <AgentMarkdown
-                        content={cleanImageMarkdown(content, imageUrls)}
+                        content={formatImageReplyContent(content, imageUrls)}
                     />
                 )}
                 {role === "assistant" && children ? (

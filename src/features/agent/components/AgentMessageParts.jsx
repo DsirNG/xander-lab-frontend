@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
     Ban,
@@ -187,6 +188,6 @@ export const QuizMessage = ({ message, onSubmit, disabled, answered, submission 
 
 /** 交付卡消息：正文是 JSON，解析失败就不渲染，绝不把裸 JSON 糊在对话里。 */
 export const ArtifactMessage = ({ message }) => {
-    const payload = parseArtifactPayload(message);
+    const payload = useMemo(() => parseArtifactPayload(message), [message]);
     return payload ? <ArtifactCard payload={payload} /> : null;
 };

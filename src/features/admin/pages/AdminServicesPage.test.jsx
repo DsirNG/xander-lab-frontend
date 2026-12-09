@@ -407,3 +407,181 @@ it("switches config groups to all managed settings and triggers cluster config b
         await screen.findByText("Cluster managed configuration initialized and synced (gateway v2, shared v3)"),
     ).toBeInTheDocument();
 });
+
+it("renders categorized infrastructure status for servers, databases, redis, and services", async () => {
+    vi.spyOn(adminService, "getServiceTopology").mockResolvedValue({
+        ...mockTopology,
+        infrastructure: {
+            servers: [
+                {
+                    id: "cloudflare:primary",
+                    kind: "cloudflare_primary",
+                    provider: "cloudflare",
+                    host: null,
+                    transport: "service_binding",
+                    regions: ["aws:ap-southeast-1"],
+                    status: "ready",
+                    serviceCount: 2,
+                    readyServiceCount: 2,
+                    avgLatencyMs: 6.2,
+                    services: [
+                        { name: "gateway", workerName: "dinqor-gateway", kind: "gateway", status: "ready", latencyMs: 0 },
+                        { name: "core", workerName: "dinqor-core", kind: "worker", status: "ready", latencyMs: 12.4 },
+                    ],
+                    databases: [
+                        { id: "db:core", name: "dinqor-core", engine: "Cloudflare D1", ownerService: "core", status: "ok", appliedMigrations: 12 },
+                    ],
+                    hostMetrics: null,
+                },
+                {
+                    id: "server:storage.example.com",
+                    kind: "external_server",
+                    provider: "external_server",
+                    host: "storage.example.com",
+                    transport: "https",
+                    regions: [],
+                    status: "ready",
+                    serviceCount: 1,
+                    readyServiceCount: 1,
+                    avgLatencyMs: 25.0,
+                    services: [
+                        { name: "storage", workerName: "dinqor-storage", kind: "external", status: "ready", latencyMs: 25.0 },
+                    ],
+                    databases: [
+                        { id: "db:storage", name: "SQLite", engine: "SQLite", ownerService: "storage", status: "ok", appliedMigrations: null },
+                    ],
+                    hostMetrics: {
+                        cpuPercent: 18.5,
+                        cpuCores: 4,
+                        load1m: 0.45,
+                        memoryUsedMb: 2048,
+                        memoryTotalMb: 8192,
+                        memoryPercent: 25.0,
+                        diskUsedGb: 20.5,
+                        diskTotalGb: 50.0,
+                        diskPercent: 41.0,
+                    },
+                },
+                {
+                    id: "cloudflare:cf2.workers.dev",
+                    kind: "cloudflare_account",
+                    provider: "cloudflare",
+                    host: "cf2.workers.dev",
+                    transport: "https",
+                    regions: ["aws:ap-east-1"],
+                    status: "ready",
+                    serviceCount: 1,
+                    readyServiceCount: 1,
+                    avgLatencyMs: 18.5,
+                    services: [
+                        { name: "agent", workerName: "dinqor-agent", kind: "worker", status: "ready", latencyMs: 18.5 },
+                    ],
+                    databases: [
+                        { id: "db:agent", name: "dinqor-agent", engine: "Cloudflare D1", ownerService: "agent", status: "ok", appliedMigrations: 15 },
+                    ],
+                    hostMetrics: null,
+                },
+            ],
+            databases: [
+                {
+                    id: "db:agent",
+                    name: "dinqor-agent",
+                    engine: "Cloudflare D1",
+                    ownerService: "agent",
+                    status: "ok",
+                    appliedMigrations: 15,
+                    latencyMs: 12.4,
+                },
+            ],
+            redis: [
+                {
+                    id: "redis:core",
+                    ownerService: "core",
+                    provider: "upstash",
+                    endpointHost: "possible-firefly-217229.upstash.io",
+                    status: "ready",
+                    latencyMs: 14.2,
+                    checkedAt: "2026-12-08T07:00:00.000Z",
+                    usage: ["rate_limit", "qr_login"],
+                },
+            ],
+        },
+    });
+    vi.spyOn(adminService, "getServiceTraffic").mockResolvedValue(mockTraffic);
+    vi.spyOn(adminService, "getCloudflareAccounts").mockResolvedValue({
+        accounts: [
+            {
+                id: "cf-acct-1",
+                label: "主后端账号",
+                accountId: "3086807b8bb5fdee012fac510cee9302",
+                accountName: "dinqor",
+                accountEmail: "dsirng101@gmail.com",
+                planTier: "free",
+                status: "ready",
+                hasToken: true,
+                lastSyncedAt: "2026-12-08T08:00:00.000Z",
+                lastError: null,
+                snapshot: {
+                    syncedAt: "2026-12-08T08:00:00.000Z",
+                    accountId: "3086807b8bb5fdee012fac510cee9302",
+                    accountName: "dinqor",
+                    workers: [{ name: "dinqor-gateway", modifiedOn: null }],
+                    pages: [],
+                    d1Databases: [
+                        {
+                            id: "db-1",
+                            name: "dinqor-core",
+                            fileSizeBytes: 2432696,
+                            numTables: 20,
+                            readQueriesToday: 25660,
+                            writeQueriesToday: 1200,
+                            rowsReadToday: 964000,
+                            rowsWrittenToday: 23010,
+                        },
+                    ],
+                    quota: {
+                        dateUtc: "2026-12-08",
+                        workersRequestsToday: 18500,
+                        workersRequestsLimit: 100000,
+                        workersErrorsToday: 2,
+                        d1RowsReadToday: 964000,
+                        d1RowsReadLimit: 5000000,
+                        d1RowsWrittenToday: 23010,
+                        d1RowsWrittenLimit: 100000,
+                        d1StorageBytes: 2432696,
+                        d1StorageLimitBytes: 524288000,
+                    },
+                    warnings: [],
+                },
+            },
+        ],
+    });
+
+    await mount("zh", "/admin/services?view=infrastructure");
+
+    expect(
+        await screen.findByText("Cloudflare 主账号集群"),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("主后端账号")).toBeInTheDocument();
+    expect(screen.getByText("Workers 今日请求")).toBeInTheDocument();
+    expect(screen.getByText("D1 今日读行数")).toBeInTheDocument();
+    expect(
+        screen.getByText("Cloudflare 账号（cf2.workers.dev）"),
+    ).toBeInTheDocument();
+    expect(
+        screen.getByText("possible-firefly-217229.upstash.io"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Upstash Redis")).toBeInTheDocument();
+    expect(screen.getByText("Cloudflare D1")).toBeInTheDocument();
+    expect(screen.getAllByText("dinqor-core").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("宿主机资源")).toBeInTheDocument();
+    expect(screen.getByText("18.5%")).toBeInTheDocument();
+    expect(screen.getByText("4 核 · 负载 0.45")).toBeInTheDocument();
+
+    fireEvent.click(
+        screen.getByRole("button", { name: "接入 Cloudflare 账号" }),
+    );
+    expect(
+        await screen.findByText("接入 Cloudflare 账号（只读）"),
+    ).toBeInTheDocument();
+});
