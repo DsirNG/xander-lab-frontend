@@ -66,7 +66,7 @@ const getMonogram = (issuer, accountName) => {
     return first.toUpperCase();
 };
 
-const WorkspaceAuthenticatorPage = () => {
+const WorkspaceAuthenticatorPage = ({ embedded = false }) => {
     const { t } = useTranslation();
     const toast = useToast();
 
@@ -287,7 +287,7 @@ const WorkspaceAuthenticatorPage = () => {
     if (initialLoading) {
         return (
             <LoadingSpinner
-                fullScreen
+                fullScreen={!embedded}
                 text={t("authenticator.loading")}
             />
         );
@@ -297,11 +297,23 @@ const WorkspaceAuthenticatorPage = () => {
     const ringCircumference = 2 * Math.PI * ringRadius;
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
+        <div
+            className={
+                embedded
+                    ? "flex w-full flex-col"
+                    : "mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12"
+            }
+        >
             <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
                 <div className="min-w-0">
                     <div className="flex items-center gap-2.5">
-                        <div className="text-display font-semibold tracking-tight text-ink">
+                        <div
+                            className={
+                                embedded
+                                    ? "text-title font-semibold tracking-tight text-ink"
+                                    : "text-display font-semibold tracking-tight text-ink"
+                            }
+                        >
                             {t("authenticator.title")}
                         </div>
                         <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
@@ -390,7 +402,13 @@ const WorkspaceAuthenticatorPage = () => {
                 </div>
             ) : null}
 
-            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+            <div
+                className={
+                    embedded
+                        ? "min-h-0"
+                        : "flex-1 min-h-0 overflow-y-auto pr-0.5"
+                }
+            >
                 {filteredItems.length === 0 ? (
                     <div className="flex min-h-72 flex-col items-center justify-center rounded-panel border border-border bg-surface px-6 py-12 text-center">
                         <div className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-surface-elevated text-ink-secondary shadow-subtle">

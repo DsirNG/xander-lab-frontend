@@ -12,6 +12,7 @@ import {
     Receipt,
     Share2,
     Shield,
+    ShieldCheck,
     SlidersHorizontal,
     Sun,
     SunMoon,
@@ -27,6 +28,7 @@ import {
     LanguagePreferencesPanel,
 } from "@features/profile";
 import { PlatformConnectionsPanel } from "@features/platformIntegrations";
+import { WorkspaceAuthenticatorPage } from "@features/authenticator";
 import {
     MiniSubscriptionPanel,
     MiniOrdersPanel,
@@ -42,6 +44,7 @@ const TABS = [
     { id: "subscription", icon: CreditCard },
     { id: "orders", icon: Receipt },
     { id: "security", icon: Shield },
+    { id: "authenticator", icon: ShieldCheck },
     { id: "mcp", icon: Plug },
     { id: "platforms", icon: Share2 },
 ];
@@ -246,6 +249,13 @@ const ProfileModal = ({
         }
         if (activeTab === "account") return <AccountInfoPanel />;
         if (activeTab === "security") return <PasswordSettingsPanel />;
+        if (activeTab === "authenticator") {
+            return (
+                <Suspense fallback={<PageSkeleton variant="cards" compact />}>
+                    <WorkspaceAuthenticatorPage embedded />
+                </Suspense>
+            );
+        }
         if (activeTab === "mcp") return <McpAuthorizationPanel />;
         if (activeTab === "platforms") {
             return (

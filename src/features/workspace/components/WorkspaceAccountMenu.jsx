@@ -10,6 +10,7 @@ import {
     Crown,
     Loader2,
     LogOut,
+    PenLine,
     Receipt,
     Settings2,
 } from "lucide-react";
@@ -130,6 +131,12 @@ const WorkspaceAccountMenu = ({
             : "bottom-full left-0 mb-2 origin-bottom-left";
 
     const menuActions = [
+        {
+            id: "creator",
+            icon: PenLine,
+            label: t("workspace.creatorCenter"),
+            onSelect: () => navigate("/creator"),
+        },
         {
             id: "subscription",
             icon: CreditCard,

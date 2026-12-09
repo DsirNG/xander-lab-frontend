@@ -21,6 +21,9 @@ const AlipayReturnPage = React.lazy(
 const WorkspaceLayout = React.lazy(
     () => import("@features/workspace/WorkspaceLayout"),
 );
+const CreatorCenterPage = React.lazy(
+    () => import("@features/workspace/pages/CreatorCenterPage"),
+);
 const WorkspaceAgentChat = React.lazy(
     () => import("@features/agent/pages/WorkspaceAgentChat"),
 );
@@ -125,6 +128,14 @@ export const appRoutes = [
                     element: (
                         <LazyPage variant="auth">
                             <LegalDocumentPage kind="terms" />
+                        </LazyPage>
+                    ),
+                },
+                {
+                    path: "/creator",
+                    element: (
+                        <LazyPage variant="workspace">
+                            <CreatorCenterPage />
                         </LazyPage>
                     ),
                 },

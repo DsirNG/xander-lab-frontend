@@ -235,6 +235,21 @@ const WorkspaceLayoutInner = () => {
     }, [hasMcpOAuthRequest]);
 
     useEffect(() => {
+        if (activeView === "authenticator") {
+            setSettingsTab("authenticator");
+            setSettingsOpen(true);
+            setSearchParams(
+                (current) => {
+                    const next = new URLSearchParams(current);
+                    next.delete("view");
+                    return next;
+                },
+                { replace: true },
+            );
+        }
+    }, [activeView, setSearchParams]);
+
+    useEffect(() => {
         const controller = new AbortController();
         getAgentConfig({ signal: controller.signal })
             .then((config) => {

@@ -2229,6 +2229,10 @@ export default {
         subtitle:
             "Central hub for your automation and creation tools: scheduled posts, image-to-3D, studio, blog management and scheduled emails.",
         settings: "Personal settings",
+        creatorCenter: "Creator Center",
+        creatorSubtitle: "Manage your articles, publishing plans, and drafts in one place",
+        creatorNav: "Creator Center navigation",
+        backToChat: "Back to chat",
         backHome: "Back to home",
         points: "Points",
         userMenu: "User menu",
@@ -2481,6 +2485,7 @@ export default {
             subscription: "Subscription & payment",
             account: "Account",
             security: "Security",
+            authenticator: "Authenticator",
             notifications: "Notifications",
             blogManage: "Blog management",
             emailReminders: "Scheduled Email",

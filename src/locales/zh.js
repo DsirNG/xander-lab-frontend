@@ -2177,6 +2177,10 @@ export default {
         subtitle:
             "集中管理你的自动化与创作工具：定时发文、图生3d、工作室、博客管理与定时邮箱。",
         settings: "个人设置",
+        creatorCenter: "创作中心",
+        creatorSubtitle: "统一管理你的文章草稿、发布计划与多平台创作",
+        creatorNav: "创作中心导航",
+        backToChat: "返回对话",
         backHome: "返回首页",
         points: "积分",
         userMenu: "用户菜单",
@@ -2426,6 +2430,7 @@ export default {
             subscription: "订阅与支付",
             account: "账户信息",
             security: "安全设置",
+            authenticator: "验证器",
             notifications: "通知设置",
             blogManage: "博客管理",
             emailReminders: "定时邮箱",

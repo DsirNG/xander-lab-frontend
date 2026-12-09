@@ -2,11 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-    Brain,
-    CalendarClock,
-    Library,
     Blocks,
-    FileText,
     History,
     Image,
     Loader2,
@@ -15,7 +11,6 @@ import {
     PinOff,
     Plus,
     Search,
-    ShieldCheck,
     X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -256,45 +251,9 @@ const WorkspaceSidebar = ({
         ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
         : "border border-transparent font-medium text-ink-secondary hover:text-ink";
 
-    const primaryItems = [
-        {
-            view: "articles",
-            icon: Library,
-            label: t("contentLibrary.articles"),
-        },
-        {
-            view: "plans",
-            icon: CalendarClock,
-            label: t("contentLibrary.plans"),
-        },
-        ...(chatEnabled
-            ? [
-                  {
-                      view: "writing",
-                      icon: PenLine,
-                      label: t("workspace.agent.nav.writing"),
-                  },
-                  {
-                      view: "documents",
-                      icon: FileText,
-                      label: t("workspace.agent.nav.documents"),
-                  },
-                  {
-                      view: "memory",
-                      icon: Brain,
-                      label: t("workspace.agent.nav.memory"),
-                  },
-              ]
-            : []),
-    ];
     const utilityItems = [
         { view: "images", icon: Image, label: t("workspace.menu.images") },
         { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
-        {
-            view: "authenticator",
-            icon: ShieldCheck,
-            label: t("workspace.menu.authenticator"),
-        },
     ];
 
     const { pinnedSessions, recentSessions, hasRunningSession } = useMemo(() => {
@@ -531,11 +490,6 @@ const WorkspaceSidebar = ({
                         aria-label={t("workspace.agent.tools")}
                         className="flex shrink-0 items-center gap-0.5"
                     >
-                        {primaryItems.map(renderIslandNavItem)}
-                        <span
-                            className="mx-1 h-4 w-px shrink-0 bg-border"
-                            aria-hidden="true"
-                        />
                         {utilityItems.map(renderIslandNavItem)}
                     </nav>
                 </div>
@@ -641,7 +595,7 @@ const WorkspaceSidebar = ({
                     className="mt-2 flex gap-1 overflow-x-auto pb-0.5"
                     aria-label={t("workspace.agent.workspaceNav")}
                 >
-                    {[...primaryItems, ...utilityItems].map(
+                    {utilityItems.map(
                         ({ view, icon: Icon, label }) => {
                             const active =
                                 view === "chat"

@@ -25,6 +25,10 @@ vi.mock("@features/platformIntegrations", () => ({
     PlatformConnectionsPanel: () => <div>PlatformsPanelStub</div>,
 }));
 
+vi.mock("@features/authenticator", () => ({
+    WorkspaceAuthenticatorPage: () => <div>AuthenticatorPanelStub</div>,
+}));
+
 vi.mock("@features/account", () => ({
     MiniSubscriptionPanel: () => <div>SubscriptionPanelStub</div>,
     MiniOrdersPanel: () => <div>OrdersPanelStub</div>,

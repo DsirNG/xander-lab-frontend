@@ -73,13 +73,13 @@ describe("WorkspaceSidebar selection", () => {
     });
 
     it("uses the same selection style and clears chat selection for workspace views", () => {
-        renderSidebar({ activeConversationId: "chat-1", activeView: "articles" });
+        renderSidebar({ activeConversationId: "chat-1", activeView: "images" });
 
         const workspaceNav = within(
             screen.getByRole("navigation", { name: "工具" }),
         );
         const selectedView = workspaceNav.getByRole("button", {
-            name: "文章",
+            name: "图片",
         });
         const conversation = screen.getByText("当前对话").closest(".group");
 
@@ -101,11 +101,11 @@ describe("WorkspaceSidebar selection", () => {
         expect(conversation).not.toHaveClass("bg-surface-muted");
     });
 
-    it("hides chat entrypoints, history, search, and chat-coupled tabs when chatEnabled is false", () => {
+    it("hides chat entrypoints, history, and search when chatEnabled is false", () => {
         const onNewConversation = vi.fn();
         const onSelectView = vi.fn();
         renderSidebar({
-            activeView: "articles",
+            activeView: "plugins",
             chatEnabled: false,
             onNewConversation,
             onSelectView,
@@ -118,8 +118,10 @@ describe("WorkspaceSidebar selection", () => {
         const workspaceNav = within(
             screen.getByRole("navigation", { name: "工具" }),
         );
-        expect(workspaceNav.getByRole("button", { name: "文章" })).toBeInTheDocument();
-        expect(workspaceNav.getByRole("button", { name: "发布计划" })).toBeInTheDocument();
+        expect(workspaceNav.getByRole("button", { name: "图片" })).toBeInTheDocument();
+        expect(workspaceNav.getByRole("button", { name: "插件" })).toBeInTheDocument();
+        expect(workspaceNav.queryByRole("button", { name: "文章" })).not.toBeInTheDocument();
+        expect(workspaceNav.queryByRole("button", { name: "发布计划" })).not.toBeInTheDocument();
         expect(workspaceNav.queryByRole("button", { name: "创作" })).not.toBeInTheDocument();
         expect(workspaceNav.queryByRole("button", { name: "文档" })).not.toBeInTheDocument();
         expect(workspaceNav.queryByRole("button", { name: "记忆" })).not.toBeInTheDocument();
