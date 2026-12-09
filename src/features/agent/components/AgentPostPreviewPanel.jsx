@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import { ExternalLink, X } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import {
+    BlogMarkdown,
     getArticleDraft,
     PreviewStyleSwitch,
     WechatMpPreview,
 } from "@features/blog";
-import AgentMarkdown from "./AgentMarkdown";
 import { useAgentImagePreview } from "./AgentImagePreview";
 import styles from "./AgentPresentationPanel.module.css";
 
@@ -173,7 +173,7 @@ export default function AgentPostPreviewPanel({ post }) {
                             ) : null}
                         </div>
                         <div className="min-w-0">
-                            <AgentMarkdown content={data.content || ""} />
+                            <BlogMarkdown content={data.content || ""} />
                         </div>
                     </article>
                 )}

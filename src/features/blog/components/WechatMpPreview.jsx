@@ -149,12 +149,12 @@ const WechatMpPreview = ({
                     aria-level={3}
                     style={{
                         margin: "20px 0 10px",
-                        paddingLeft: "9px",
-                        borderLeft: "3px solid #2563eb",
+                        paddingLeft: "10px",
+                        borderLeft: "3px solid #71717a",
                         fontSize: "15.5px",
                         lineHeight: 1.5,
                         fontWeight: 600,
-                        color: "#0f172a",
+                        color: "#18181b",
                     }}
                 >
                     {children}
@@ -168,12 +168,12 @@ const WechatMpPreview = ({
                     aria-level={4}
                     style={{
                         margin: "20px 0 10px",
-                        paddingLeft: "9px",
-                        borderLeft: "3px solid #2563eb",
+                        paddingLeft: "10px",
+                        borderLeft: "3px solid #71717a",
                         fontSize: "15.5px",
                         lineHeight: 1.5,
                         fontWeight: 600,
-                        color: "#0f172a",
+                        color: "#18181b",
                     }}
                 >
                     {children}
@@ -187,12 +187,12 @@ const WechatMpPreview = ({
                     aria-level={5}
                     style={{
                         margin: "20px 0 10px",
-                        paddingLeft: "9px",
-                        borderLeft: "3px solid #2563eb",
+                        paddingLeft: "10px",
+                        borderLeft: "3px solid #71717a",
                         fontSize: "15.5px",
                         lineHeight: 1.5,
                         fontWeight: 600,
-                        color: "#0f172a",
+                        color: "#18181b",
                     }}
                 >
                     {children}
@@ -206,12 +206,12 @@ const WechatMpPreview = ({
                     aria-level={6}
                     style={{
                         margin: "20px 0 10px",
-                        paddingLeft: "9px",
-                        borderLeft: "3px solid #2563eb",
+                        paddingLeft: "10px",
+                        borderLeft: "3px solid #71717a",
                         fontSize: "15.5px",
                         lineHeight: 1.5,
                         fontWeight: 600,
-                        color: "#0f172a",
+                        color: "#18181b",
                     }}
                 >
                     {children}
@@ -240,10 +240,8 @@ const WechatMpPreview = ({
             return (
                 <strong
                     style={{
-                        color: "#0f172a",
+                        color: "#18181b",
                         fontWeight: 700,
-                        borderBottom: "2px solid #93c5fd",
-                        paddingBottom: "1px",
                         ...style,
                     }}
                 >
@@ -257,13 +255,11 @@ const WechatMpPreview = ({
                     className="[&>div:last-child]:!mb-0"
                     style={{
                         margin: "20px 0",
-                        padding: "14px 16px",
-                        background: "#f8fafc",
-                        borderLeft: "4px solid #2563eb",
-                        borderRadius: "8px",
-                        color: "#334155",
+                        padding: "4px 0 4px 14px",
+                        borderLeft: "3px solid #a1a1aa",
+                        color: "#52525b",
                         fontSize: "14.5px",
-                        lineHeight: 1.8,
+                        lineHeight: 1.85,
                         ...style,
                     }}
                 >
@@ -275,13 +271,11 @@ const WechatMpPreview = ({
             return (
                 <section style={{ margin: "20px 0", overflowX: "auto" }}>
                     <table
-                        className="[&_tbody_tr:nth-child(even)_td]:bg-[#f8fafc] [&_tbody_tr:nth-child(odd)_td]:bg-white"
                         style={{
                             width: "100%",
                             borderCollapse: "collapse",
-                            fontSize: "13.5px",
+                            fontSize: "14px",
                             lineHeight: 1.65,
-                            border: "1px solid #e2e8f0",
                         }}
                     >
                         {children}
@@ -294,10 +288,9 @@ const WechatMpPreview = ({
                 <th
                     style={{
                         padding: "10px 12px",
-                        background: "#f1f5f9",
-                        color: "#0f172a",
+                        color: "#18181b",
                         fontWeight: 600,
-                        border: "1px solid #e2e8f0",
+                        borderBottom: "1.5px solid #d4d4d8",
                         textAlign: style?.textAlign || "left",
                     }}
                 >
@@ -309,9 +302,9 @@ const WechatMpPreview = ({
             return (
                 <td
                     style={{
-                        padding: "9px 12px",
-                        border: "1px solid #e2e8f0",
-                        color: "#334155",
+                        padding: "10px 12px",
+                        borderBottom: "1px solid #e4e4e7",
+                        color: "#3f3f46",
                         verticalAlign: "top",
                         textAlign: style?.textAlign || "left",
                     }}
@@ -626,37 +619,42 @@ const WechatMpPreview = ({
                     {meta.references.length > 0 ? (
                         <section
                             style={{
-                                marginTop: "26px",
-                                padding: "14px 16px",
-                                background: "#f8fafc",
-                                borderRadius: "8px",
-                                border: "1px solid #e2e8f0",
+                                marginTop: "28px",
+                                paddingTop: "14px",
+                                borderTop: "1px solid #e4e4e7",
                             }}
                         >
                             <div
                                 style={{
                                     margin: "0 0 8px",
-                                    fontSize: "13.5px",
+                                    fontSize: "13px",
                                     fontWeight: 600,
-                                    color: "#475569",
+                                    color: "#71717a",
                                 }}
                             >
                                 {t("blog.wechatPreview.references")}
                             </div>
-                            {meta.references.map((item, i) => (
-                                <div
-                                    key={item.href}
-                                    style={{
-                                        margin: "4px 0",
-                                        fontSize: "12px",
-                                        lineHeight: 1.6,
-                                        color: "#64748b",
-                                        wordBreak: "break-all",
-                                    }}
-                                >
-                                    [{i + 1}] {item.label}: {item.href}
-                                </div>
-                            ))}
+                            {meta.references.map((item, i) => {
+                                const trimmedLabel = String(item.label || "").trim();
+                                const showLabel =
+                                    trimmedLabel &&
+                                    trimmedLabel !== item.href &&
+                                    !/^[¹²³⁴⁵⁶⁷⁸⁹⁰\d[\]()]+$/.test(trimmedLabel);
+                                return (
+                                    <div
+                                        key={item.href}
+                                        style={{
+                                            margin: "4px 0",
+                                            fontSize: "12px",
+                                            lineHeight: 1.65,
+                                            color: "#71717a",
+                                            wordBreak: "break-all",
+                                        }}
+                                    >
+                                        [{i + 1}] {showLabel ? `${trimmedLabel}: ${item.href}` : item.href}
+                                    </div>
+                                );
+                            })}
                         </section>
                     ) : null}
                 </div>

@@ -2,6 +2,7 @@
  * Public capabilities exposed by the blog feature.
  */
 export { default as AgentPreviewPanel } from "./components/agent/AgentPreviewPanel";
+export { default as BlogMarkdown } from "./components/BlogMarkdown";
 export {
     default as WechatMpPreview,
     PreviewStyleSwitch,
