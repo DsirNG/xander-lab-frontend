@@ -13,7 +13,7 @@ import {
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Brain, FileText, PanelRightOpen } from "lucide-react";
+import { ArrowDown, Brain, FileText, PanelRightOpen } from "lucide-react";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { workspaceOutputs } from "../utils/workspaceOutputs";
 import { restoreResultMessages } from "../components/resultCardModel";
@@ -99,6 +99,20 @@ const WorkspaceAgentChatContent = () => {
     const chatScrollRef = useRef(null);
     const stickToBottomRef = useRef(true);
     const routeConversationRef = useRef(conversationId);
+    const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+
+    const handleScrollPositionChange = useCallback((nearBottom) => {
+        setShowScrollToBottom((prev) => (prev === !nearBottom ? prev : !nearBottom));
+    }, []);
+
+    const handleScrollToBottom = useCallback(() => {
+        stickToBottomRef.current = true;
+        setShowScrollToBottom(false);
+        chatEndRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "end",
+        });
+    }, []);
 
     const {
         conversation,
@@ -273,6 +287,11 @@ const WorkspaceAgentChatContent = () => {
     const liveImageUrls = useMemo(() => imageUrlsFromSteps(steps), [steps]);
 
     useEffect(() => {
+        stickToBottomRef.current = true;
+        setShowScrollToBottom(false);
+    }, [conversationId]);
+
+    useEffect(() => {
         if (stickToBottomRef.current)
             chatEndRef.current?.scrollIntoView({
                 behavior: "auto",
@@ -286,6 +305,7 @@ const WorkspaceAgentChatContent = () => {
                 text.trim() || t("blog.agentChat.analyzeAttachments");
             if (!trimmed && selectedAttachments.length === 0) return;
             stickToBottomRef.current = true;
+            setShowScrollToBottom(false);
             setTimeout(() => {
                 chatEndRef.current?.scrollIntoView({
                     behavior: "auto",
@@ -632,6 +652,7 @@ const WorkspaceAgentChatContent = () => {
                             chatScrollRef={chatScrollRef}
                             stickToBottomRef={stickToBottomRef}
                             chatEndRef={chatEndRef}
+                            onScrollPositionChange={handleScrollPositionChange}
                             loading={pageLoading}
                             creating={creating}
                             running={isActive}
@@ -670,7 +691,18 @@ const WorkspaceAgentChatContent = () => {
                         />
 
                         {/* Bottom Input Bar for Active Chat */}
-                        <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
+                        <div className="relative shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
+                            {showScrollToBottom ? (
+                                <button
+                                    type="button"
+                                    onClick={handleScrollToBottom}
+                                    aria-label={t("blog.agentChat.scrollToBottom")}
+                                    title={t("blog.agentChat.scrollToBottom")}
+                                    className="absolute -top-9 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-canvas/95 text-ink-secondary shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-95"
+                                >
+                                    <ArrowDown className="h-4 w-4" />
+                                </button>
+                            ) : null}
                             <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
                                     input={input}

@@ -49,6 +49,7 @@ const AgentConversationTimeline = memo(
         chatScrollRef,
         stickToBottomRef,
         chatEndRef,
+        onScrollPositionChange,
         loading,
         creating,
         running,
@@ -91,11 +92,13 @@ const AgentConversationTimeline = memo(
             ref={chatScrollRef}
             onScroll={(event) => {
                 const element = event.currentTarget;
-                stickToBottomRef.current =
+                const nearBottom =
                     element.scrollHeight -
                         element.scrollTop -
                         element.clientHeight <
                     96;
+                stickToBottomRef.current = nearBottom;
+                onScrollPositionChange?.(nearBottom);
             }}
             className={scrollClassName}
         >

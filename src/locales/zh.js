@@ -1381,6 +1381,7 @@ export default {
             failed: "本轮执行失败",
             failureReply: "抱歉，这次未能完成：{{message}}",
             multiTurnHint: "DinQor 也会犯错，请注意甄别。",
+            scrollToBottom: "回到底部",
             planTitle: "任务计划",
             planPending: "待办",
             planInProgress: "进行中",

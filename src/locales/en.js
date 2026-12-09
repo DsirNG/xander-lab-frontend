@@ -1400,6 +1400,7 @@ export default {
             failureReply: "Sorry, I couldn't complete that: {{message}}",
             multiTurnHint:
                 "Keep asking; the agent will pick the right tools by itself.",
+            scrollToBottom: "Scroll to bottom",
             planTitle: "Task plan",
             planPending: "Pending",
             planInProgress: "In progress",
