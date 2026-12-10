@@ -52,6 +52,13 @@ const PROVIDERS = {
         console: "https://console.cloud.google.com/apis/credentials",
         extra: "jsOrigin",
     },
+    notion: {
+        id: "notion",
+        idKey: KEYS.notionId,
+        secretKey: KEYS.notionSecret,
+        console: "https://www.notion.so/my-integrations",
+        extra: null,
+    },
 };
 
 const OFFICIAL_PUBLIC_PLUGINS = [
@@ -65,7 +72,12 @@ const OFFICIAL_PUBLIC_PLUGINS = [
         provider: "google",
     },
     { key: "linear", category: "development", mode: "coming_soon" },
-    { key: "notion", category: "productivity", mode: "coming_soon" },
+    {
+        key: "notion",
+        category: "productivity",
+        mode: "oauth",
+        provider: "notion",
+    },
     {
         key: "google_drive",
         category: "productivity",
@@ -831,25 +843,32 @@ export default function AdminPluginsPage() {
                                             "adminPlugins.register.needBase",
                                         )}
                                     />
-                                    <CopyRow
-                                        label={t(
-                                            activeProvider.extra === "homepage"
-                                                ? "adminPlugins.register.homepage"
-                                                : "adminPlugins.register.jsOrigin",
-                                        )}
-                                        value={frontendOrigin}
-                                        disabled={!frontendOrigin}
-                                        onCopy={copy}
-                                        copyLabel={t("common.copy")}
-                                        emptyHint={t(
-                                            "adminPlugins.register.needFrontend",
-                                        )}
-                                    />
+                                    {activeProvider.extra ? (
+                                        <CopyRow
+                                            label={t(
+                                                activeProvider.extra === "homepage"
+                                                    ? "adminPlugins.register.homepage"
+                                                    : "adminPlugins.register.jsOrigin",
+                                            )}
+                                            value={frontendOrigin}
+                                            disabled={!frontendOrigin}
+                                            onCopy={copy}
+                                            copyLabel={t("common.copy")}
+                                            emptyHint={t(
+                                                "adminPlugins.register.needFrontend",
+                                            )}
+                                        />
+                                    ) : null}
                                 </div>
 
                                 {activeProvider.id === "google" ? (
                                     <p className="text-micro text-ink-muted">
                                         {t("adminPlugins.google.testUsers")}
+                                    </p>
+                                ) : null}
+                                {activeProvider.id === "notion" ? (
+                                    <p className="text-micro text-ink-muted">
+                                        {t("adminPlugins.notion.note")}
                                     </p>
                                 ) : null}
                             </form>

@@ -10,10 +10,16 @@ export const KEYS = {
     githubSecret: "GITHUB_OAUTH_CLIENT_SECRET",
     googleId: "GOOGLE_OAUTH_CLIENT_ID",
     googleSecret: "GOOGLE_OAUTH_CLIENT_SECRET",
+    notionId: "NOTION_OAUTH_CLIENT_ID",
+    notionSecret: "NOTION_OAUTH_CLIENT_SECRET",
 };
 
 export const URL_KEYS = [KEYS.apiBase, KEYS.frontend];
-export const SECRET_KEYS = [KEYS.githubSecret, KEYS.googleSecret];
+export const SECRET_KEYS = [
+    KEYS.githubSecret,
+    KEYS.googleSecret,
+    KEYS.notionSecret,
+];
 export const ALL_KEYS = Object.values(KEYS);
 
 /** Trim and drop trailing slashes. */
@@ -43,6 +49,8 @@ export function isValidOrigin(raw) {
 export function buildCallbackUrl(base, provider) {
     const origin = normalizeOrigin(base);
     if (!origin || !isValidOrigin(origin)) return "";
+    // Notion's public OAuth connection registers a dedicated path; GitHub/Google use the shared auth path.
+    if (provider === "notion") return `${origin}/api/oauth/notion/callback`;
     return `${origin}/api/auth/${provider}/callback`;
 }
 

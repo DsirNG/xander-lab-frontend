@@ -5127,8 +5127,8 @@ export default {
     },
     adminPlugins: {
         title: "插件管理",
-        subtitle: "配置插件库中第三方授权插件（GitHub、Gmail）的接入信息",
-        intro: "用户只有在对应服务商的授权应用配置完成后才能安装 GitHub / Gmail 插件；未配置时这些插件在插件库中显示为“即将上线”。",
+        subtitle: "配置插件库中第三方授权插件（GitHub、Gmail、Notion）的接入信息",
+        intro: "用户只有在对应服务商的授权应用配置完成后才能安装 GitHub / Gmail / Notion 插件；未配置时这些插件在插件库中显示为“即将上线”。",
         site: {
             title: "站点地址",
             hint: "服务商授权回调和授权完成后的跳转都依赖这两个地址，需为不带路径的 https 站点地址。",
@@ -5162,6 +5162,12 @@ export default {
             desc: "用于 Gmail 插件的授权登录（后续的云端硬盘、日历也将复用）",
             console: "打开 Google Cloud 凭据页",
             testUsers: "提示：OAuth 同意屏幕处于“测试”状态时，需把使用者的 Google 账号加入测试用户（gmail.readonly 属于受限权限）。",
+        },
+        notion: {
+            title: "Notion",
+            desc: "用于 Notion 插件的授权（只读检索页面与数据库）",
+            console: "打开 Notion 集成管理",
+            note: "在 Notion 集成页创建公开连接后，把上方回调地址原样填入“重定向 URI”。Notion 不使用 scope 与 PKCE，可访问的能力由用户在授权页勾选。",
         },
         unlocks: "将开通的插件：{{plugins}}",
         clientId: "Client ID",

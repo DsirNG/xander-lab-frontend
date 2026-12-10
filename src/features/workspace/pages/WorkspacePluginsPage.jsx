@@ -67,11 +67,12 @@ const MEMORY_KIND_I18N = {
 
 const getPluginRows = (skills, servers, memories) => [
     ...skills.map((skill) => ({
-        id: `skill:${skill.id ?? skill.skillKey}`,
+        id: `skill:${skill.id > 0 ? skill.id : skill.skillKey}`,
         rawId: skill.id,
         name: skill.name || skill.skillKey,
         key: skill.skillKey,
         description: skill.description || "",
+        source: skill.source,
         type: "skill",
         icon: Blocks,
     })),
@@ -749,7 +750,7 @@ const WorkspacePluginsPage = () => {
                                     plugin.type === "skill"
                                         ? skills.find(
                                               (item) =>
-                                                  `skill:${item.id ?? item.skillKey}` ===
+                                                  `skill:${item.id > 0 ? item.id : item.skillKey}` ===
                                                   plugin.id,
                                           )
                                         : null;
@@ -808,6 +809,14 @@ const WorkspacePluginsPage = () => {
                                                                 "workspace.pluginsPage.skill",
                                                             )}
                                                 </span>
+                                                {plugin.type === "skill" &&
+                                                skill?.source === "BUILTIN" ? (
+                                                    <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-micro font-medium text-brand-fg">
+                                                        {t(
+                                                            "workspace.pluginsPage.builtin",
+                                                        )}
+                                                    </span>
+                                                ) : null}
                                                 {plugin.type === "mcp" ? (
                                                     <span
                                                         className={`rounded-md px-1.5 py-0.5 text-micro font-medium ${server?.enabled === false ? "bg-surface-muted text-ink-faint" : "bg-success-soft text-success-fg"}`}
@@ -945,7 +954,8 @@ const WorkspacePluginsPage = () => {
                                                     )}
                                                 />
                                             </div>
-                                        ) : skill?.id ? (
+                                        ) : skill?.id > 0 &&
+                                          skill.source !== "BUILTIN" ? (
                                             <div className="flex shrink-0 items-center gap-1">
                                                 <Check
                                                     className="h-4 w-4 shrink-0 text-ink-faint"

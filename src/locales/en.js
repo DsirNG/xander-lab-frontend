@@ -5242,8 +5242,8 @@ export default {
     },
     adminPlugins: {
         title: "Plugin management",
-        subtitle: "Configure sign-in for third-party OAuth plugins in the plugin gallery (GitHub, Gmail)",
-        intro: "Users can install the GitHub / Gmail plugins only after the provider app is configured; until then these plugins show as \"Coming soon\" in the gallery.",
+        subtitle: "Configure sign-in for third-party OAuth plugins in the plugin gallery (GitHub, Gmail, Notion)",
+        intro: "Users can install the GitHub / Gmail / Notion plugins only after the provider app is configured; until then these plugins show as \"Coming soon\" in the gallery.",
         site: {
             title: "Site addresses",
             hint: "Provider callbacks and the redirect after authorization depend on these two addresses. Use https origins without a path.",
@@ -5277,6 +5277,12 @@ export default {
             desc: "Sign-in for the Gmail plugin (future Drive and Calendar plugins will reuse it)",
             console: "Open Google Cloud credentials",
             testUsers: "Note: while the OAuth consent screen is in Testing mode, add each user's Google account as a test user (gmail.readonly is a restricted scope).",
+        },
+        notion: {
+            title: "Notion",
+            desc: "Sign-in for the Notion plugin (read-only page and database search)",
+            console: "Open Notion integrations",
+            note: "Create a public connection in Notion, then paste the callback URL above into \"Redirect URI\" exactly. Notion uses no scopes or PKCE; the user picks the granted capabilities on the consent screen.",
         },
         unlocks: "Unlocks plugins: {{plugins}}",
         clientId: "Client ID",

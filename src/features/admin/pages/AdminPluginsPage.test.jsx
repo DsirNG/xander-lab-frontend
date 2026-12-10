@@ -148,6 +148,46 @@ it("derives the callback URL live in the edit drawer and normalises trailing sla
     expect(google().getByText("https://dinqor.cn")).toBeInTheDocument();
 });
 
+it("derives the Notion callback URL on its dedicated OAuth path", async () => {
+    vi.spyOn(adminService, "getServiceSettings").mockResolvedValue(settings());
+    await mount();
+    await screen.findByTestId("status-github");
+    openPluginEdit("notion");
+    const drawer = within(screen.getByTestId("provider-notion"));
+    expect(
+        drawer.getByText("https://api.dinqor.cn/api/oauth/notion/callback"),
+    ).toBeInTheDocument();
+    // Notion registers only a redirect URI, so no homepage / JS-origin row is shown.
+    expect(drawer.getAllByRole("button", { name: en.common.copy })).toHaveLength(
+        1,
+    );
+});
+
+it("saves the Notion client id and secret under their own keys", async () => {
+    vi.spyOn(adminService, "getServiceSettings").mockResolvedValue(settings());
+    const save = vi
+        .spyOn(adminService, "saveServiceSettings")
+        .mockResolvedValue({});
+    await mount();
+    await screen.findByTestId("status-github");
+    openPluginEdit("notion");
+    const drawer = within(screen.getByTestId("provider-notion"));
+    fireEvent.change(drawer.getByLabelText(t.clientId), {
+        target: { value: "notion-id" },
+    });
+    fireEvent.change(drawer.getByLabelText(t.clientSecret), {
+        target: { value: "notion-secret" },
+    });
+    fireEvent.click(
+        screen.getAllByRole("button", { name: en.common.save }).at(-1),
+    );
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][2].values).toEqual({
+        NOTION_OAUTH_CLIENT_ID: "notion-id",
+        NOTION_OAUTH_CLIENT_SECRET: "notion-secret",
+    });
+});
+
 it("rejects origins with a path and blocks saving", async () => {
     vi.spyOn(adminService, "getServiceSettings").mockResolvedValue(settings());
     await mount();
