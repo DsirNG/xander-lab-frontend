@@ -45,6 +45,23 @@ export const blogService = {
     getMyBlogById: (id, config) =>
         get(`${BASE}/posts/mine/${id}`, undefined, config),
 
+    /**
+     * 平台账号下的文章列表（不限于本站同步过去的）
+     * GET /api/blog/posts/mine?platform=csdn|juejin&kind=published|draft&cursor=&size=
+     * postId 非空表示这篇文章是本站同步过去的。
+     */
+    getPlatformArticles: (
+        { platform, kind, cursor, size = 20 } = {},
+        config,
+    ) => {
+        const params = Object.fromEntries(
+            Object.entries({ platform, kind, cursor, size }).filter(
+                ([, v]) => v !== "" && v !== undefined && v !== null,
+            ),
+        );
+        return get(`${BASE}/posts/mine`, params, config);
+    },
+
     /** POST /api/blog/posts/{id}/sync/csdn */
     syncToCsdn: (id, config) =>
         post(`${BASE}/posts/${id}/sync/csdn`, undefined, config),

@@ -1,0 +1,77 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import PlatformArticleList from "./PlatformArticleList";
+
+const t = (key) => key;
+
+const base = {
+    t,
+    platform: "juejin",
+    loading: false,
+    loadingMore: false,
+    error: false,
+    hasMore: false,
+    onRefresh: vi.fn(),
+    onLoadMore: vi.fn(),
+    onOpenPost: vi.fn(),
+    onUnsync: vi.fn(),
+};
+
+const records = [
+    {
+        externalId: "9001",
+        title: "Platform only",
+        url: "https://juejin.cn/post/9001",
+        kind: "published",
+        status: "已发布",
+        publishedAt: "2026-12-10T00:00:00.000Z",
+        postId: null,
+    },
+    {
+        externalId: "9002",
+        title: "Synced from site",
+        url: "https://juejin.cn/post/9002",
+        kind: "draft",
+        status: "草稿",
+        publishedAt: "2026-12-10T00:00:00.000Z",
+        postId: 17,
+    },
+];
+
+describe("platform article list", () => {
+    it("links every article but only offers site actions for synced ones", () => {
+        render(<PlatformArticleList {...base} records={records} />);
+        expect(
+            screen.getAllByRole("link", { name: /articleSync.viewOnPlatform/ }),
+        ).toHaveLength(2);
+        // 只有本站同步过去的文章才有「本站同步」标识、站内入口与取消同步。
+        expect(screen.getAllByText("articleSync.syncedFromSite")).toHaveLength(1);
+        expect(screen.getAllByText("articleSync.openLocalPost")).toHaveLength(1);
+        expect(
+            screen.getAllByRole("button", { name: "articleSync.unsync" }),
+        ).toHaveLength(1);
+
+        fireEvent.click(screen.getByText("articleSync.openLocalPost"));
+        expect(base.onOpenPost).toHaveBeenCalledWith(17);
+        fireEvent.click(
+            screen.getByRole("button", { name: "articleSync.unsync" }),
+        );
+        expect(base.onUnsync).toHaveBeenCalledWith(records[1]);
+    });
+
+    it("renders the platform status instead of the derived kind label", () => {
+        render(<PlatformArticleList {...base} records={records} />);
+        expect(screen.getByText("已发布")).toBeInTheDocument();
+        expect(screen.getByText("草稿")).toBeInTheDocument();
+    });
+
+    it("keeps an unlinked article without a jump affordance", () => {
+        render(
+            <PlatformArticleList
+                {...base}
+                records={[{ ...records[0], url: null }]}
+            />,
+        );
+        expect(screen.queryAllByRole("link")).toHaveLength(0);
+    });
+});

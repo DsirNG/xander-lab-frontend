@@ -12,10 +12,35 @@ vi.mock("@shared/hooks/useToast", () => ({
 }));
 vi.mock("../services/blogService", () => ({
     BLOG_STATUS: { DRAFT: 0, PUBLISHED: 1 },
-    blogService: { getMyBlogs: vi.fn() },
+    blogService: {
+        getMyBlogs: vi.fn(),
+        getPlatformArticles: vi.fn(),
+        unsyncFrom: vi.fn(),
+    },
 }));
 vi.mock("./manage/ArticleSyncModal", () => ({ default: ({ post }) => <div>Sync:{post.id}</div> }));
 vi.mock("./manage/BlogPreviewModal", () => ({ default: () => null }));
+vi.mock("./PlatformArticleList", () => ({
+    default: ({ records, onOpenPost, onUnsync }) => (
+        <div>
+            {records.map((record) => (
+                <div key={record.externalId}>
+                    {record.title}
+                    {record.postId ? (
+                        <>
+                            <button onClick={() => onOpenPost(record.postId)}>
+                                open
+                            </button>
+                            <button onClick={() => onUnsync(record)}>
+                                unsync
+                            </button>
+                        </>
+                    ) : null}
+                </div>
+            ))}
+        </div>
+    ),
+}));
 vi.mock("./BlogManageTable", () => ({
     default: ({ posts, onEdit, onSync, onPageChange }) => (
         <div>
@@ -44,6 +69,31 @@ beforeEach(() => {
         records: [{ id: 17, title: "Saved article" }],
         total: 21,
     });
+    blogService.getPlatformArticles.mockResolvedValue({
+        records: [
+            {
+                externalId: "9001",
+                title: "Platform only",
+                url: "https://juejin.cn/post/9001",
+                kind: "published",
+                status: "已发布",
+                publishedAt: "2026-12-10T00:00:00.000Z",
+                postId: null,
+            },
+            {
+                externalId: "9002",
+                title: "Synced from site",
+                url: "https://juejin.cn/post/9002",
+                kind: "published",
+                status: "已发布",
+                publishedAt: "2026-12-10T00:00:00.000Z",
+                postId: 17,
+            },
+        ],
+        cursor: null,
+        hasMore: false,
+    });
+    blogService.unsyncFrom.mockResolvedValue({});
 });
 
 describe("article library", () => {
@@ -76,5 +126,28 @@ describe("article library", () => {
         expect(screen.getByText("Sync:17")).toBeInTheDocument();
         fireEvent.click(screen.getByText("edit"));
         expect(screen.getByText("?tab=publish&id=17")).toBeInTheDocument();
+    });
+    it("switches to a platform account and marks the articles synced from this site", async () => {
+        mount();
+        await screen.findByText("Saved article");
+        fireEvent.click(screen.getByRole("button", { name: "CSDN" }));
+        await screen.findByText("Platform only");
+        expect(blogService.getPlatformArticles).toHaveBeenCalledWith({
+            platform: "csdn",
+            kind: undefined,
+            cursor: "",
+            size: 20,
+        });
+        // 非本站同步的文章没有站内入口，本站同步的才给「打开」与「取消同步」。
+        expect(screen.getAllByText("open")).toHaveLength(1);
+        fireEvent.click(screen.getByText("open"));
+        expect(screen.getByText("?tab=publish&id=17")).toBeInTheDocument();
+        fireEvent.click(screen.getByText("unsync"));
+        fireEvent.click(
+            screen.getByRole("button", { name: "articleSync.unsync" }),
+        );
+        await waitFor(() =>
+            expect(blogService.unsyncFrom).toHaveBeenCalledWith(17, "csdn"),
+        );
     });
 });

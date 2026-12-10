@@ -11,6 +11,7 @@ import ArticleSyncModal from "./manage/ArticleSyncModal";
 import Button from "@shared/ui/primitives/Button";
 import BlogPreviewModal from "./manage/BlogPreviewModal";
 import BlogManageTable from "./BlogManageTable";
+import PlatformArticleList from "./PlatformArticleList";
 import {
     CollectionViewControls,
     readStoredPreference,
@@ -19,9 +20,22 @@ import {
 
 const DEFAULT_PAGE_SIZE = 10;
 const INFINITE_PAGE_SIZE = 12;
+const PLATFORM_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 const VIEW_MODE_KEY = "dinqor.articles.viewMode";
 const LOAD_MODE_KEY = "dinqor.articles.loadMode";
+
+// 本站之外的来源直接读平台账号，包含不是本站同步过去的文章。
+const SOURCES = [
+    { id: "local", labelKey: "articleSync.sourceLocal" },
+    { id: "csdn", label: "CSDN" },
+    { id: "juejin", labelKey: "profile.platformConnections.platforms.juejin" },
+];
+
+const PLATFORM_KINDS = [
+    { id: "published", labelKey: "articleSync.kindPublished" },
+    { id: "draft", labelKey: "articleSync.kindDraft" },
+];
 
 const FILTERS = [
     { id: "all", status: undefined, key: "contentLibrary.all" },
@@ -72,6 +86,16 @@ const BlogManagePanel = () => {
     const [confirmAction, setConfirmAction] = useState(null);
     const [syncPost, setSyncPost] = useState(null);
     const [previewPostId, setPreviewPostId] = useState(null);
+    const [source, setSource] = useState("local");
+    const [platformKind, setPlatformKind] = useState("published");
+    const [platform, setPlatform] = useState({
+        records: [],
+        loading: false,
+        loadingMore: false,
+        error: false,
+        cursor: null,
+        hasMore: false,
+    });
 
     const abortRef = useRef(null);
     const requestSeq = useRef(0);
@@ -152,6 +176,62 @@ const BlogManagePanel = () => {
         [effectivePageSize, effectiveStatus, loadMode, page, search],
     );
 
+    const loadPlatformArticles = useCallback(
+        async ({ append = false } = {}) => {
+            if (source === "local") return;
+            setPlatform((current) => ({
+                ...current,
+                loading: !append,
+                loadingMore: append,
+                error: false,
+            }));
+            try {
+                const result = await blogService.getPlatformArticles({
+                    platform: source,
+                    kind: source === "juejin" ? platformKind : undefined,
+                    cursor: append ? platform.cursor : "",
+                    size: PLATFORM_PAGE_SIZE,
+                });
+                const incoming = Array.isArray(result?.records)
+                    ? result.records
+                    : [];
+                setPlatform((current) => ({
+                    records: append
+                        ? [...current.records, ...incoming]
+                        : incoming,
+                    loading: false,
+                    loadingMore: false,
+                    error: false,
+                    cursor: result?.cursor ?? null,
+                    hasMore: Boolean(result?.hasMore),
+                }));
+            } catch {
+                setPlatform((current) => ({
+                    ...current,
+                    loading: false,
+                    loadingMore: false,
+                    error: true,
+                }));
+            }
+        },
+        [platform.cursor, platformKind, source],
+    );
+
+    useEffect(() => {
+        if (source === "local") return;
+        setPlatform({
+            records: [],
+            loading: true,
+            loadingMore: false,
+            error: false,
+            cursor: null,
+            hasMore: false,
+        });
+        loadPlatformArticles();
+        // 只跟着来源与分类切换重新拉取，翻页由按钮触发。
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [source, platformKind]);
+
     const hasMore = loadMode === "infinite" && posts.length < total;
     const handleLoadMore = useCallback(() => {
         if (loading || loadingMore || !hasMore) return;
@@ -159,12 +239,16 @@ const BlogManagePanel = () => {
     }, [hasMore, loading, loadingMore]);
 
     const handleRefresh = useCallback(() => {
+        if (source !== "local") {
+            loadPlatformArticles();
+            return;
+        }
         if (loadMode === "infinite" && page !== 1) {
             setPage(1);
             return;
         }
         loadPosts();
-    }, [loadMode, loadPosts, page]);
+    }, [loadMode, loadPlatformArticles, loadPosts, page, source]);
 
     useEffect(() => {
         loadPosts();
@@ -179,13 +263,18 @@ const BlogManagePanel = () => {
         return () => clearTimeout(timer);
     }, [searchInput]);
 
+    const refreshCurrent = useCallback(() => {
+        if (source === "local") return loadPosts({ showLoading: false });
+        return loadPlatformArticles();
+    }, [loadPlatformArticles, loadPosts, source]);
+
     const runAction = async (key, action, successKey) => {
         setActionKey(key);
         try {
             await action();
             toast.success(t(successKey));
             setConfirmAction(null);
-            await loadPosts({ showLoading: false });
+            await refreshCurrent();
         } catch {
             return;
         } finally {
@@ -229,48 +318,87 @@ const BlogManagePanel = () => {
                 <div className="flex flex-wrap items-center gap-2.5">
                     <SegmentedTabs
                         mode="group"
-                        layoutId="blog-manage-status-tabs"
-                        ariaLabel={t("profile.blogManage.statusLabel")}
-                        value={statusFilter}
-                        onChange={(nextId) => {
-                            setStatusFilter(nextId);
-                            setPage(1);
-                        }}
-                        items={FILTERS.map((filter) => ({
-                            value: filter.id,
-                            label: t(filter.key),
+                        layoutId="blog-manage-source-tabs"
+                        ariaLabel={t("articleSync.sourceLabel")}
+                        value={source}
+                        onChange={setSource}
+                        items={SOURCES.map((item) => ({
+                            value: item.id,
+                            label: item.label ?? t(item.labelKey),
                         }))}
                     />
-                    <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
-                        {t("contentLibrary.total", { count: total })}
-                    </span>
+                    {source === "local" ? (
+                        <>
+                            <SegmentedTabs
+                                mode="group"
+                                layoutId="blog-manage-status-tabs"
+                                ariaLabel={t(
+                                    "profile.blogManage.statusLabel",
+                                )}
+                                value={statusFilter}
+                                onChange={(nextId) => {
+                                    setStatusFilter(nextId);
+                                    setPage(1);
+                                }}
+                                items={FILTERS.map((filter) => ({
+                                    value: filter.id,
+                                    label: t(filter.key),
+                                }))}
+                            />
+                            <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                                {t("contentLibrary.total", { count: total })}
+                            </span>
+                        </>
+                    ) : source === "juejin" ? (
+                        <SegmentedTabs
+                            mode="group"
+                            layoutId="blog-manage-platform-kind-tabs"
+                            ariaLabel={t("profile.blogManage.statusLabel")}
+                            value={platformKind}
+                            onChange={setPlatformKind}
+                            items={PLATFORM_KINDS.map((item) => ({
+                                value: item.id,
+                                label: t(item.labelKey),
+                            }))}
+                        />
+                    ) : (
+                        <span className="text-micro font-medium text-ink-faint">
+                            {t("articleSync.sourcePlatformHint")}
+                        </span>
+                    )}
                 </div>
 
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                    <div className="relative min-w-0 flex-1 sm:w-52">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
-                        <input
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder={t(
-                                "blogManage.searchPlaceholder",
-                                "搜索文章标题、内容或标签",
-                            )}
-                            className={`${formInputSmCls} rounded-full pl-8`}
-                        />
-                    </div>
-                    <CollectionViewControls
-                        viewMode={viewMode}
-                        onViewModeChange={handleViewModeChange}
-                        loadMode={loadMode}
-                        onLoadModeChange={handleLoadModeChange}
-                        t={t}
-                    />
+                    {source === "local" ? (
+                        <>
+                            <div className="relative min-w-0 flex-1 sm:w-52">
+                                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+                                <input
+                                    value={searchInput}
+                                    onChange={(e) =>
+                                        setSearchInput(e.target.value)
+                                    }
+                                    placeholder={t(
+                                        "blogManage.searchPlaceholder",
+                                        "搜索文章标题、内容或标签",
+                                    )}
+                                    className={`${formInputSmCls} rounded-full pl-8`}
+                                />
+                            </div>
+                            <CollectionViewControls
+                                viewMode={viewMode}
+                                onViewModeChange={handleViewModeChange}
+                                loadMode={loadMode}
+                                onLoadModeChange={handleLoadModeChange}
+                                t={t}
+                            />
+                        </>
+                    ) : null}
                     <Button
                         variant="ghost"
                         size="sm"
                         icon={RefreshCw}
-                        loading={loading}
+                        loading={source === "local" ? loading : platform.loading}
                         onClick={handleRefresh}
                         aria-label={t("contentLibrary.refresh")}
                         className="rounded-full"
@@ -289,39 +417,68 @@ const BlogManagePanel = () => {
 
             {/* Single-layer Elevated Table / Grid Surface */}
             <div className="flex min-h-0 flex-1 flex-col">
-                <BlogManageTable
-                    t={t}
-                    posts={posts}
-                    loading={loading}
-                    loadingMore={loadingMore}
-                    hasMore={hasMore}
-                    onLoadMore={handleLoadMore}
-                    loadError={loadError}
-                    loadPosts={handleRefresh}
-                    page={page}
-                    pageSize={pageSize}
-                    total={total}
-                    onPageChange={setPage}
-                    onPageSizeChange={(size) => {
-                        setPageSize(size);
-                        setPage(1);
-                    }}
-                    viewMode={viewMode}
-                    loadMode={loadMode}
-                    onPreview={(post) => setPreviewPostId(post.id)}
-                    onEdit={(post) =>
-                        navigate(`/creator?tab=publish&id=${post.id}`)
-                    }
-                    onStatusChange={handleStatus}
-                    onSync={setSyncPost}
-                    busy={Boolean(actionKey)}
-                    onDelete={(post) =>
-                        setConfirmAction({ type: "trash", post })
-                    }
-                    onUnsync={(post, platform) =>
-                        setConfirmAction({ type: "unsync", post, platform })
-                    }
-                />
+                {source === "local" ? (
+                    <BlogManageTable
+                        t={t}
+                        posts={posts}
+                        loading={loading}
+                        loadingMore={loadingMore}
+                        hasMore={hasMore}
+                        onLoadMore={handleLoadMore}
+                        loadError={loadError}
+                        loadPosts={handleRefresh}
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => {
+                            setPageSize(size);
+                            setPage(1);
+                        }}
+                        viewMode={viewMode}
+                        loadMode={loadMode}
+                        onPreview={(post) => setPreviewPostId(post.id)}
+                        onEdit={(post) =>
+                            navigate(`/creator?tab=publish&id=${post.id}`)
+                        }
+                        onStatusChange={handleStatus}
+                        onSync={setSyncPost}
+                        busy={Boolean(actionKey)}
+                        onDelete={(post) =>
+                            setConfirmAction({ type: "trash", post })
+                        }
+                        onUnsync={(post, platform) =>
+                            setConfirmAction({ type: "unsync", post, platform })
+                        }
+                    />
+                ) : (
+                    <PlatformArticleList
+                        t={t}
+                        platform={source}
+                        records={platform.records}
+                        loading={platform.loading}
+                        loadingMore={platform.loadingMore}
+                        error={platform.error}
+                        hasMore={platform.hasMore}
+                        onLoadMore={() =>
+                            loadPlatformArticles({ append: true })
+                        }
+                        onRefresh={() => loadPlatformArticles()}
+                        onOpenPost={(postId) =>
+                            navigate(`/creator?tab=publish&id=${postId}`)
+                        }
+                        onUnsync={(record) =>
+                            setConfirmAction({
+                                type: "unsync",
+                                post: {
+                                    id: record.postId,
+                                    title: record.title,
+                                },
+                                platform: source,
+                            })
+                        }
+                    />
+                )}
             </div>
 
             <ConfirmModal
