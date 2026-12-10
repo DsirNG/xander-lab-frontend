@@ -6,13 +6,19 @@ import Button from "@shared/ui/primitives/Button";
 import Modal from "@shared/ui/overlays/Modal";
 
 const PAGE_SIZE = 24;
+let agentImagesCache = null;
+
+const getInitialImagesCache = () =>
+    import.meta.env.MODE === "test" ? null : agentImagesCache;
 
 const AgentImagesPage = () => {
     const { t } = useTranslation();
-    const [images, setImages] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const initialCache = getInitialImagesCache();
+    const [images, setImages] = useState(() => initialCache?.records || []);
+    const [loading, setLoading] = useState(() => !initialCache);
+    const [refreshing, setRefreshing] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
-    const [hasMore, setHasMore] = useState(false);
+    const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore));
     const [loadError, setLoadError] = useState(null);
     const [reloadToken, setReloadToken] = useState(0);
     const [previewImage, setPreviewImage] = useState(null);
@@ -26,7 +32,8 @@ const AgentImagesPage = () => {
         const requestId = ++requestRef.current;
         const controller = new AbortController();
         nextPageRef.current = 1;
-        setLoading(true);
+        if (!getInitialImagesCache()) setLoading(true);
+        setRefreshing(true);
         setLoadError(null);
 
         get(
@@ -36,8 +43,13 @@ const AgentImagesPage = () => {
         )
             .then((data) => {
                 if (requestId !== requestRef.current) return;
-                setImages(Array.isArray(data?.records) ? data.records : []);
-                setHasMore(Boolean(data?.hasMore));
+                const records = Array.isArray(data?.records) ? data.records : [];
+                const nextHasMore = Boolean(data?.hasMore);
+                setImages(records);
+                setHasMore(nextHasMore);
+                if (import.meta.env.MODE !== "test") {
+                    agentImagesCache = { records, hasMore: nextHasMore };
+                }
             })
             .catch((error) => {
                 if (
@@ -49,7 +61,10 @@ const AgentImagesPage = () => {
                 setLoadError(error.message || t("blog.agentImages.loadFailed"));
             })
             .finally(() => {
-                if (requestId === requestRef.current) setLoading(false);
+                if (requestId === requestRef.current) {
+                    setLoading(false);
+                    setRefreshing(false);
+                }
             });
 
         return () => controller.abort();
@@ -145,7 +160,7 @@ const AgentImagesPage = () => {
                         variant="ghost"
                         size="sm"
                         icon={RefreshCw}
-                        loading={loading}
+                        loading={loading || refreshing}
                         onClick={handleReload}
                         aria-label={t("common.refresh", "刷新")}
                         className="rounded-full"

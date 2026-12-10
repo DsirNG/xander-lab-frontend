@@ -2,11 +2,9 @@ import {
     Suspense,
     useCallback,
     useEffect,
-    useLayoutEffect,
     useMemo,
     useState,
 } from "react";
-import { flushSync } from "react-dom";
 import {
     Outlet,
     useLocation,
@@ -14,10 +12,18 @@ import {
     useParams,
     useSearchParams,
 } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { useTranslation } from "react-i18next";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
-import { agentPluginService, getAgentConfig, useAgentConversation, AgentImagesPage } from "@features/agent";
+import {
+    agentPluginService,
+    getCachedAgentConfig,
+    getPluginName,
+    getPluginText,
+    prefetchAgentConfig,
+    useAgentConversation,
+    AgentImagesPage,
+} from "@features/agent";
 import {
     BlogManagePage,
     BlogPlansPage,
@@ -25,40 +31,20 @@ import {
     BlogPublishPage,
 } from "@features/blog";
 import { WorkspaceAuthenticatorPage } from "@features/authenticator";
+import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceShell from "./components/WorkspaceShell";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
 import WorkspacePluginsPage from "./pages/WorkspacePluginsPage";
-
-const THEME_STORAGE_KEY = "dinqor.workspace.theme";
-const ACCENT_STORAGE_KEY = "dinqor.workspace.accent";
-const VALID_ACCENTS = ["mono", "blue", "emerald", "violet", "amber", "rose"];
-const readThemePreference = () => {
-    try {
-        const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-        return ["light", "dark", "system"].includes(stored) ? stored : "system";
-    } catch {
-        return "system";
-    }
-};
-const readAccentPreference = () => {
-    try {
-        const stored = window.localStorage.getItem(ACCENT_STORAGE_KEY);
-        return VALID_ACCENTS.includes(stored) ? stored : "mono";
-    } catch {
-        return "mono";
-    }
-};
+import { useWorkspaceTheme } from "./hooks/useWorkspaceTheme";
 
 const WorkspaceLayoutInner = () => {
+    const { t } = useTranslation();
     const { userInfo } = useAuthSession();
     const navigate = useNavigate();
     const location = useLocation();
     const toast = useToast();
-    const reduceMotion = useReducedMotion();
-    const skipMotion =
-        Boolean(reduceMotion) || import.meta.env.MODE === "test";
     const { conversationId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
     const requestedView = searchParams.get("view");
@@ -77,17 +63,28 @@ const WorkspaceLayoutInner = () => {
         : null;
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [settingsTab, setSettingsTab] = useState("account");
-    const [themeMode, setThemeMode] = useState(readThemePreference);
-    const [accentColor, setAccentColor] = useState(readAccentPreference);
-    const [systemPrefersDark, setSystemPrefersDark] = useState(
-        () =>
-            window.matchMedia?.("(prefers-color-scheme: dark)").matches ??
-            false,
-    );
+    const {
+        themeMode,
+        resolvedTheme,
+        accentColor,
+        handleThemeModeChange,
+        handleAccentColorChange,
+    } = useWorkspaceTheme();
+    const [catalogPlugins, setCatalogPlugins] = useState([]);
     const [skills, setSkills] = useState([]);
     const [mcpServers, setMcpServers] = useState([]);
-    const [chatEnabled, setChatEnabled] = useState(false);
-    const [chatConfigLoading, setChatConfigLoading] = useState(true);
+    const initialAgentConfig = getCachedAgentConfig();
+    const [chatEnabled, setChatEnabled] = useState(() =>
+        initialAgentConfig
+            ? Boolean(
+                  initialAgentConfig.webChatEnabled ??
+                      initialAgentConfig.chatEnabled,
+              )
+            : false,
+    );
+    const [chatConfigLoading, setChatConfigLoading] = useState(
+        () => initialAgentConfig === null,
+    );
     const isChatOnlyView =
         activeView === null ||
         ["writing", "documents", "memory"].includes(activeView);
@@ -95,132 +92,6 @@ const WorkspaceLayoutInner = () => {
         conversationId,
         enabled: chatEnabled,
     });
-    const resolvedTheme =
-        themeMode === "system"
-            ? systemPrefersDark
-                ? "dark"
-                : "light"
-            : themeMode;
-
-    useEffect(() => {
-        try {
-            window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
-        } catch {
-            // Keep the current selection for this session if storage is unavailable.
-        }
-    }, [themeMode]);
-
-    useEffect(() => {
-        try {
-            window.localStorage.setItem(ACCENT_STORAGE_KEY, accentColor);
-        } catch {
-            // Keep the current selection for this session if storage is unavailable.
-        }
-    }, [accentColor]);
-
-    useEffect(() => {
-        const media = window.matchMedia?.("(prefers-color-scheme: dark)");
-        if (!media) return undefined;
-        const updateSystemTheme = () => setSystemPrefersDark(media.matches);
-        updateSystemTheme();
-        media.addEventListener?.("change", updateSystemTheme);
-        return () => media.removeEventListener?.("change", updateSystemTheme);
-    }, []);
-
-    useLayoutEffect(() => {
-        document.documentElement.dataset.theme = resolvedTheme;
-        document.documentElement.dataset.accent = accentColor;
-        document.documentElement.style.colorScheme = resolvedTheme;
-    }, [accentColor, resolvedTheme]);
-
-    const runCircularReveal = useCallback(
-        (event, applyChange) => {
-            if (
-                skipMotion ||
-                typeof document === "undefined" ||
-                typeof document.startViewTransition !== "function"
-            ) {
-                applyChange();
-                return;
-            }
-
-            let x = window.innerWidth / 2;
-            let y = window.innerHeight / 2;
-            if (
-                event &&
-                typeof event.clientX === "number" &&
-                typeof event.clientY === "number" &&
-                (event.clientX !== 0 || event.clientY !== 0)
-            ) {
-                x = event.clientX;
-                y = event.clientY;
-            } else if (event?.currentTarget?.getBoundingClientRect) {
-                const rect = event.currentTarget.getBoundingClientRect();
-                x = rect.left + rect.width / 2;
-                y = rect.top + rect.height / 2;
-            }
-
-            const endRadius = Math.hypot(
-                Math.max(x, window.innerWidth - x),
-                Math.max(y, window.innerHeight - y),
-            );
-
-            const transition = document.startViewTransition(() => {
-                flushSync(applyChange);
-            });
-
-            transition.ready
-                .then(() => {
-                    document.documentElement.animate(
-                        {
-                            clipPath: [
-                                `circle(0px at ${x}px ${y}px)`,
-                                `circle(${endRadius}px at ${x}px ${y}px)`,
-                            ],
-                        },
-                        {
-                            duration: 480,
-                            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-                            pseudoElement: "::view-transition-new(root)",
-                        },
-                    );
-                })
-                .catch(() => {});
-        },
-        [skipMotion],
-    );
-
-    const handleThemeModeChange = useCallback(
-        (nextMode, event) => {
-            const nextResolved =
-                nextMode === "system"
-                    ? systemPrefersDark
-                        ? "dark"
-                        : "light"
-                    : nextMode;
-            if (nextResolved === resolvedTheme) {
-                setThemeMode(nextMode);
-                return;
-            }
-            runCircularReveal(event, () => {
-                setThemeMode(nextMode);
-                document.documentElement.dataset.theme = nextResolved;
-                document.documentElement.style.colorScheme = nextResolved;
-            });
-        },
-        [resolvedTheme, runCircularReveal, systemPrefersDark],
-    );
-
-    const handleAccentColorChange = useCallback(
-        (nextAccent, event) => {
-            if (nextAccent === accentColor) return;
-            runCircularReveal(event, () => {
-                setAccentColor(nextAccent);
-                document.documentElement.dataset.accent = nextAccent;
-            });
-        },
-        [accentColor, runCircularReveal],
-    );
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -250,26 +121,24 @@ const WorkspaceLayoutInner = () => {
     }, [activeView, setSearchParams]);
 
     useEffect(() => {
-        const controller = new AbortController();
-        getAgentConfig({ signal: controller.signal })
+        let active = true;
+        prefetchAgentConfig()
             .then((config) => {
-                if (!controller.signal.aborted) {
-                    setChatEnabled(
-                        Boolean(config?.webChatEnabled ?? config?.chatEnabled),
-                    );
-                }
+                if (!active) return;
+                setChatEnabled(
+                    Boolean(config?.webChatEnabled ?? config?.chatEnabled),
+                );
             })
             .catch(() => {
-                if (!controller.signal.aborted) {
-                    setChatEnabled(false);
-                }
+                if (!active) return;
+                setChatEnabled(false);
             })
             .finally(() => {
-                if (!controller.signal.aborted) {
-                    setChatConfigLoading(false);
-                }
+                if (active) setChatConfigLoading(false);
             });
-        return () => controller.abort();
+        return () => {
+            active = false;
+        };
     }, []);
 
     useEffect(() => {
@@ -279,12 +148,26 @@ const WorkspaceLayoutInner = () => {
     }, [chatConfigLoading, chatEnabled, isChatOnlyView, navigate]);
 
     useEffect(() => {
+        if (
+            activeView === "plugins" ||
+            (isChatOnlyView && (chatConfigLoading || !chatEnabled))
+        ) {
+            return undefined;
+        }
         let active = true;
         Promise.allSettled([
+            agentPluginService.listCatalog(),
             agentPluginService.listSkills(),
             agentPluginService.listMcpServers(),
-        ]).then(([skillsResult, serversResult]) => {
+        ]).then(([catalogResult, skillsResult, serversResult]) => {
             if (!active) return;
+            if (catalogResult.status === "fulfilled") {
+                setCatalogPlugins(
+                    Array.isArray(catalogResult.value)
+                        ? catalogResult.value
+                        : [],
+                );
+            }
             if (skillsResult.status === "fulfilled") {
                 setSkills(
                     Array.isArray(skillsResult.value) ? skillsResult.value : [],
@@ -301,10 +184,21 @@ const WorkspaceLayoutInner = () => {
         return () => {
             active = false;
         };
-    }, []);
+    }, [activeView, chatConfigLoading, chatEnabled, isChatOnlyView]);
 
     const plugins = useMemo(
         () => [
+            ...catalogPlugins
+                .filter((item) => item.installed)
+                .map((item) => ({
+                    id: `catalog:${item.key}`,
+                    key: item.key,
+                    pluginKey: item.key,
+                    name: getPluginName(t, item),
+                    description: getPluginText(t, item.key, "description") || "",
+                    type: "catalog",
+                    enabled: true,
+                })),
             ...skills.map((skill) => ({
                 id: `skill:${skill.skillKey || skill.id}`,
                 key: skill.skillKey || skill.id,
@@ -331,7 +225,7 @@ const WorkspaceLayoutInner = () => {
                     enabled: true,
                 })),
         ],
-        [mcpServers, skills],
+        [catalogPlugins, mcpServers, skills, t],
     );
 
     const handleNewConversation = useCallback(() => {
@@ -369,11 +263,6 @@ const WorkspaceLayoutInner = () => {
         [agent, toast],
     );
 
-    const stageKey =
-        activeView === "plans" && searchParams.get("planId")
-            ? `plan-${searchParams.get("planId")}`
-            : activeView || "chat";
-
     const contentFallbackVariant =
         activeView === "publish"
             ? "editor"
@@ -381,7 +270,7 @@ const WorkspaceLayoutInner = () => {
               ? "detail"
               : "table";
 
-    const mainContent = ["articles", "plans", "publish"].includes(
+    const secondaryView = ["articles", "plans", "publish"].includes(
         activeView,
     ) ? (
         <Suspense fallback={<PageSkeleton variant={contentFallbackVariant} />}>
@@ -405,11 +294,11 @@ const WorkspaceLayoutInner = () => {
         </Suspense>
     ) : activeView === "plugins" ? (
         <WorkspacePluginsPage />
-    ) : isChatOnlyView && (chatConfigLoading || !chatEnabled) ? (
-        <PageSkeleton variant="table" />
-    ) : (
-        <Outlet context={{ ...agent, plugins }} />
-    );
+    ) : null;
+
+    if (isChatOnlyView && (chatConfigLoading || !chatEnabled)) {
+        return <LoadingSpinner fullScreen />;
+    }
 
     return (
         <>
@@ -442,22 +331,23 @@ const WorkspaceLayoutInner = () => {
                     />
                 }
             >
-                {skipMotion ? (
-                    mainContent
-                ) : (
-                    <motion.div
-                        key={stageKey}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                            duration: 0.22,
-                            ease: [0.22, 1, 0.36, 1],
-                        }}
-                        className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+                {chatEnabled ? (
+                    <div
+                        className={
+                            isChatOnlyView
+                                ? "flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+                                : "hidden"
+                        }
+                        aria-hidden={!isChatOnlyView}
                     >
-                        {mainContent}
-                    </motion.div>
-                )}
+                        <Outlet context={{ ...agent, plugins }} />
+                    </div>
+                ) : null}
+                {secondaryView ? (
+                    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+                        {secondaryView}
+                    </div>
+                ) : null}
             </WorkspaceShell>
 
             <ProfileModal

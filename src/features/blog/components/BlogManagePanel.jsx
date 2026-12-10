@@ -203,11 +203,18 @@ const BlogManagePanel = () => {
 
     const handleConfirm = async () => {
         if (!confirmAction) return;
-        const { type, post } = confirmAction;
+        const { type, post, platform } = confirmAction;
         if (type === "trash") {
             await runAction(
                 `trash-${post.id}`,
                 () => blogService.softDeleteBlog(post.id),
+                "profile.blogManage.trashed",
+            );
+        }
+        if (type === "unsync") {
+            await runAction(
+                `unsync-${post.id}-${platform}`,
+                () => blogService.unsyncFrom(post.id, platform),
                 "profile.blogManage.trashed",
             );
         }
@@ -217,25 +224,31 @@ const BlogManagePanel = () => {
 
     return (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
-            {/* Spatial Header */}
-            <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
-                <div className="min-w-0">
-                    <div className="flex items-center gap-2.5">
-                        <div className="text-display font-semibold tracking-tight text-ink">
-                            {t("contentLibrary.articles")}
-                        </div>
-                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
-                            {t("contentLibrary.total", { count: total })}
-                        </span>
-                    </div>
-                    <div className="mt-1 text-caption text-ink-muted">
-                        {t("contentLibrary.articleDescription")}
-                    </div>
+            {/* Compact Single-Row Spatial Toolbar */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <SegmentedTabs
+                        mode="group"
+                        layoutId="blog-manage-status-tabs"
+                        ariaLabel={t("profile.blogManage.statusLabel")}
+                        value={statusFilter}
+                        onChange={(nextId) => {
+                            setStatusFilter(nextId);
+                            setPage(1);
+                        }}
+                        items={FILTERS.map((filter) => ({
+                            value: filter.id,
+                            label: t(filter.key),
+                        }))}
+                    />
+                    <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                        {t("contentLibrary.total", { count: total })}
+                    </span>
                 </div>
 
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                    <div className="relative min-w-0 flex-1 sm:w-60">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                    <div className="relative min-w-0 flex-1 sm:w-52">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
                         <input
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
@@ -243,9 +256,16 @@ const BlogManagePanel = () => {
                                 "blogManage.searchPlaceholder",
                                 "搜索文章标题、内容或标签",
                             )}
-                            className={`${formInputSmCls} rounded-full pl-9`}
+                            className={`${formInputSmCls} rounded-full pl-8`}
                         />
                     </div>
+                    <CollectionViewControls
+                        viewMode={viewMode}
+                        onViewModeChange={handleViewModeChange}
+                        loadMode={loadMode}
+                        onLoadModeChange={handleLoadModeChange}
+                        t={t}
+                    />
                     <Button
                         variant="ghost"
                         size="sm"
@@ -265,32 +285,6 @@ const BlogManagePanel = () => {
                         {t("blogManage.createNew")}
                     </Button>
                 </div>
-            </div>
-
-            {/* Fluid Segmented Filter Pills + View/Load Controls */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-3.5">
-                <SegmentedTabs
-                    mode="group"
-                    layoutId="blog-manage-status-tabs"
-                    ariaLabel={t("profile.blogManage.statusLabel")}
-                    value={statusFilter}
-                    onChange={(nextId) => {
-                        setStatusFilter(nextId);
-                        setPage(1);
-                    }}
-                    items={FILTERS.map((filter) => ({
-                        value: filter.id,
-                        label: t(filter.key),
-                    }))}
-                />
-
-                <CollectionViewControls
-                    viewMode={viewMode}
-                    onViewModeChange={handleViewModeChange}
-                    loadMode={loadMode}
-                    onLoadModeChange={handleLoadModeChange}
-                    t={t}
-                />
             </div>
 
             {/* Single-layer Elevated Table / Grid Surface */}
@@ -324,6 +318,9 @@ const BlogManagePanel = () => {
                     onDelete={(post) =>
                         setConfirmAction({ type: "trash", post })
                     }
+                    onUnsync={(post, platform) =>
+                        setConfirmAction({ type: "unsync", post, platform })
+                    }
                 />
             </div>
 
@@ -332,13 +329,25 @@ const BlogManagePanel = () => {
                 onClose={() => !actionKey && setConfirmAction(null)}
                 onConfirm={handleConfirm}
                 confirming={Boolean(actionKey)}
-                title={t("profile.blogManage.confirmTrashTitle")}
-                message={t("profile.blogManage.confirmTrashMessage", {
-                    title:
-                        confirmAction?.post?.title ||
-                        t("profile.blogManage.untitled"),
-                })}
-                confirmText={t("profile.blogManage.actions.trash")}
+                title={
+                    confirmAction?.type === "unsync"
+                        ? t("articleSync.unsync")
+                        : t("profile.blogManage.confirmTrashTitle")
+                }
+                message={
+                    confirmAction?.type === "unsync"
+                        ? t("articleSync.unsyncConfirm")
+                        : t("profile.blogManage.confirmTrashMessage", {
+                              title:
+                                  confirmAction?.post?.title ||
+                                  t("profile.blogManage.untitled"),
+                          })
+                }
+                confirmText={
+                    confirmAction?.type === "unsync"
+                        ? t("articleSync.unsync")
+                        : t("profile.blogManage.actions.trash")
+                }
             />
 
             <BlogPreviewModal

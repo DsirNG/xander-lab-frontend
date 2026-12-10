@@ -15,6 +15,7 @@ vi.mock("react-i18next", () => ({
                 "workspace.agent.nav.memory": "记忆",
                 "workspace.menu.images": "图片",
                 "workspace.menu.plugins": "插件",
+                "workspace.menu.currentChat": "当前对话",
                 "workspace.agent.workspaceNav": "工作区",
                 "workspace.agent.tools": "工具",
                 "blog.agentChat.recentChats": "最近聊天",
@@ -64,16 +65,37 @@ describe("WorkspaceSidebar selection", () => {
             .getByText("新建对话")
             .closest("button");
         const selectedConversation = screen
-            .getByText("当前对话")
-            .closest(".group");
+            .getAllByText("当前对话")
+            .find((el) => el.closest(".group"))
+            ?.closest(".group");
+        const workspaceNav = within(
+            screen.getByRole("navigation", { name: "工具" }),
+        );
+        const currentChatTab = workspaceNav.getByRole("button", {
+            name: "当前对话",
+        });
 
-        expect(selectedConversation).toHaveClass("bg-surface-muted");
-        expect(newConversation).not.toHaveClass("bg-surface-muted");
+        expect(selectedConversation).toHaveClass("bg-brand-soft");
+        expect(selectedConversation).toHaveClass("text-brand-fg");
+        expect(currentChatTab).toHaveAttribute("aria-current", "page");
+        expect(currentChatTab).toHaveClass("text-brand-fg");
+        expect(
+            currentChatTab.querySelector('[data-island-active-pill="true"]'),
+        ).toHaveClass("spatial-island-active-pill");
+        expect(newConversation).not.toHaveClass("text-brand-fg");
+        expect(
+            newConversation.querySelector('[data-island-active-pill="true"]'),
+        ).toBeNull();
         expect(newConversation).not.toHaveAttribute("aria-current", "page");
     });
 
     it("uses the same selection style and clears chat selection for workspace views", () => {
-        renderSidebar({ activeConversationId: "chat-1", activeView: "images" });
+        const onSelectView = vi.fn();
+        renderSidebar({
+            activeConversationId: "chat-1",
+            activeView: "images",
+            onSelectView,
+        });
 
         const workspaceNav = within(
             screen.getByRole("navigation", { name: "工具" }),
@@ -81,11 +103,27 @@ describe("WorkspaceSidebar selection", () => {
         const selectedView = workspaceNav.getByRole("button", {
             name: "图片",
         });
-        const conversation = screen.getByText("当前对话").closest(".group");
+        const currentChatTab = workspaceNav.getByRole("button", {
+            name: "当前对话",
+        });
+        const conversation = screen
+            .getAllByText("当前对话")
+            .find((el) => el.closest(".group"))
+            ?.closest(".group");
 
-        expect(selectedView).toHaveClass("bg-surface-muted", "text-ink");
+        expect(selectedView).toHaveClass("text-brand-fg");
+        expect(
+            selectedView.querySelector('[data-island-active-pill="true"]'),
+        ).toHaveClass("spatial-island-active-pill");
         expect(selectedView).toHaveAttribute("aria-current", "page");
-        expect(conversation).not.toHaveClass("bg-surface-muted");
+        expect(currentChatTab).not.toHaveAttribute("aria-current", "page");
+        expect(
+            currentChatTab.querySelector('[data-island-active-pill="true"]'),
+        ).toBeNull();
+        expect(conversation).not.toHaveClass("bg-brand-soft");
+
+        fireEvent.click(currentChatTab);
+        expect(onSelectView).toHaveBeenCalledWith("chat");
     });
 
     it("selects new conversation only when no chat or workspace view is active", () => {
@@ -96,9 +134,75 @@ describe("WorkspaceSidebar selection", () => {
             .closest("button");
         const conversation = screen.getByText("当前对话").closest(".group");
 
-        expect(newConversation).toHaveClass("bg-surface-muted", "text-ink");
+        expect(newConversation).toHaveClass("text-brand-fg");
+        expect(
+            newConversation.querySelector('[data-island-active-pill="true"]'),
+        ).toHaveClass("spatial-island-active-pill");
         expect(newConversation).toHaveAttribute("aria-current", "page");
-        expect(conversation).not.toHaveClass("bg-surface-muted");
+        expect(conversation).not.toHaveClass("bg-brand-soft");
+    });
+
+    it("keeps the hover pill mounted on the active tab so hovering out slides smoothly", () => {
+        renderSidebar({
+            activeConversationId: "chat-1",
+            activeView: null,
+        });
+
+        const workspaceNav = within(
+            screen.getByRole("navigation", { name: "工具" }),
+        );
+        const currentChatTab = workspaceNav.getByRole("button", {
+            name: "当前对话",
+        });
+        const imagesTab = workspaceNav.getByRole("button", {
+            name: "图片",
+        });
+
+        fireEvent.mouseEnter(currentChatTab);
+        expect(
+            currentChatTab.querySelector('[data-island-hover-pill="true"]'),
+        ).not.toBeNull();
+
+        fireEvent.mouseEnter(imagesTab);
+        expect(
+            currentChatTab.querySelector('[data-island-hover-pill="true"]'),
+        ).toBeNull();
+        expect(
+            imagesTab.querySelector('[data-island-hover-pill="true"]'),
+        ).not.toBeNull();
+    });
+
+    it("renders the animated current-chat tab shell only when a conversation is active", () => {
+        const { rerender } = renderSidebar({ activeConversationId: null });
+
+        expect(
+            screen.queryByTestId("island-current-chat-shell"),
+        ).not.toBeInTheDocument();
+
+        rerender(
+            <WorkspaceSidebar
+                sessions={[
+                    {
+                        id: "chat-1",
+                        title: "当前对话",
+                        status: "done",
+                        updatedAt: "2026-10-14 12:00:00",
+                    },
+                ]}
+                activeConversationId="chat-1"
+                activeView={null}
+                chatEnabled
+                onNewConversation={vi.fn()}
+                onSelectConversation={vi.fn()}
+                onTogglePin={vi.fn()}
+                onOpenSettings={vi.fn()}
+                onSelectView={vi.fn()}
+            />,
+        );
+
+        expect(
+            screen.getByTestId("island-current-chat-shell"),
+        ).toBeInTheDocument();
     });
 
     it("hides chat entrypoints, history, and search when chatEnabled is false", () => {

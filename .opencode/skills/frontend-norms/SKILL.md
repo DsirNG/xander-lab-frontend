@@ -47,6 +47,8 @@ description: DinQorAI 前端（xander-lab-frontend）编码规范。Use when wri
 - 新页面首个可用界面依赖必需 API：初始请求用共享 `LoadingSpinner` 的 `fullScreen` 状态，失败路径也要结束加载态。
 - 用户主动操作保留按钮级 loading（`disabled` + spinner），操作切换整个页面状态时才全局 loading。
 - 长任务 ID 存路由里，刷新后可恢复；只在确需实时恢复时加轮询。全局 toast 由 `App.jsx` 的 `ToastBridge` 注册。
+- **提示与反馈硬性规则**：操作成功、失败、授权结果、接口异常等瞬时反馈**一律使用全局 `useToast()`（`toast.success` / `toast.error` / `toast.info`）**，**禁止**直接修改页面 DOM 在布局内插入内联提示条/横幅（如 `role="alert"` / `role="status"` 横幅 div）。
+- **请求取消静默处理**：`src/api/http.js` 的重复请求去重会抛出 `isRequestCancelled(err) === true` 的取消异常；组件捕获异常时必须先判断 `isRequestCancelled(err)` 并静默跳过，不得把 `Request cancelled` 展示给用户。
 
 ## 验证门禁（改动后必须执行并贴结果）
 

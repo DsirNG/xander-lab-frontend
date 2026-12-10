@@ -60,13 +60,16 @@ describe("audio and music tool result cards", () => {
 
         expect(screen.getByText("音乐旋律扒谱")).toBeInTheDocument();
         expect(screen.getByText("瑶族舞曲.m4a")).toBeInTheDocument();
+        expect(screen.getByText("多声部合奏提取")).toBeInTheDocument();
+        expect(screen.queryByText("小提琴")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: /音乐旋律扒谱/ }));
         expect(screen.getByText("小提琴")).toBeInTheDocument();
         expect(screen.getByText("调式 G minor")).toBeInTheDocument();
         expect(screen.getByText("112 BPM")).toBeInTheDocument();
         expect(screen.getByText("4/4")).toBeInTheDocument();
         expect(screen.getByText("音域 G3–E6")).toBeInTheDocument();
         expect(screen.getByText("16 小节 · 98 音符")).toBeInTheDocument();
-        expect(screen.getByText("多声部合奏提取")).toBeInTheDocument();
         expect(screen.queryByText("工具结果")).not.toBeInTheDocument();
         expect(screen.queryByText(/内部模型提示词/)).not.toBeInTheDocument();
 
@@ -107,7 +110,10 @@ describe("audio and music tool result cards", () => {
 
         expect(screen.getByText("音频识别与听感分析")).toBeInTheDocument();
         expect(screen.getByText("访谈录音.mp3")).toBeInTheDocument();
-        expect(screen.getByText("时长 1:25")).toBeInTheDocument();
+        fireEvent.click(
+            screen.getByRole("button", { name: /音频识别与听感分析/ }),
+        );
+        expect(screen.getAllByText("时长 1:25").length).toBeGreaterThanOrEqual(1);
         expect(screen.getByText("语种 ZH")).toBeInTheDocument();
         expect(
             screen.getByText("这是一段清晰的语音转写结果。"),
@@ -132,7 +138,7 @@ describe("audio and music tool result cards", () => {
         );
     });
 
-    it("suppresses redundant cards for successful document/skill tools and renders unknown MCP tools as a single-header compact bar", async () => {
+    it("suppresses redundant cards for successful document/skill tools and renders unknown MCP tools as a collapsible inline row", async () => {
         const i18n = await createTestLocale("zh");
         const { container, rerender } = render(
             <I18nextProvider i18n={i18n}>
@@ -172,6 +178,7 @@ describe("audio and music tool result cards", () => {
         expect(screen.getByText("mcp_custom_lookup")).toBeInTheDocument();
         expect(screen.queryByText("仅供模型内部参考")).not.toBeInTheDocument();
 
+        fireEvent.click(screen.getByRole("button", { name: /工具结果/ }));
         fireEvent.click(screen.getByRole("button", { name: "查看详情" }));
         expect(screen.getByText(/"count": 3/)).toBeInTheDocument();
         expect(screen.queryByText(/仅供模型内部参考/)).not.toBeInTheDocument();

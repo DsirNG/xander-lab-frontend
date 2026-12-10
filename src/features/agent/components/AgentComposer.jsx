@@ -1,4 +1,11 @@
 import FileArtifactIcon from "./FileArtifactIcon";
+import PluginIcon from "./PluginIcon";
+import {
+    extractActiveMentionQuery,
+    filterMentionPlugins,
+    insertPluginMention,
+    tokenizePluginMentions,
+} from "./pluginMention";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { pasteAttachments } from "../utils/pasteAttachments";
 import {
@@ -7,6 +14,7 @@ import {
     Blocks,
     BookOpen,
     Brain,
+    Check,
     Globe,
     Image as ImageIcon,
     Loader2,
@@ -193,14 +201,17 @@ const AgentComposer = ({
     onCancel,
     onToggleDeepThinking,
     plugins = [],
-    onPluginPreview,
     quickActions = QUICK_ACTIONS,
     t,
 }) => {
     const visibleAttachments = attachmentItems ?? attachments ?? [];
     const [addMenuOpen, setAddMenuOpen] = useState(false);
-    const [mentionMenuOpen, setMentionMenuOpen] = useState(false);
+    const [mentionTriggered, setMentionTriggered] = useState(false);
+    const [mentionDismissed, setMentionDismissed] = useState(false);
+    const [mentionIndex, setMentionIndex] = useState(0);
+    const [caretPos, setCaretPos] = useState(null);
     const [multiline, setMultiline] = useState(alwaysExpanded);
+    const mirrorRef = useRef(null);
     const [recentPluginIds, setRecentPluginIds] = useState(() => {
         try {
             return JSON.parse(
@@ -216,7 +227,7 @@ const AgentComposer = ({
         const handleOutside = (event) => {
             if (!menuRef.current?.contains(event.target)) {
                 setAddMenuOpen(false);
-                setMentionMenuOpen(false);
+                setMentionDismissed(true);
             }
         };
         document.addEventListener("mousedown", handleOutside);
@@ -264,7 +275,46 @@ const AgentComposer = ({
         );
     }, [plugins, recentPluginIds]);
 
-    const rememberPlugin = (plugin) => {
+    const activeMention = useMemo(
+        () => extractActiveMentionQuery(input, caretPos ?? input.length),
+        [caretPos, input],
+    );
+
+    const mentionTokens = useMemo(
+        () => tokenizePluginMentions(input, orderedPlugins),
+        [input, orderedPlugins],
+    );
+    const mentionedKeys = useMemo(
+        () =>
+            new Set(
+                mentionTokens
+                    .filter((token) => token.type === "mention")
+                    .map((token) => String(token.pluginKey || "").toLowerCase()),
+            ),
+        [mentionTokens],
+    );
+    const hasInlineMention = mentionedKeys.size > 0;
+
+    const mentionCandidates = useMemo(
+        () =>
+            activeMention
+                ? filterMentionPlugins(orderedPlugins, activeMention.query)
+                : mentionTriggered
+                  ? orderedPlugins
+                  : [],
+        [activeMention, mentionTriggered, orderedPlugins],
+    );
+
+    const mentionMenuOpen =
+        (Boolean(activeMention) || mentionTriggered) &&
+        !mentionDismissed &&
+        orderedPlugins.length > 0;
+
+    useEffect(() => {
+        setMentionIndex(0);
+    }, [activeMention?.query, mentionCandidates.length]);
+
+    const recordRecentPlugin = (plugin) => {
         const next = [
             plugin.id,
             ...recentPluginIds.filter((id) => id !== plugin.id),
@@ -278,29 +328,54 @@ const AgentComposer = ({
         } catch {
             /* local preference is optional */
         }
-        const baseInput = input.endsWith("@") ? input.slice(0, -1) : input;
-        onInputChange(
-            `${baseInput}${baseInput && !baseInput.endsWith(" ") ? " " : ""}@${plugin.key} `,
-        );
-        setAddMenuOpen(false);
-        setMentionMenuOpen(false);
     };
 
-    const previewPlugin = (plugin) => {
-        if (onPluginPreview) {
-            onPluginPreview(plugin);
+    const pickMentionPlugin = (plugin) => {
+        const normalizedKey = String(
+            plugin.pluginKey || plugin.key || "",
+        ).toLowerCase();
+        if (normalizedKey && mentionedKeys.has(normalizedKey)) {
             setAddMenuOpen(false);
-            setMentionMenuOpen(false);
+            setMentionTriggered(false);
+            setMentionDismissed(true);
             return;
         }
-        rememberPlugin(plugin);
+        recordRecentPlugin(plugin);
+        const currentCaret =
+            textareaRef.current?.selectionStart ?? caretPos ?? input.length;
+        const { text: nextText, caret: nextCaret } = insertPluginMention(
+            input,
+            plugin,
+            activeMention,
+            currentCaret,
+        );
+        onInputChange(nextText);
+        setAddMenuOpen(false);
+        setMentionTriggered(false);
+        setMentionDismissed(true);
+        setCaretPos(nextCaret);
+        requestAnimationFrame(() => {
+            const el = textareaRef.current;
+            if (!el) return;
+            el.focus();
+            try {
+                el.setSelectionRange(nextCaret, nextCaret);
+            } catch {
+                /* ignore non-selectable environments */
+            }
+        });
     };
 
     const pluginIcon = (plugin) =>
         plugin.type === "mcp" ? (
-            <Target className="h-4 w-4" aria-hidden="true" />
+            <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
+        ) : plugin.type === "skill" ? (
+            <Blocks className="h-4 w-4 shrink-0" aria-hidden="true" />
         ) : (
-            <Blocks className="h-4 w-4" aria-hidden="true" />
+            <PluginIcon
+                pluginKey={plugin.pluginKey || plugin.key}
+                className="h-4 w-4 shrink-0"
+            />
         );
 
     return (
@@ -332,18 +407,62 @@ const AgentComposer = ({
                     }`}
                 >
                     <div
-                        className={`min-w-0 ${
+                        className={`relative min-w-0 ${
                             multiline
                                 ? "order-1 min-h-[48px] w-full flex-1"
                                 : "order-2 flex flex-1 items-center"
                         }`}
                     >
+                        {hasInlineMention ? (
+                            <div
+                                ref={mirrorRef}
+                                aria-hidden="true"
+                                data-testid="composer-mention-mirror"
+                                className="agent-composer-textarea pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-2 py-2 text-left text-body text-ink"
+                            >
+                                {mentionTokens.map((token, idx) =>
+                                    token.type === "mention" ? (
+                                        <span
+                                            key={`${token.raw}-${idx}`}
+                                            className="text-[#1a73e8] dark:text-[#60a5fa]"
+                                        >
+                                            <span className="relative inline-block">
+                                                <span className="invisible">@</span>
+                                                <PluginIcon
+                                                    pluginKey={token.pluginKey}
+                                                    className="pointer-events-none absolute left-1/2 top-1/2 h-[1em] w-[1em] -translate-x-1/2 -translate-y-1/2 text-ink"
+                                                />
+                                            </span>
+                                            {token.label}
+                                        </span>
+                                    ) : (
+                                        <span key={idx}>{token.value}</span>
+                                    ),
+                                )}
+                                {input.endsWith("\n") ? " " : null}
+                            </div>
+                        ) : null}
                         <textarea
                             ref={textareaRef}
                             rows={1}
                             value={input}
-                            onChange={(event) =>
-                                onInputChange(event.target.value)
+                            onChange={(event) => {
+                                setMentionTriggered(false);
+                                setMentionDismissed(false);
+                                setCaretPos(event.target.selectionStart);
+                                onInputChange(event.target.value);
+                            }}
+                            onScroll={(event) => {
+                                if (mirrorRef.current) {
+                                    mirrorRef.current.scrollTop =
+                                        event.currentTarget.scrollTop;
+                                }
+                            }}
+                            onClick={(event) =>
+                                setCaretPos(event.currentTarget.selectionStart)
+                            }
+                            onKeyUp={(event) =>
+                                setCaretPos(event.currentTarget.selectionStart)
                             }
                             onPaste={(event) =>
                                 pasteAttachments(event, {
@@ -371,17 +490,67 @@ const AgentComposer = ({
                                     event.keyCode === 229
                                 )
                                     return;
-                                if (event.key === "@") {
-                                    const before = event.currentTarget.value.slice(0, event.currentTarget.selectionStart);
-                                    setMentionMenuOpen(plugins.length > 0 && (!before || /\s$/.test(before)));
+                                if (mentionMenuOpen && mentionCandidates.length > 0) {
+                                    if (event.key === "ArrowDown") {
+                                        event.preventDefault();
+                                        setMentionIndex(
+                                            (idx) =>
+                                                (idx + 1) %
+                                                mentionCandidates.length,
+                                        );
+                                        return;
+                                    }
+                                    if (event.key === "ArrowUp") {
+                                        event.preventDefault();
+                                        setMentionIndex(
+                                            (idx) =>
+                                                (idx -
+                                                    1 +
+                                                    mentionCandidates.length) %
+                                                mentionCandidates.length,
+                                        );
+                                        return;
+                                    }
+                                    if (
+                                        event.key === "Enter" ||
+                                        event.key === "Tab"
+                                    ) {
+                                        event.preventDefault();
+                                        pickMentionPlugin(
+                                            mentionCandidates[mentionIndex] ||
+                                                mentionCandidates[0],
+                                        );
+                                        return;
+                                    }
                                 }
-                                if (event.key === "Escape" || /[.\s]/.test(event.key) && event.key.length === 1) setMentionMenuOpen(false);
+                                if (event.key === "@") {
+                                    const before = event.currentTarget.value.slice(
+                                        0,
+                                        event.currentTarget.selectionStart,
+                                    );
+                                    if (
+                                        orderedPlugins.length > 0 &&
+                                        (!before || /\s$/.test(before))
+                                    ) {
+                                        setMentionDismissed(false);
+                                        setMentionTriggered(true);
+                                    }
+                                }
+                                if (event.key === "Escape") {
+                                    setMentionTriggered(false);
+                                    setMentionDismissed(true);
+                                    return;
+                                }
                                 if (event.key === "Enter" && !event.shiftKey) {
                                     event.preventDefault();
                                     if (!locked && canSend) onSubmit();
                                 }
                             }}
-                            className={`agent-composer-textarea block w-full min-w-0 resize-none bg-transparent px-2 py-2 text-body text-ink outline-none placeholder:text-ink-faint disabled:opacity-60 ${
+                            className={`agent-composer-textarea relative z-[1] block w-full min-w-0 resize-none bg-transparent px-2 py-2 text-body outline-none placeholder:text-ink-faint disabled:opacity-60 ${
+                                hasInlineMention
+                                    ? "text-transparent caret-ink"
+                                    : "text-ink"
+                            } ${
                                 multiline
                                     ? "min-h-[40px] max-h-[280px] overflow-y-auto"
                                     : "min-h-[40px] max-h-[280px] flex-1"
@@ -400,7 +569,7 @@ const AgentComposer = ({
                             type="button"
                             onClick={() => {
                                 setAddMenuOpen((open) => !open);
-                                setMentionMenuOpen(false);
+                                setMentionDismissed(true);
                             }}
                             className={`agent-composer-add grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink disabled:opacity-50 ${
                                 multiline ? "" : "order-1"
@@ -446,7 +615,7 @@ const AgentComposer = ({
                                                 key={plugin.id}
                                                 type="button"
                                                 onClick={() =>
-                                                    previewPlugin(plugin)
+                                                    pickMentionPlugin(plugin)
                                                 }
                                                 className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption text-ink transition-colors duration-150 hover:bg-surface-hover"
                                             >
@@ -488,36 +657,66 @@ const AgentComposer = ({
                         ) : null}
 
                         {mentionMenuOpen ? (
-                            <div className="absolute bottom-12 left-10 z-30 w-72 overflow-hidden rounded-menu border border-border bg-surface-elevated p-1.5 text-left shadow-float">
-                                <div className="px-2 py-1 text-micro text-ink-faint">
-                                    {t(
-                                        "workspace.agent.mentionHint",
-                                        "选择后会插入到当前消息",
-                                    )}
-                                </div>
-                                {orderedPlugins.length ? (
-                                    orderedPlugins.map((plugin) => (
-                                        <button
-                                            key={plugin.id}
-                                            type="button"
-                                            onClick={() =>
-                                                previewPlugin(plugin)
-                                            }
-                                            className="flex w-full items-center gap-2.5 rounded-menu-item px-2 py-2 text-caption text-ink transition-colors duration-150 hover:bg-surface-hover"
-                                        >
-                                            <span className="text-ink-secondary">
-                                                {pluginIcon(plugin)}
-                                            </span>
-                                            <span className="min-w-0 flex-1 truncate font-medium">
-                                                {plugin.name}
-                                            </span>
-                                            <span className="text-micro text-ink-faint">
-                                                @{plugin.key}
-                                            </span>
-                                        </button>
-                                    ))
+                            <div
+                                role="listbox"
+                                className="absolute bottom-full left-0 right-0 z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-surface-elevated p-1.5 text-left shadow-float"
+                            >
+                                {mentionCandidates.length ? (
+                                    mentionCandidates.map((plugin, index) => {
+                                        const alreadyMentioned =
+                                            mentionedKeys.has(
+                                                String(
+                                                    plugin.pluginKey ||
+                                                        plugin.key ||
+                                                        "",
+                                                ).toLowerCase(),
+                                            );
+                                        return (
+                                            <button
+                                                key={plugin.id}
+                                                type="button"
+                                                role="option"
+                                                aria-selected={
+                                                    index === mentionIndex
+                                                }
+                                                aria-disabled={alreadyMentioned}
+                                                disabled={alreadyMentioned}
+                                                onMouseEnter={() =>
+                                                    setMentionIndex(index)
+                                                }
+                                                onClick={() =>
+                                                    pickMentionPlugin(plugin)
+                                                }
+                                                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-body text-ink transition-colors duration-150 ${
+                                                    alreadyMentioned
+                                                        ? "cursor-not-allowed opacity-45"
+                                                        : index === mentionIndex
+                                                          ? "bg-surface-hover"
+                                                          : "hover:bg-surface-hover"
+                                                }`}
+                                            >
+                                                <span className="shrink-0 text-ink-secondary">
+                                                    {pluginIcon(plugin)}
+                                                </span>
+                                                <span className="shrink-0 font-medium text-ink">
+                                                    {plugin.name}
+                                                </span>
+                                                {plugin.description ? (
+                                                    <span className="min-w-0 flex-1 truncate text-caption text-ink-muted">
+                                                        {plugin.description}
+                                                    </span>
+                                                ) : null}
+                                                {alreadyMentioned ? (
+                                                    <Check
+                                                        className="h-4 w-4 shrink-0 text-[#1a73e8] dark:text-[#60a5fa]"
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : null}
+                                            </button>
+                                        );
+                                    })
                                 ) : (
-                                    <div className="px-2 py-2 text-micro text-ink-muted">
+                                    <div className="px-3 py-2 text-caption text-ink-muted">
                                         {t(
                                             "workspace.pluginsPage.empty",
                                             "暂无可用插件",

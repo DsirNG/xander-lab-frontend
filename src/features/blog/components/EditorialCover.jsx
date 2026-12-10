@@ -1,50 +1,7 @@
 import { useMemo, useState } from "react";
 import PropTypes from "prop-types";
 
-const PALETTES = [
-    {
-        bg: "linear-gradient(135deg, #f5f0e8 0%, #e7dcc8 100%)",
-        ink: "#1f1b16",
-        muted: "rgba(31, 27, 22, 0.56)",
-        ghost: "rgba(31, 27, 22, 0.08)",
-        accent: "#b45309",
-    },
-    {
-        bg: "linear-gradient(135deg, #eef2f7 0%, #dce4f0 100%)",
-        ink: "#162032",
-        muted: "rgba(22, 32, 50, 0.58)",
-        ghost: "rgba(22, 32, 50, 0.08)",
-        accent: "#2563eb",
-    },
-    {
-        bg: "linear-gradient(135deg, #edf5f0 0%, #d6e7dd 100%)",
-        ink: "#142920",
-        muted: "rgba(20, 41, 32, 0.58)",
-        ghost: "rgba(20, 41, 32, 0.08)",
-        accent: "#059669",
-    },
-    {
-        bg: "linear-gradient(135deg, #f7eff2 0%, #ebd9e1 100%)",
-        ink: "#2d1822",
-        muted: "rgba(45, 24, 34, 0.56)",
-        ghost: "rgba(45, 24, 34, 0.08)",
-        accent: "#be185d",
-    },
-    {
-        bg: "linear-gradient(135deg, #1c1f26 0%, #2c313d 100%)",
-        ink: "#f4f4f5",
-        muted: "rgba(244, 244, 245, 0.62)",
-        ghost: "rgba(255, 255, 255, 0.07)",
-        accent: "#a1a1aa",
-    },
-    {
-        bg: "linear-gradient(135deg, #f1effa 0%, #e0daf3 100%)",
-        ink: "#211a36",
-        muted: "rgba(33, 26, 54, 0.56)",
-        ghost: "rgba(33, 26, 54, 0.08)",
-        accent: "#6d28d9",
-    },
-];
+const TONES = ["alabaster", "mist", "linen", "pearl", "sage"];
 
 function hashString(input) {
     let h = 2166136261;
@@ -56,53 +13,263 @@ function hashString(input) {
     return h >>> 0;
 }
 
-function seededRandom(seed) {
-    let state = seed || 1;
-    return () => {
-        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-        return state / 4294967296;
+function extractMonogram(rawTitle) {
+    const clean = String(rawTitle || "D")
+        .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+        .trim();
+    if (!clean) return { single: "D", compact: "DQ" };
+
+    const chars = [...clean.replace(/\s+/g, "")];
+    const first = chars[0] || "D";
+    const isAscii = /^[A-Za-z0-9]$/.test(first);
+
+    if (isAscii) {
+        const words = clean.split(/\s+/).filter(Boolean);
+        const pair =
+            words.length >= 2
+                ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+                : clean.slice(0, 2).toUpperCase();
+        return {
+            single: first.toUpperCase(),
+            compact: pair,
+        };
+    }
+
+    return {
+        single: first,
+        compact: first,
     };
 }
 
-function splitTitleTokens(rawTitle) {
-    const clean = String(rawTitle || "DinQor")
-        .replace(/\s+/g, " ")
-        .trim();
-    if (!clean) return ["DinQor"];
-
-    const punctuated = clean
-        .split(/[，。：！？|｜、,.;:!?]+/)
-        .map((part) => part.trim())
-        .filter(Boolean);
-
-    if (punctuated.length >= 2) {
-        return punctuated.slice(0, 4);
+function CoverPattern({ patternIndex }) {
+    switch (patternIndex) {
+        case 0:
+            // Concentric meridian arcs
+            return (
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 320 180"
+                    fill="none"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                >
+                    <circle
+                        cx="268"
+                        cy="158"
+                        r="74"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.9"
+                    />
+                    <circle
+                        cx="268"
+                        cy="158"
+                        r="116"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.9"
+                    />
+                    <circle
+                        cx="268"
+                        cy="158"
+                        r="164"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.8"
+                        strokeDasharray="2 5"
+                    />
+                    <line
+                        x1="28"
+                        y1="146"
+                        x2="292"
+                        y2="146"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <circle cx="195" cy="146" r="2.2" fill="var(--ec-dot)" />
+                </svg>
+            );
+        case 1:
+            // Architectural Swiss grid
+            return (
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 320 180"
+                    fill="none"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                >
+                    <line
+                        x1="88"
+                        y1="0"
+                        x2="88"
+                        y2="180"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <line
+                        x1="232"
+                        y1="0"
+                        x2="232"
+                        y2="180"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <line
+                        x1="0"
+                        y1="62"
+                        x2="320"
+                        y2="62"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <line
+                        x1="0"
+                        y1="126"
+                        x2="320"
+                        y2="126"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <rect
+                        x="88"
+                        y="62"
+                        width="144"
+                        height="64"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.85"
+                    />
+                    <path
+                        d="M84 62 H92 M88 58 V66 M228 126 H236 M232 122 V130"
+                        stroke="var(--ec-dot)"
+                        strokeWidth="0.9"
+                    />
+                </svg>
+            );
+        case 2:
+            // Soft silk horizon strata
+            return (
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 320 180"
+                    fill="none"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                >
+                    <path
+                        d="M-10 128 C74 102, 166 154, 330 112"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.9"
+                    />
+                    <path
+                        d="M-10 144 C82 118, 174 166, 330 126"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.85"
+                    />
+                    <path
+                        d="M-10 160 C90 134, 182 178, 330 142"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <circle
+                        cx="248"
+                        cy="54"
+                        r="26"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.8"
+                    />
+                    <circle cx="248" cy="54" r="2" fill="var(--ec-dot)" />
+                </svg>
+            );
+        case 3:
+            // Off-axis orbital compass
+            return (
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 320 180"
+                    fill="none"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                >
+                    <ellipse
+                        cx="160"
+                        cy="90"
+                        rx="112"
+                        ry="52"
+                        transform="rotate(-12 160 90)"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.85"
+                    />
+                    <circle
+                        cx="160"
+                        cy="90"
+                        r="56"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.85"
+                    />
+                    <line
+                        x1="28"
+                        y1="90"
+                        x2="292"
+                        y2="90"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.75"
+                    />
+                    <circle cx="216" cy="90" r="2.2" fill="var(--ec-dot)" />
+                </svg>
+            );
+        default:
+            // Minimalist diagonal light planes
+            return (
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 320 180"
+                    fill="none"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="pointer-events-none absolute inset-0 h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                >
+                    <line
+                        x1="36"
+                        y1="180"
+                        x2="216"
+                        y2="0"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.85"
+                    />
+                    <line
+                        x1="108"
+                        y1="180"
+                        x2="288"
+                        y2="0"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.85"
+                    />
+                    <line
+                        x1="176"
+                        y1="180"
+                        x2="332"
+                        y2="24"
+                        stroke="var(--ec-line-soft)"
+                        strokeWidth="0.8"
+                    />
+                    <circle
+                        cx="160"
+                        cy="90"
+                        r="42"
+                        stroke="var(--ec-line)"
+                        strokeWidth="0.8"
+                        strokeDasharray="2 4"
+                    />
+                    <circle cx="190" cy="60" r="2.1" fill="var(--ec-dot)" />
+                </svg>
+            );
     }
-
-    const words = clean.split(" ").filter(Boolean);
-    if (words.length >= 3) {
-        const mid = Math.ceil(words.length / 2);
-        return [
-            words.slice(0, Math.min(2, mid)).join(" "),
-            words.slice(Math.min(2, mid), mid + 2).join(" "),
-            words.slice(mid + 2).join(" "),
-        ].filter(Boolean);
-    }
-
-    const chars = [...clean];
-    if (chars.length <= 6) return [clean];
-    const cut1 = Math.max(2, Math.min(5, Math.floor(chars.length * 0.35)));
-    const cut2 = Math.max(cut1 + 2, Math.min(chars.length, Math.floor(chars.length * 0.72)));
-    return [
-        chars.slice(0, cut1).join(""),
-        chars.slice(cut1, cut2).join(""),
-        chars.slice(cut2).join(""),
-    ].filter(Boolean);
 }
 
+CoverPattern.propTypes = {
+    patternIndex: PropTypes.number.isRequired,
+};
+
 /**
- * Displays a real article/plan cover image when available, or generates a deterministic
- * editorial typographic cover with varied font sizes, weights, and layout rhythm from the title.
+ * Displays a real article/plan cover image when available, or renders a serene,
+ * quiet-luxury mineral-paper architectural cover that harmonizes with the platform UI.
  */
 const EditorialCover = ({
     coverImage,
@@ -112,88 +279,70 @@ const EditorialCover = ({
     badge,
     className = "",
 }) => {
-    const [imgFailed, setImgFailed] = useState(false);
+    const [failedSrc, setFailedSrc] = useState(null);
 
     const design = useMemo(() => {
         const hash = hashString(`${seed ?? ""}:${title ?? ""}`);
-        const rand = seededRandom(hash);
-        const palette = PALETTES[hash % PALETTES.length];
-        const layout = hash % 3; // 0: staggered editorial, 1: swiss grid, 2: diagonal collage
-        const tokens = splitTitleTokens(title);
-        const leadChar = [...String(title || "D").trim()][0] || "D";
-        const thumbChars = [...String(title || "DQ").trim()]
-            .filter((ch) => !/\s/.test(ch))
-            .slice(0, 2)
-            .join("");
-
-        const styledTokens = tokens.map((text, index) => {
-            const isHero = index === (hash % tokens.length);
-            const sizeClass = isHero
-                ? "text-base sm:text-lg font-extrabold tracking-tight"
-                : index === 0
-                  ? "text-sm font-bold tracking-tight"
-                  : "text-xs font-medium tracking-normal";
-            const rotateDeg = Math.round((rand() - 0.5) * 6);
-            const offsetX = Math.round((rand() - 0.5) * 14);
-            const useAccent = isHero && rand() > 0.45;
-            return {
-                text,
-                sizeClass,
-                rotateDeg,
-                offsetX,
-                useAccent,
-            };
-        });
+        const tone = TONES[hash % TONES.length];
+        const patternIndex = (hash >>> 3) % 5;
+        const issueIndex = String(((hash >>> 6) % 99) + 1).padStart(2, "0");
+        const monogram = extractMonogram(title);
 
         return {
-            palette,
-            layout,
-            leadChar,
-            thumbChars,
-            styledTokens,
-            watermarkRotate: Math.round((rand() - 0.5) * 28),
+            tone,
+            patternIndex,
+            issueIndex,
+            monogram,
         };
     }, [seed, title]);
 
-    const showImage = Boolean(coverImage) && !imgFailed;
+    const showImage = Boolean(coverImage) && failedSrc !== coverImage;
 
     if (variant === "thumb") {
         return (
             <div
-                className={`relative h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-border-subtle ${className}`}
-                style={showImage ? undefined : { background: design.palette.bg }}
+                data-tone={showImage ? undefined : design.tone}
+                className={`relative h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-border-subtle ${
+                    showImage ? "bg-surface" : "editorial-cover-surface"
+                } ${className}`}
             >
                 {showImage ? (
                     <img
                         src={coverImage}
                         alt=""
                         loading="lazy"
-                        onError={() => setImgFailed(true)}
+                        onError={() => setFailedSrc(coverImage)}
                         className="h-full w-full object-cover"
                     />
                 ) : (
-                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-1 select-none">
-                        <span
+                    <div className="relative flex h-full w-full items-center justify-center overflow-hidden select-none">
+                        <svg
                             aria-hidden="true"
-                            className="pointer-events-none absolute -right-1 -top-2 text-2xl font-black leading-none"
-                            style={{
-                                color: design.palette.ghost,
-                                transform: `rotate(${design.watermarkRotate}deg)`,
-                            }}
+                            viewBox="0 0 56 40"
+                            fill="none"
+                            className="pointer-events-none absolute inset-0 h-full w-full"
                         >
-                            {design.leadChar}
-                        </span>
+                            <circle
+                                cx="48"
+                                cy="36"
+                                r="22"
+                                stroke="var(--ec-line)"
+                                strokeWidth="0.8"
+                            />
+                            <circle
+                                cx="48"
+                                cy="36"
+                                r="34"
+                                stroke="var(--ec-line-soft)"
+                                strokeWidth="0.7"
+                            />
+                        </svg>
                         <span
-                            className="relative z-10 text-xs font-extrabold tracking-tight"
-                            style={{ color: design.palette.ink }}
+                            className="relative z-10 text-micro font-medium tracking-wider"
+                            style={{ color: "var(--ec-ink)" }}
                         >
-                            {design.thumbChars}
+                            {design.monogram.compact}
                         </span>
-                        <span
-                            aria-hidden="true"
-                            className="absolute bottom-1 left-1.5 h-0.5 w-3 rounded-full"
-                            style={{ backgroundColor: design.palette.accent }}
-                        />
                     </div>
                 )}
             </div>
@@ -202,43 +351,43 @@ const EditorialCover = ({
 
     return (
         <div
-            className={`relative aspect-[16/9] w-full overflow-hidden border-b border-border-subtle ${className}`}
-            style={showImage ? undefined : { background: design.palette.bg }}
+            data-tone={showImage ? undefined : design.tone}
+            className={`relative aspect-[16/9] w-full overflow-hidden border-b border-border-subtle ${
+                showImage ? "bg-surface" : "editorial-cover-surface"
+            } ${className}`}
         >
             {showImage ? (
                 <img
                     src={coverImage}
                     alt={title || ""}
                     loading="lazy"
-                    onError={() => setImgFailed(true)}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    onError={() => setFailedSrc(coverImage)}
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                 />
             ) : (
                 <div className="relative flex h-full w-full flex-col justify-between overflow-hidden p-4 select-none">
-                    {/* Oversized watermark glyph */}
-                    <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -bottom-5 -right-2 text-[92px] font-black leading-none"
-                        style={{
-                            color: design.palette.ghost,
-                            transform: `rotate(${design.watermarkRotate}deg)`,
-                        }}
-                    >
-                        {design.leadChar}
-                    </span>
+                    <CoverPattern patternIndex={design.patternIndex} />
 
-                    {/* Subtle editorial rule */}
+                    {/* Top metadata row: quiet index mark + frosted category pill */}
                     <div className="relative z-10 flex items-center justify-between gap-2">
                         <span
-                            className="h-1 w-7 rounded-full"
-                            style={{ backgroundColor: design.palette.accent }}
-                        />
+                            className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em]"
+                            style={{ color: "var(--ec-muted)" }}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className="h-px w-4"
+                                style={{ backgroundColor: "var(--ec-dot)" }}
+                            />
+                            {design.issueIndex}
+                        </span>
                         {badge ? (
                             <span
-                                className="rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide"
+                                className="rounded-full border px-2.5 py-0.5 text-[10px] font-medium tracking-wide backdrop-blur-sm"
                                 style={{
-                                    color: design.palette.ink,
-                                    backgroundColor: design.palette.ghost,
+                                    color: "var(--ec-pill-ink)",
+                                    backgroundColor: "var(--ec-pill-bg)",
+                                    borderColor: "var(--ec-pill-border)",
                                 }}
                             >
                                 {badge}
@@ -246,35 +395,38 @@ const EditorialCover = ({
                         ) : null}
                     </div>
 
-                    {/* Randomized typographic fragments */}
-                    <div
-                        className={`relative z-10 my-auto flex flex-col gap-1 py-1 ${
-                            design.layout === 1
-                                ? "items-start"
-                                : design.layout === 2
-                                  ? "items-center text-center"
-                                  : "items-start"
-                        }`}
-                    >
-                        {design.styledTokens.map((token, idx) => (
+                    {/* Centered frosted monogram seal */}
+                    <div className="relative z-10 my-auto flex items-center justify-center">
+                        <div
+                            className="flex h-11 w-11 items-center justify-center rounded-2xl border backdrop-blur-md transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                            style={{
+                                backgroundColor: "var(--ec-seal-bg)",
+                                borderColor: "var(--ec-seal-border)",
+                                boxShadow: "var(--ec-seal-shadow)",
+                            }}
+                        >
                             <span
-                                key={`${token.text}-${idx}`}
-                                className={`line-clamp-1 max-w-full leading-snug ${token.sizeClass}`}
-                                style={{
-                                    color: token.useAccent
-                                        ? design.palette.accent
-                                        : idx === 0
-                                          ? design.palette.ink
-                                          : design.palette.muted,
-                                    transform:
-                                        design.layout === 2
-                                            ? `translateX(${token.offsetX}px) rotate(${token.rotateDeg}deg)`
-                                            : `translateX(${Math.max(0, token.offsetX)}px)`,
-                                }}
+                                className="text-[15px] font-medium tracking-wide"
+                                style={{ color: "var(--ec-ink)" }}
                             >
-                                {token.text}
+                                {design.monogram.single}
                             </span>
-                        ))}
+                        </div>
+                    </div>
+
+                    {/* Bottom whisper hairline spacer for vertical balance */}
+                    <div
+                        aria-hidden="true"
+                        className="relative z-10 flex items-center justify-between"
+                    >
+                        <span
+                            className="h-1 w-1 rounded-full"
+                            style={{ backgroundColor: "var(--ec-dot)" }}
+                        />
+                        <span
+                            className="h-px w-8"
+                            style={{ backgroundColor: "var(--ec-line)" }}
+                        />
                     </div>
                 </div>
             )}

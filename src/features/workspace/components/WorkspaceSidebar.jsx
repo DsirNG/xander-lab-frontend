@@ -1,11 +1,17 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+    AnimatePresence,
+    LayoutGroup,
+    motion,
+    useReducedMotion,
+} from "framer-motion";
 import {
     Blocks,
     History,
     Image,
     Loader2,
+    MessageSquare,
     PenLine,
     Pin,
     PinOff,
@@ -23,6 +29,25 @@ const FLUID_SPRING = {
     stiffness: 520,
     damping: 38,
     mass: 0.75,
+};
+
+const SQUEEZE_ENTER_TRANSITION = {
+    width: { type: "spring", stiffness: 420, damping: 30, mass: 0.78 },
+    scale: { type: "spring", stiffness: 460, damping: 25, mass: 0.72 },
+    opacity: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
+};
+
+const SQUEEZE_EXIT_TRANSITION = {
+    width: { duration: 0.22, ease: [0.4, 0, 0.2, 1] },
+    scale: { duration: 0.18, ease: [0.4, 0, 1, 1] },
+    opacity: { duration: 0.14, ease: "easeIn" },
+};
+
+const ISLAND_MOUNT_TRANSITION = {
+    maxWidth: { type: "spring", stiffness: 260, damping: 28, mass: 0.9 },
+    scale: { type: "spring", stiffness: 360, damping: 26, mass: 0.8 },
+    y: { type: "spring", stiffness: 360, damping: 28, mass: 0.8 },
+    opacity: { duration: 0.24, ease: [0.16, 1, 0.3, 1] },
 };
 
 const parseSessionTime = (value) => {
@@ -72,16 +97,25 @@ const SessionRow = ({
             onMouseEnter={onHoverStart}
             className={`group relative flex min-w-0 items-center rounded-xl transition-colors duration-150 ${
                 active
-                    ? "sidebar-pill-active bg-surface-muted text-ink"
+                    ? "bg-brand-soft font-semibold text-brand-fg"
                     : "border border-transparent text-ink-secondary hover:text-ink"
             }`}
         >
-            {hovered && !active ? (
+            {hovered ? (
                 <motion.span
                     layoutId="workspace-session-hover-pill"
                     aria-hidden="true"
-                    transition={reduceMotion ? { duration: 0 } : FLUID_SPRING}
-                    className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: active ? 0 : 1 }}
+                    transition={
+                        reduceMotion
+                            ? { duration: 0 }
+                            : {
+                                  layout: FLUID_SPRING,
+                                  opacity: { duration: 0.14 },
+                              }
+                    }
+                    className="theme-pill-hover pointer-events-none absolute inset-0 rounded-xl"
                 />
             ) : null}
 
@@ -245,16 +279,54 @@ const WorkspaceSidebar = ({
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [chatEnabled, historyOpen, historyPinned]);
 
-    const isViewActive = (view) => activeView === view;
+    const prefetchViewChunk = (view) => {
+        if (view === "images") {
+            import("@features/agent/pages/AgentImagesPage").catch(() => {});
+        }
+    };
+
+    const isViewActive = (view) =>
+        view === "chat"
+            ? activeView === null && Boolean(activeConversationId)
+            : activeView === view;
     const chatIsActive = activeView === null && !activeConversationId;
     const newConversationClass = chatIsActive
-        ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
-        : "border border-transparent font-medium text-ink-secondary hover:text-ink";
+        ? "font-semibold text-brand-fg"
+        : "font-medium text-ink-secondary hover:text-ink";
 
-    const utilityItems = [
-        { view: "images", icon: Image, label: t("workspace.menu.images") },
-        { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
-    ];
+    const activeSessionTitle = useMemo(() => {
+        if (!activeConversationId) return "";
+        const matched = (sessions || []).find(
+            (session) => String(session.id) === String(activeConversationId),
+        );
+        return (
+            matched?.title?.trim() || t("workspace.menu.currentChat")
+        );
+    }, [activeConversationId, sessions, t]);
+
+    const currentChatItem = useMemo(
+        () =>
+            chatEnabled && activeConversationId
+                ? {
+                      view: "chat",
+                      icon: MessageSquare,
+                      label: activeSessionTitle,
+                      isCurrentChat: true,
+                  }
+                : null,
+        [activeConversationId, activeSessionTitle, chatEnabled],
+    );
+
+    const staticUtilityItems = useMemo(
+        () => [
+            { view: "images", icon: Image, label: t("workspace.menu.images") },
+            { view: "plugins", icon: Blocks, label: t("workspace.menu.plugins") },
+        ],
+        [t],
+    );
+
+    const effectiveHoveredNav =
+        hoveredNav === "chat" && !currentChatItem ? null : hoveredNav;
 
     const { pinnedSessions, recentSessions, hasRunningSession } = useMemo(() => {
         const sorted = [...(sessions || [])].sort((a, b) => {
@@ -318,43 +390,83 @@ const WorkspaceSidebar = ({
         if (!historyPinned) setHistoryOpen(false);
     };
 
-    const renderIslandNavItem = ({ view, icon: Icon, label }) => {
+    const renderIslandNavItem = ({
+        view,
+        icon: Icon,
+        label,
+        isCurrentChat = false,
+    }) => {
         const active = isViewActive(view);
-        const hovered = hoveredNav === view;
+        const hovered = effectiveHoveredNav === view;
         return (
             <button
                 key={view}
                 type="button"
                 onClick={() => onSelectView(view)}
-                onMouseEnter={() => setHoveredNav(view)}
+                onMouseEnter={() => {
+                    setHoveredNav(view);
+                    prefetchViewChunk(view);
+                }}
+                onFocus={() => prefetchViewChunk(view)}
+                title={isCurrentChat ? label : undefined}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                className={`group/nav relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-caption transition-all duration-150 active:scale-[0.97] xl:px-3 ${
+                className={`group/nav relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-caption transition-colors duration-150 xl:px-3 ${
                     active
-                        ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
-                        : "border border-transparent font-medium text-ink-secondary hover:text-ink"
+                        ? "font-semibold text-brand-fg"
+                        : "font-medium text-ink-secondary hover:text-ink"
                 }`}
             >
-                {hovered && !active ? (
+                {hovered ? (
                     <motion.span
                         layoutId="workspace-island-hover-pill"
+                        data-island-hover-pill="true"
+                        aria-hidden="true"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: active ? 0 : 1 }}
+                        transition={
+                            reduceMotion
+                                ? { duration: 0 }
+                                : {
+                                      layout: FLUID_SPRING,
+                                      opacity: { duration: 0.14 },
+                                  }
+                        }
+                        style={{ borderRadius: 9999 }}
+                        className="theme-pill-hover pointer-events-none absolute inset-0 z-0 rounded-full"
+                    />
+                ) : null}
+
+                {active ? (
+                    <motion.span
+                        layoutId="workspace-island-active-pill"
+                        data-island-active-pill="true"
                         aria-hidden="true"
                         transition={
                             reduceMotion ? { duration: 0 } : FLUID_SPRING
                         }
-                        className="pointer-events-none absolute inset-0 rounded-full bg-surface-hover"
+                        style={{ borderRadius: 9999 }}
+                        className="spatial-island-active-pill pointer-events-none absolute inset-0 z-[1] rounded-full"
                     />
                 ) : null}
 
                 <Icon
                     className={`relative z-10 h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
                         active
-                            ? "text-ink"
+                            ? "text-brand"
                             : "text-ink-muted group-hover/nav:scale-110 group-hover/nav:text-ink"
                     }`}
                     aria-hidden="true"
                 />
-                <span className="relative z-10 whitespace-nowrap">{label}</span>
+                <span
+                    className={
+                        isCurrentChat
+                            ? "relative z-10 max-w-[120px] truncate xl:max-w-[156px]"
+                            : "relative z-10 whitespace-nowrap"
+                    }
+                >
+                    {label}
+                </span>
 
                 {active ? (
                     <motion.span
@@ -363,24 +475,23 @@ const WorkspaceSidebar = ({
                         transition={
                             reduceMotion ? { duration: 0 } : FLUID_SPRING
                         }
-                        className="pointer-events-none absolute -bottom-[1px] left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-brand"
+                        className="pointer-events-none absolute bottom-[1px] left-1/2 z-[2] h-[2px] w-4 -translate-x-1/2 rounded-full bg-brand"
                     />
                 ) : null}
             </button>
         );
     };
 
-    const totalSessions = pinnedSessions.length + recentSessions.length;
 
     return (
         <>
             {/* Desktop Borderless Spatial Top Bar: Quiet edges + Single Hero Dynamic Island */}
             <header
                 aria-label="DinQor Agent"
-                className="relative z-[var(--z-header,40)] hidden h-16 shrink-0 items-center justify-between gap-4 bg-canvas px-5 lg:flex"
+                className="relative z-[var(--z-header,40)] hidden h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 bg-canvas px-5 lg:grid"
             >
                 {/* Left quiet anchor: Brand + History toggle (no heavy pill border) */}
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1 justify-self-start">
                     <button
                         type="button"
                         onClick={
@@ -407,18 +518,13 @@ const WorkspaceSidebar = ({
                             aria-expanded={historyOpen}
                             aria-label={t("blog.agentChat.recentChats")}
                             title={t("blog.agentChat.recentChats")}
-                            className={`relative flex h-8 items-center gap-1.5 rounded-full px-2.5 text-caption font-medium transition-all duration-150 active:scale-[0.96] ${
+                            className={`relative flex h-8 items-center gap-1.5 rounded-full px-2.5 text-caption font-medium transition-colors duration-150 ${
                                 historyOpen
-                                    ? "bg-surface-muted text-ink"
-                                    : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                                    ? "bg-brand-soft text-brand-fg"
+                                    : "hover-theme-pill text-ink-muted hover:text-ink"
                             }`}
                         >
                             <History className="h-3.5 w-3.5" aria-hidden="true" />
-                            {totalSessions > 0 ? (
-                                <span className="text-micro tabular-nums">
-                                    {totalSessions}
-                                </span>
-                            ) : null}
                             {hasRunningSession ? (
                                 <span
                                     className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
@@ -430,77 +536,194 @@ const WorkspaceSidebar = ({
                 </div>
 
                 {/* Center Hero: Single Floating Dynamic Pill Island (zero scrollbars, full rounded caps) */}
-                <div
-                    onMouseLeave={() => setHoveredNav(null)}
-                    className="spatial-island flex h-10 shrink-0 items-center gap-0.5 overflow-visible rounded-full p-1"
-                >
-                    {chatEnabled ? (
-                        <>
-                            <button
-                                type="button"
-                                onClick={handleNewChat}
-                                onMouseEnter={() => setHoveredNav("__new__")}
-                                aria-label={t(
-                                    "workspace.agent.newConversation",
-                                    "新建对话",
-                                )}
-                                aria-current={chatIsActive ? "page" : undefined}
-                                className={`group/new-chat relative flex h-8 shrink-0 items-center gap-1.5 rounded-full pl-2 pr-3 text-caption transition-all duration-150 active:scale-[0.97] ${newConversationClass}`}
-                            >
-                                {hoveredNav === "__new__" && !chatIsActive ? (
-                                    <motion.span
-                                        layoutId="workspace-island-hover-pill"
-                                        aria-hidden="true"
-                                        transition={
-                                            reduceMotion
-                                                ? { duration: 0 }
-                                                : FLUID_SPRING
-                                        }
-                                        className="pointer-events-none absolute inset-0 rounded-full bg-surface-hover"
-                                    />
-                                ) : null}
-                                <span
-                                    className={`relative z-10 grid h-5 w-5 shrink-0 place-items-center rounded-full transition-all duration-200 ${
-                                        chatIsActive
-                                            ? "bg-brand text-brand-contrast"
-                                            : "bg-surface-muted text-ink-secondary group-hover/new-chat:bg-brand group-hover/new-chat:text-brand-contrast"
-                                    }`}
-                                >
-                                    <Plus
-                                        className="h-3 w-3 transition-transform duration-200 group-hover/new-chat:rotate-90"
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                <span className="relative z-10 whitespace-nowrap">
-                                    {t(
+                <LayoutGroup id={`${sidebarInstanceId}-island`}>
+                    <motion.div
+                        onMouseLeave={() => setHoveredNav(null)}
+                        initial={
+                            reduceMotion
+                                ? false
+                                : {
+                                      maxWidth: 44,
+                                      scale: 0.82,
+                                      opacity: 0,
+                                      y: -4,
+                                  }
+                        }
+                        animate={{
+                            maxWidth: 960,
+                            scale: 1,
+                            opacity: 1,
+                            y: 0,
+                        }}
+                        transition={
+                            reduceMotion
+                                ? { duration: 0 }
+                                : ISLAND_MOUNT_TRANSITION
+                        }
+                        style={{ originX: 0.5 }}
+                        className="spatial-island flex h-10 shrink-0 items-center gap-0.5 justify-self-center overflow-hidden rounded-full p-1"
+                    >
+                        {chatEnabled ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={handleNewChat}
+                                    onMouseEnter={() =>
+                                        setHoveredNav("__new__")
+                                    }
+                                    aria-label={t(
                                         "workspace.agent.newConversation",
                                         "新建对话",
                                     )}
-                                </span>
-                            </button>
+                                    aria-current={
+                                        chatIsActive ? "page" : undefined
+                                    }
+                                    className={`group/new-chat relative flex h-8 shrink-0 items-center gap-1.5 rounded-full pl-2 pr-3 text-caption transition-colors duration-150 ${newConversationClass}`}
+                                >
+                                    {effectiveHoveredNav === "__new__" ? (
+                                        <motion.span
+                                            layoutId="workspace-island-hover-pill"
+                                            data-island-hover-pill="true"
+                                            aria-hidden="true"
+                                            initial={{ opacity: 0 }}
+                                            animate={{
+                                                opacity: chatIsActive ? 0 : 1,
+                                            }}
+                                            transition={
+                                                reduceMotion
+                                                    ? { duration: 0 }
+                                                    : {
+                                                          layout: FLUID_SPRING,
+                                                          opacity: {
+                                                              duration: 0.14,
+                                                          },
+                                                      }
+                                            }
+                                            style={{ borderRadius: 9999 }}
+                                            className="theme-pill-hover pointer-events-none absolute inset-0 z-0 rounded-full"
+                                        />
+                                    ) : null}
+                                    {chatIsActive ? (
+                                        <motion.span
+                                            layoutId="workspace-island-active-pill"
+                                            data-island-active-pill="true"
+                                            aria-hidden="true"
+                                            transition={
+                                                reduceMotion
+                                                    ? { duration: 0 }
+                                                    : FLUID_SPRING
+                                            }
+                                            style={{ borderRadius: 9999 }}
+                                            className="spatial-island-active-pill pointer-events-none absolute inset-0 z-[1] rounded-full"
+                                        />
+                                    ) : null}
+                                    <span
+                                        className={`relative z-10 grid h-5 w-5 shrink-0 place-items-center rounded-full transition-all duration-200 ${
+                                            chatIsActive
+                                                ? "bg-brand text-brand-contrast"
+                                                : "bg-surface-muted text-ink-secondary group-hover/new-chat:bg-brand group-hover/new-chat:text-brand-contrast"
+                                        }`}
+                                    >
+                                        <Plus
+                                            className="h-3 w-3 transition-transform duration-200 group-hover/new-chat:rotate-90"
+                                            aria-hidden="true"
+                                        />
+                                    </span>
+                                    <span className="relative z-10 whitespace-nowrap">
+                                        {t(
+                                            "workspace.agent.newConversation",
+                                            "新建对话",
+                                        )}
+                                    </span>
+                                    {chatIsActive ? (
+                                        <motion.span
+                                            layoutId="workspace-island-active-dot"
+                                            aria-hidden="true"
+                                            transition={
+                                                reduceMotion
+                                                    ? { duration: 0 }
+                                                    : FLUID_SPRING
+                                            }
+                                            className="pointer-events-none absolute bottom-[1px] left-1/2 z-[2] h-[2px] w-4 -translate-x-1/2 rounded-full bg-brand"
+                                        />
+                                    ) : null}
+                                </button>
 
-                            <span
-                                className="mx-1 h-4 w-px shrink-0 bg-border"
-                                aria-hidden="true"
-                            />
-                        </>
-                    ) : null}
+                                <span
+                                    className="mx-1 h-4 w-px shrink-0 bg-border"
+                                    aria-hidden="true"
+                                />
+                            </>
+                        ) : null}
 
-                    <nav
-                        aria-label={t("workspace.agent.tools")}
-                        className="flex shrink-0 items-center gap-0.5"
-                    >
-                        {utilityItems.map(renderIslandNavItem)}
-                    </nav>
-                </div>
+                        <nav
+                            aria-label={t("workspace.agent.tools")}
+                            className="flex shrink-0 items-center"
+                        >
+                            <AnimatePresence initial={false}>
+                                {currentChatItem ? (
+                                    <motion.div
+                                        key="workspace-island-current-chat"
+                                        data-testid="island-current-chat-shell"
+                                        initial={
+                                            reduceMotion
+                                                ? false
+                                                : {
+                                                      width: 0,
+                                                      opacity: 0,
+                                                      scale: 0.74,
+                                                  }
+                                        }
+                                        animate={{
+                                            width: "auto",
+                                            opacity: 1,
+                                            scale: 1,
+                                            transition: reduceMotion
+                                                ? { duration: 0 }
+                                                : SQUEEZE_ENTER_TRANSITION,
+                                        }}
+                                        exit={
+                                            reduceMotion
+                                                ? {
+                                                      opacity: 0,
+                                                      transition: {
+                                                          duration: 0,
+                                                      },
+                                                  }
+                                                : {
+                                                      width: 0,
+                                                      opacity: 0,
+                                                      scale: 0.74,
+                                                      transition:
+                                                          SQUEEZE_EXIT_TRANSITION,
+                                                  }
+                                        }
+                                        style={{ originX: 0.2 }}
+                                        className="flex shrink-0 items-center overflow-hidden"
+                                    >
+                                        <div className="pr-0.5">
+                                            {renderIslandNavItem(
+                                                currentChatItem,
+                                            )}
+                                        </div>
+                                    </motion.div>
+                                ) : null}
+                            </AnimatePresence>
+
+                            <div className="flex shrink-0 items-center gap-0.5">
+                                {staticUtilityItems.map(renderIslandNavItem)}
+                            </div>
+                        </nav>
+                    </motion.div>
+                </LayoutGroup>
 
                 {/* Right quiet utilities: Clean Search trigger + Account menu */}
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5 justify-self-end">
                     {chatEnabled ? (
                         <button
                             type="button"
                             onClick={openSearch}
-                            className="group/search flex h-9 items-center gap-2 rounded-full px-2.5 text-caption text-ink-muted transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-[0.96]"
+                            className="hover-theme-pill group/search flex h-9 items-center gap-2 rounded-full px-2.5 text-caption text-ink-muted transition-colors duration-150 hover:text-ink"
                             title={`${t("workspace.agent.searchPlaceholder", "搜索对话")} (${shortcutLabel})`}
                             aria-label={t(
                                 "workspace.agent.searchPlaceholder",
@@ -560,7 +783,7 @@ const WorkspaceSidebar = ({
                                     onClick={handleNewChat}
                                     className={`grid h-8 w-8 place-items-center rounded-lg transition-colors ${
                                         chatIsActive
-                                            ? "bg-surface-muted text-ink"
+                                            ? "spatial-island-active-pill text-brand-fg"
                                             : "text-ink-muted hover:bg-surface-hover hover:text-ink"
                                     }`}
                                     aria-label={t(
@@ -592,36 +815,114 @@ const WorkspaceSidebar = ({
                     </div>
                 </div>
                 <nav
-                    className="mt-2 flex gap-1 overflow-x-auto pb-0.5"
+                    className="mt-2 flex items-center overflow-x-auto pb-0.5"
                     aria-label={t("workspace.agent.workspaceNav")}
                 >
-                    {utilityItems.map(
-                        ({ view, icon: Icon, label }) => {
-                            const active =
-                                view === "chat"
-                                    ? !activeView
-                                    : activeView === view;
+                    <AnimatePresence initial={false}>
+                        {currentChatItem ? (
+                            <motion.div
+                                key="workspace-mobile-current-chat"
+                                initial={
+                                    reduceMotion
+                                        ? false
+                                        : { width: 0, opacity: 0, scale: 0.74 }
+                                }
+                                animate={{
+                                    width: "auto",
+                                    opacity: 1,
+                                    scale: 1,
+                                    transition: reduceMotion
+                                        ? { duration: 0 }
+                                        : SQUEEZE_ENTER_TRANSITION,
+                                }}
+                                exit={
+                                    reduceMotion
+                                        ? {
+                                              opacity: 0,
+                                              transition: { duration: 0 },
+                                          }
+                                        : {
+                                              width: 0,
+                                              opacity: 0,
+                                              scale: 0.74,
+                                              transition:
+                                                  SQUEEZE_EXIT_TRANSITION,
+                                          }
+                                }
+                                style={{ originX: 0.2 }}
+                                className="flex shrink-0 items-center overflow-hidden"
+                            >
+                                <div className="pr-1">
+                                    {(() => {
+                                        const {
+                                            view,
+                                            icon: Icon,
+                                            label,
+                                        } = currentChatItem;
+                                        const active = isViewActive(view);
+                                        return (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    onSelectView(view)
+                                                }
+                                                onTouchStart={() =>
+                                                    prefetchViewChunk(view)
+                                                }
+                                                aria-current={
+                                                    active ? "page" : undefined
+                                                }
+                                                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors ${
+                                                    active
+                                                        ? "spatial-island-active-pill font-semibold text-brand-fg"
+                                                        : "text-ink-muted hover:bg-surface-hover hover:text-ink"
+                                                }`}
+                                            >
+                                                <Icon
+                                                    className={`h-3.5 w-3.5 shrink-0 ${
+                                                        active
+                                                            ? "text-brand"
+                                                            : ""
+                                                    }`}
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="max-w-[120px] truncate">
+                                                    {label}
+                                                </span>
+                                            </button>
+                                        );
+                                    })()}
+                                </div>
+                            </motion.div>
+                        ) : null}
+                    </AnimatePresence>
+                    <div className="flex shrink-0 items-center gap-1">
+                        {staticUtilityItems.map(({ view, icon: Icon, label }) => {
+                            const active = isViewActive(view);
                             return (
                                 <button
                                     key={view}
                                     type="button"
                                     onClick={() => onSelectView(view)}
+                                    onTouchStart={() => prefetchViewChunk(view)}
                                     aria-current={active ? "page" : undefined}
                                     className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-caption transition-colors ${
                                         active
-                                            ? "sidebar-pill-active bg-surface-muted font-semibold text-ink"
+                                            ? "spatial-island-active-pill font-semibold text-brand-fg"
                                             : "text-ink-muted hover:bg-surface-hover hover:text-ink"
                                     }`}
                                 >
                                     <Icon
-                                        className="h-3.5 w-3.5"
+                                        className={`h-3.5 w-3.5 shrink-0 ${
+                                            active ? "text-brand" : ""
+                                        }`}
                                         aria-hidden="true"
                                     />
-                                    {label}
+                                    <span>{label}</span>
                                 </button>
                             );
-                        },
-                    )}
+                        })}
+                    </div>
                 </nav>
             </div>
 
@@ -651,11 +952,6 @@ const WorkspaceSidebar = ({
                         <span className="truncate text-caption font-semibold text-ink">
                             {t("blog.agentChat.recentChats")}
                         </span>
-                        {totalSessions > 0 ? (
-                            <span className="rounded-full bg-surface-muted px-1.5 py-[1px] text-[10px] font-medium tabular-nums text-ink-muted">
-                                {totalSessions}
-                            </span>
-                        ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-0.5">
                         <button

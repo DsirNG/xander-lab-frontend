@@ -57,6 +57,13 @@ export const blogService = {
     syncToWechatMp: (id, config) =>
         post(`${BASE}/posts/${id}/sync/wechat_mp`, undefined, config),
 
+    /**
+     * DELETE /api/blog/posts/{id}/sync/{platform}
+     * 取消同步：删除该平台上的这篇文章并清掉同步记录。
+     */
+    unsyncFrom: (id, platform, config) =>
+        del(`${BASE}/posts/${id}/sync/${platform}`, undefined, config),
+
     /** PUT /api/blog/posts/{id} */
     updateBlog: (id, blogData, config) =>
         put(`${BASE}/posts/${id}`, blogData, config),

@@ -15,7 +15,7 @@ const WorkspaceAgentSkeleton = ({ fullPage = false }) => {
             aria-busy="true"
             aria-label="loading"
         >
-            <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 px-4 py-8 sm:px-8">
+            <div className="skeleton-fade-in mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 px-4 py-8 sm:px-8">
                 {/* Turn 1: User bubble */}
                 <div className="flex justify-end">
                     <div className="flex w-52 max-w-[70%] flex-col gap-2 rounded-2xl bg-accent-soft px-4 py-3">

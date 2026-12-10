@@ -20,7 +20,7 @@ export const OWNER_CONFIG_SECTIONS = {
     "code-sandbox": ["runtime"],
     payment: ["all", "payment"],
     "content-automation": ["all", "storage", "mail"],
-    "platform-integration": ["all", "runtime", "storage", "mail", "platform"],
+    "platform-integration": ["all", "runtime", "storage", "mail", "platform", "publishing"],
     "bloghtml-preview": ["all", "runtime", "storage"],
 };
 
@@ -48,6 +48,10 @@ export const SETTINGS_PAGES = {
     "platform-settings": {
         section: "platform",
         owners: ["core", "platform-integration"],
+    },
+    "publishing-settings": {
+        section: "publishing",
+        owners: ["platform-integration"],
     },
     "storage-compatibility": {
         section: "storage",

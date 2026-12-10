@@ -165,7 +165,7 @@ const WorkspaceAccountMenu = ({
                     setMenuOpen(false);
                     onOpenSettings("account");
                 }}
-                className="group/profile flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-hover"
+                className="hover-theme-pill group/profile flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors"
             >
                 <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-muted text-body font-semibold uppercase text-ink ring-1 ring-border">
                     {avatarText}
@@ -210,7 +210,7 @@ const WorkspaceAccountMenu = ({
                         setMenuOpen(false);
                         onOpenSettings("subscription");
                     }}
-                    className="group/points flex w-full items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface/60 px-3 py-2 text-left transition-all duration-150 hover:border-border-strong hover:bg-surface-hover active:scale-[0.985]"
+                    className="hover-theme-pill group/points flex w-full items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface/60 px-3 py-2 text-left transition-colors duration-150 hover:border-border-strong"
                 >
                     <span className="text-caption font-medium text-ink-muted">
                         {t("workspace.points")}
@@ -244,7 +244,7 @@ const WorkspaceAccountMenu = ({
                                 setMenuOpen(false);
                                 item.onSelect();
                             }}
-                            className="group/item relative flex min-h-9 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-caption font-medium text-ink-secondary transition-colors duration-150 hover:text-ink active:scale-[0.99]"
+                            className="group/item relative flex min-h-9 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-caption font-medium text-ink-secondary transition-colors duration-150 hover:text-ink"
                         >
                             {hovered ? (
                                 <motion.span
@@ -255,7 +255,7 @@ const WorkspaceAccountMenu = ({
                                             ? { duration: 0 }
                                             : HOVER_SPRING
                                     }
-                                    className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
+                                    className="theme-pill-hover pointer-events-none absolute inset-0 rounded-xl"
                                 />
                             ) : null}
                             <span className="relative z-10 flex items-center gap-2.5">

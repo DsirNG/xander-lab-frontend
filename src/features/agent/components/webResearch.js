@@ -38,5 +38,6 @@ export function webResearchResult(raw) {
         failed: wrapper.ok === false || result.ok === false || data.ok === false,
         errorCode: typeof data.errorCode === "string" ? data.errorCode : "WEB_PROVIDER_UNAVAILABLE",
         query: typeof data.query === "string" ? data.query.slice(0, 500) : "",
+        url: safeSourceUrl(data.url || result.url || wrapper.url),
     };
 }

@@ -26,6 +26,6 @@
 /version.json
   Cache-Control: no-store, no-cache, must-revalidate
 
-# Vite assets are content-hashed and can be cached permanently.
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+# Vite `/assets/*` caching is handled by `functions/assets/[[path]].js`
+# so missing assets return 404 (`Cache-Control: no-store`) instead of caching
+# SPA fallback `index.html` (`text/html`) with `immutable`.

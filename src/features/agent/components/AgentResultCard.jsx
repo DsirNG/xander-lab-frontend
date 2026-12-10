@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { AlertCircle, Check, ChevronDown, ChevronRight } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import Modal from "@shared/ui/overlays/Modal";
 import { resultCardModel, cardFieldValue } from "./resultCardModel";
@@ -15,16 +16,60 @@ import { isAudioTool } from "./audioTools";
 import PresentationResultCard from "./PresentationResultCard";
 import { presentationTools } from "./presentation";
 
-const sanitizeDetailPayload = (raw) => {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
-    const clean = { ...raw };
-    delete clean.hint;
-    delete clean.guidance;
-    if (clean.result && typeof clean.result === "object" && !Array.isArray(clean.result)) {
-        clean.result = sanitizeDetailPayload(clean.result);
+const PROCESS_RESULT_TOOLS = new Set([
+    "recall_memory",
+    "remember",
+    "delegate_subtask",
+    "query_posts",
+    "get_blog_post",
+    "query_unsynced_posts",
+    "query_plan_series",
+    "query_plans",
+    "query_email_reminders",
+    "query_knowledge",
+]);
+
+const isProcessResult = (tool, family, rows) => {
+    if (PROCESS_RESULT_TOOLS.has(tool)) {
+        return !rows.some((row) => row.actions.length > 0);
     }
-    if (clean.data && typeof clean.data === "object" && !Array.isArray(clean.data)) {
-        clean.data = sanitizeDetailPayload(clean.data);
+    return family === "tool" || family === "memory" || family === "subtask";
+};
+
+const INTERNAL_DETAIL_KEYS = new Set([
+    "hint",
+    "guidance",
+    "untrustedContent",
+    "rawHeaders",
+    "stack",
+]);
+
+const SENSITIVE_KEY_PATTERN =
+    /token|secret|password|passwd|authorization|cookie|api[_-]?key|private[_-]?key|credential/i;
+
+const sanitizeDetailString = (value) =>
+    value
+        .replace(
+            /\b(gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})/gi,
+            "[REDACTED]",
+        )
+        .replace(
+            /((?:验证码|校验码|动态码|安全码|verification\s*code|security\s*code|passcode|one-time\s*code|otp(?:\s*code)?)\s*[:：是为]?\s*)[0-9]{4,8}\b/gi,
+            "$1******",
+        );
+
+const sanitizeDetailPayload = (raw) => {
+    if (typeof raw === "string") return sanitizeDetailString(raw);
+    if (Array.isArray(raw)) return raw.map((item) => sanitizeDetailPayload(item));
+    if (!raw || typeof raw !== "object") return raw;
+    const clean = {};
+    for (const [key, value] of Object.entries(raw)) {
+        if (INTERNAL_DETAIL_KEYS.has(key)) continue;
+        if (SENSITIVE_KEY_PATTERN.test(key)) {
+            clean[key] = "[REDACTED]";
+            continue;
+        }
+        clean[key] = sanitizeDetailPayload(value);
     }
     return clean;
 };
@@ -54,6 +99,7 @@ export default function AgentResultCard({
     const [busy, setBusy] = useState(null);
     const [error, setError] = useState(false);
     const [detail, setDetail] = useState(null);
+    const [open, setOpen] = useState(false);
     const lock = useRef(false);
     const card = resultCardModel(tool, result);
     const label = (key) => t(`agentCards.${key}`);
@@ -146,6 +192,165 @@ export default function AgentResultCard({
                   ? "partial"
                   : "completed"),
     );
+
+    if (isProcessResult(tool, card.family, visibleRows)) {
+        const Chevron = open ? ChevronDown : ChevronRight;
+        const StatusIcon = card.failed ? AlertCircle : Check;
+        const firstRowHint = sanitizeDetailString(
+            String(visibleRows[0]?.title || visibleRows[0]?.description || ""),
+        );
+        return (
+            <section className="w-full min-w-0 text-caption leading-5 text-ink-muted">
+                <button
+                    type="button"
+                    onClick={() => setOpen((current) => !current)}
+                    aria-expanded={open}
+                    className="group flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-muted/50 hover:text-ink-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                    <StatusIcon
+                        className={`h-3.5 w-3.5 shrink-0 ${card.failed ? "text-danger" : "text-success"}`}
+                        aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                        <span className="text-ink-secondary">
+                            {label(card.family)}
+                        </span>
+                        {card.family === "tool" && tool ? (
+                            <span className="ml-1.5 text-ink-faint">{tool}</span>
+                        ) : null}
+                        {card.error ? (
+                            <span className="ml-1 text-danger">
+                                · {card.error}
+                            </span>
+                        ) : firstRowHint ? (
+                            <span className="ml-1.5 text-ink-muted">
+                                {firstRowHint}
+                            </span>
+                        ) : null}
+                    </span>
+                    <span
+                        className={`shrink-0 text-micro ${card.failed ? "text-danger" : "text-ink-faint"}`}
+                    >
+                        {statusText}
+                    </span>
+                    <Chevron
+                        className="h-3.5 w-3.5 shrink-0 text-ink-faint transition-colors group-hover:text-ink-secondary"
+                        aria-hidden="true"
+                    />
+                    <span className="sr-only">
+                        {open
+                            ? t("blog.agentChat.traceHide")
+                            : t("blog.agentChat.traceShow")}
+                    </span>
+                </button>
+                {open ? (
+                    <div
+                        className={`ml-2 mt-1 border-l py-1 pl-4 ${
+                            card.failed ? "border-danger/40" : "border-border"
+                        }`}
+                    >
+                        {card.notice ? (
+                            <div className="text-caption text-ink-muted">
+                                {label(card.notice)}
+                            </div>
+                        ) : null}
+                        {card.error ? (
+                            <div
+                                role="alert"
+                                className="break-words text-caption text-danger"
+                            >
+                                {card.error}
+                            </div>
+                        ) : null}
+                        {card.empty ? (
+                            <div className="text-caption text-ink-muted">
+                                {label("empty")}
+                            </div>
+                        ) : null}
+                        {card.summary.length > 0 ? (
+                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-ink-muted">
+                                {card.summary.map((field) => (
+                                    <span key={field.key}>
+                                        {label(`fields.${field.key}`)}:{" "}
+                                        {cardFieldValue(field, t)}
+                                    </span>
+                                ))}
+                            </div>
+                        ) : null}
+                        {visibleRows.length > 0 ? (
+                            <div className="mt-1.5 max-h-80 space-y-2 overflow-y-auto">
+                                {visibleRows.map((row, index) => (
+                                    <div
+                                        key={`${row.id}:${index}`}
+                                        className="min-w-0 border-t border-border/60 pt-2 first:border-t-0 first:pt-0"
+                                    >
+                                        <div className="flex flex-wrap items-start justify-between gap-2">
+                                            <span className="min-w-0 break-words font-medium text-ink-secondary">
+                                                {card.family === "memory"
+                                                    ? label("memory")
+                                                    : row.title
+                                                      ? sanitizeDetailString(
+                                                            String(row.title),
+                                                        )
+                                                      : row.id
+                                                        ? `#${row.id}`
+                                                        : label(card.family)}
+                                            </span>
+                                            {row.status ? (
+                                                <span className="text-micro text-ink-faint">
+                                                    {t(
+                                                        `agentCards.statuses.${row.status}`,
+                                                        {
+                                                            defaultValue:
+                                                                row.status,
+                                                        },
+                                                    )}
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                        {row.description ? (
+                                            <div className="mt-0.5 whitespace-pre-wrap break-words text-caption text-ink-secondary">
+                                                {sanitizeDetailString(
+                                                    String(row.description),
+                                                )}
+                                            </div>
+                                        ) : null}
+                                        {row.fields
+                                            .filter(
+                                                (field) =>
+                                                    card.family !== "memory" ||
+                                                    field.key !== "action",
+                                            )
+                                            .map((field) => (
+                                                <div
+                                                    key={field.key}
+                                                    className="mt-0.5 break-words text-micro text-ink-muted"
+                                                >
+                                                    {label(
+                                                        `fields.${field.key}`,
+                                                    )}
+                                                    :{" "}
+                                                    {cardFieldValue(field, t)}
+                                                </div>
+                                            ))}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : null}
+                        {visibleRows.length === 0 ? (
+                            <pre className="mt-1.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-control bg-surface-muted/60 p-2.5 font-mono text-micro text-ink-secondary">
+                                {JSON.stringify(
+                                    sanitizeDetailPayload(result),
+                                    null,
+                                    2,
+                                )}
+                            </pre>
+                        ) : null}
+                    </div>
+                ) : null}
+            </section>
+        );
+    }
 
     return (
         <section

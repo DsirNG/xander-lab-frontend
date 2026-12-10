@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import FileArtifactIcon from "./FileArtifactIcon";
 import { useAgentImagePreview } from "./AgentImagePreview";
 import AgentMarkdown from "./AgentMarkdown";
+import PluginIcon from "./PluginIcon";
+import { tokenizePluginMentions } from "./pluginMention";
 import AgentMessageActions from "./AgentMessageActions";
 import { AgentThoughtCard } from "./AgentConversationMessage";
 import { formatImageReplyContent } from "./imageResult";
@@ -116,12 +118,16 @@ const WorkspaceAgentConversationMessage = ({
             <div
                 className={
                     isUser
-                        ? "max-w-[85%] text-[15px] leading-7 text-ink sm:max-w-[75%]"
+                        ? "flex max-w-[85%] flex-col items-end text-[15px] leading-7 text-ink sm:max-w-[75%]"
                         : "w-full min-w-0 py-1 text-[15px] leading-7 text-ink"
                 }
             >
                 {isUser ? (
-                    <div className="rounded-2xl border border-border-subtle bg-surface-muted/85 px-4 py-2.5 shadow-subtle">
+                    <div
+                        className={`rounded-2xl bg-accent/10 px-4 py-2.5 ${
+                            editing ? "w-full" : "w-fit max-w-full"
+                        }`}
+                    >
                         <MessageAttachments attachments={attachments} />
                         {editing ? (
                             <>
@@ -145,7 +151,40 @@ const WorkspaceAgentConversationMessage = ({
                                     <button type="button" onClick={onEditSubmit} disabled={!editValue.trim()} className="rounded-control bg-ink px-4 py-2 text-caption text-canvas disabled:opacity-50">{t("blog.agentChat.send")}</button>
                                 </div>
                             </>
-                        ) : <span className="whitespace-pre-wrap">{content}</span>}
+                        ) : (() => {
+                            const tokens = tokenizePluginMentions(content);
+                            if (
+                                !tokens.some(
+                                    (token) => token.type === "mention",
+                                )
+                            ) {
+                                return (
+                                    <span className="whitespace-pre-wrap">
+                                        {content}
+                                    </span>
+                                );
+                            }
+                            return (
+                                <span className="whitespace-pre-wrap">
+                                    {tokens.map((token, idx) =>
+                                        token.type === "mention" ? (
+                                            <span
+                                                key={`${token.raw}-${idx}`}
+                                                className="inline-flex items-center gap-1 align-baseline font-medium text-[#1a73e8] dark:text-[#60a5fa]"
+                                            >
+                                                <PluginIcon
+                                                    pluginKey={token.pluginKey}
+                                                    className="inline-block h-4 w-4 shrink-0 translate-y-[1px]"
+                                                />
+                                                <span>{token.label}</span>
+                                            </span>
+                                        ) : (
+                                            <span key={idx}>{token.value}</span>
+                                        ),
+                                    )}
+                                </span>
+                            );
+                        })()}
                     </div>
                 ) : isStreaming ? (
                     content ? (

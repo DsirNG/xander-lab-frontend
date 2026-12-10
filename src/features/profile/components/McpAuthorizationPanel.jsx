@@ -32,6 +32,11 @@ const McpAuthorizationPanel = () => {
             url: `${baseUrl}/api/mcp/juejin`,
         },
         {
+            id: "wechat_mp",
+            name: t("profile.mcp.wechatMpEndpoint"),
+            url: `${baseUrl}/api/mcp/wechat_mp`,
+        },
+        {
             id: "dual",
             name: t("profile.mcp.dualEndpoint"),
             url: `${baseUrl}/api/mcp/dual`,

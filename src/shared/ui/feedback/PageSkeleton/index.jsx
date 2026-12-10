@@ -33,37 +33,54 @@ const PageSkeleton = ({
     className = "",
 }) => {
     const outer = compact
-        ? `w-full min-w-0 py-2 ${className}`
-        : `flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-canvas px-4 py-6 sm:px-6 ${className}`;
+        ? `skeleton-fade-in w-full min-w-0 py-2 ${className}`
+        : `skeleton-fade-in flex h-full min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-canvas px-4 py-6 sm:px-6 ${className}`;
 
     if (variant === "workspace") {
         return (
             <div
-                className={`flex h-full min-h-screen w-full min-w-0 flex-col bg-canvas px-4 py-6 sm:px-8 ${className}`}
+                className={`flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-canvas ${className}`}
                 aria-busy="true"
                 aria-label="loading"
             >
-                <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-between gap-8 py-4">
-                    <div className="flex justify-center">
-                        <div className={`${BAR} h-8 w-44 opacity-60`} />
+                <div className="skeleton-fade-in flex min-h-0 flex-1 flex-col">
+                    {/* Mirrors WorkspaceSidebar desktop top bar (h-16, px-5) */}
+                    <div className="flex h-16 shrink-0 items-center justify-between gap-4 px-5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+                        <div className="flex items-center gap-2 justify-self-start">
+                            <div className={`${BLOCK} h-5 w-5 rounded-[5px]`} />
+                            <div className={`${BAR} h-3.5 w-14`} />
+                            <div
+                                className={`${BAR} ml-1 hidden h-7 w-7 opacity-60 lg:block`}
+                            />
+                        </div>
+                        <div
+                            className={`${BLOCK} hidden h-10 w-72 justify-self-center rounded-full border border-border-subtle lg:block`}
+                        />
+                        <div className={`${BAR} h-8 w-8 justify-self-end`} />
                     </div>
-                    <div className="space-y-6">
+
+                    {/* Mirrors top-aligned chat stream (max-w-3xl, py-8) */}
+                    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-7 overflow-hidden px-4 py-8 sm:px-8">
                         <div className="flex justify-end">
-                            <div className="w-48 max-w-[65%] space-y-2 rounded-2xl bg-surface/70 px-4 py-3">
+                            <div className="w-52 max-w-[70%] space-y-2 rounded-2xl bg-brand-soft/60 px-4 py-3">
                                 <div className={`${BAR} h-3 w-full`} />
                                 <div className={`${BAR} h-3 w-2/3`} />
                             </div>
                         </div>
-                        <div className="space-y-2.5">
-                            <div className={`${BAR} h-3 w-[85%]`} />
-                            <div className={`${BAR} h-3 w-[70%]`} />
-                            <div className={`${BAR} h-3 w-[45%] opacity-70`} />
+                        <div className="space-y-3 py-1">
+                            <div className={`${BAR} h-3 w-[88%]`} />
+                            <div className={`${BAR} h-3 w-[74%]`} />
+                            <div className={`${BAR} h-3 w-[48%] opacity-70`} />
                         </div>
                     </div>
-                    <div className="mx-auto w-full max-w-2xl">
-                        <div
-                            className={`${BLOCK} h-14 w-full rounded-2xl border border-border-subtle`}
-                        />
+
+                    {/* Mirrors bottom AgentComposer dock (max-w-3xl, pb-5) */}
+                    <div className="shrink-0 px-4 pb-5 pt-2 sm:px-6">
+                        <div className="mx-auto w-full max-w-3xl">
+                            <div
+                                className={`${BLOCK} h-[92px] w-full rounded-3xl border border-border-subtle`}
+                            />
+                        </div>
                     </div>
                 </div>
                 <SkeletonCaption text={text} />

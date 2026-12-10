@@ -61,6 +61,7 @@ export default defineConfig([
     },
     {
         files: [
+            "functions/**/*.js",
             "scripts/**/*.js",
             "vite.config.js",
             "postcss.config.js",
@@ -69,7 +70,7 @@ export default defineConfig([
         ],
         languageOptions: {
             ecmaVersion: "latest",
-            globals: globals.node,
+            globals: { ...globals.node, ...globals.serviceworker },
             parserOptions: { sourceType: "module" },
         },
         rules: {

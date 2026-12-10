@@ -4,6 +4,11 @@ import {
     parseToolPayload,
 } from "./services/agentConversationService";
 export { parseToolPayload };
+export {
+    getCachedAgentConfig,
+    prefetchAgentConfig,
+    resetAgentConfigCache,
+} from "./services/agentConfigCache";
 
 /** Workspace capability: read backend-controlled agent feature flags. */
 export const getAgentConfig = (config) =>

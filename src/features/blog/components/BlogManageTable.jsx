@@ -9,6 +9,7 @@ import {
     Send,
     Trash2,
     Undo,
+    X,
 } from "lucide-react";
 import DataTable from "@shared/ui/data-display/DataTable";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
@@ -88,31 +89,85 @@ const buildPostActions = ({
     return menuItems.map((item) => ({ ...item, disabled: busy }));
 };
 
-const renderPlatformBadges = (post, t) => {
+const platformLabel = (platform, t) =>
+    platform === "csdn"
+        ? "CSDN"
+        : t(`profile.platformConnections.platforms.${platform}`, platform);
+
+const kindLabel = (kind, t) =>
+    kind === "draft"
+        ? t("articleSync.kindDraft", "草稿")
+        : kind === "published"
+          ? t("articleSync.kindPublished", "已发布")
+          : null;
+
+const renderPlatformBadges = (post, t, onUnsync) => {
     const localSynced = getLocalSyncedPlatforms(post.id);
     const wechatSynced = Boolean(post.wechatMpSynced || post.wechat_mpSynced);
-    const hasAny =
-        post.csdnSynced ||
-        post.juejinSynced ||
-        wechatSynced ||
-        localSynced.length > 0;
+    // 后端给出每个平台的同步产物与跳转地址；旧载荷只有布尔标记，按平台去重后作为兜底。
+    const synced = Array.isArray(post.platformSync) ? post.platformSync : [];
+    const known = new Set(synced.map((item) => item.platform));
+    const legacyOnly = [
+        post.csdnSynced ? "csdn" : null,
+        post.juejinSynced ? "juejin" : null,
+        wechatSynced ? "wechat_mp" : null,
+    ].filter((platform) => platform && !known.has(platform));
+    const hasAny = synced.length > 0 || legacyOnly.length > 0 || localSynced.length > 0;
     return (
         <div className="flex flex-wrap gap-1.5">
-            {post.csdnSynced ? (
-                <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
-                    CSDN
+            {synced.map((item) => {
+                const kind = kindLabel(item.kind, t);
+                const label = platformLabel(item.platform, t);
+                // 公众号删除要区分草稿与已群发两套接口，站内暂不提供，所以不给删除入口。
+                const removable = item.platform !== "wechat_mp" && Boolean(onUnsync);
+                return (
+                    <span
+                        key={item.platform}
+                        className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary"
+                    >
+                        {item.url ? (
+                            <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(event) => event.stopPropagation()}
+                                title={t("articleSync.viewOnPlatform", "查看")}
+                                className="hover:text-ink-primary hover:underline"
+                            >
+                                {label}
+                                {kind ? ` · ${kind}` : ""}
+                            </a>
+                        ) : (
+                            <span>
+                                {label}
+                                {kind ? ` · ${kind}` : ""}
+                            </span>
+                        )}
+                        {removable ? (
+                            <button
+                                type="button"
+                                title={t("articleSync.unsync", "取消同步")}
+                                aria-label={t("articleSync.unsync", "取消同步")}
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onUnsync(post, item.platform);
+                                }}
+                                className="rounded-sm p-0.5 text-ink-faint transition-colors hover:bg-danger-soft hover:text-danger-fg"
+                            >
+                                <X className="h-3 w-3" />
+                            </button>
+                        ) : null}
+                    </span>
+                );
+            })}
+            {legacyOnly.map((platform) => (
+                <span
+                    key={platform}
+                    className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary"
+                >
+                    {platformLabel(platform, t)}
                 </span>
-            ) : null}
-            {post.juejinSynced ? (
-                <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
-                    {t("profile.blogManage.platformJuejin", "掘金")}
-                </span>
-            ) : null}
-            {wechatSynced ? (
-                <span className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-micro font-medium text-ink-secondary">
-                    {t("profile.platformConnections.platforms.wechat_mp")}
-                </span>
-            ) : null}
+            ))}
             {localSynced.slice(0, 2).map((platformId) => (
                 <span
                     key={platformId}
@@ -169,6 +224,7 @@ const BlogManageTable = ({
     onSync,
     busy = false,
     onDelete,
+    onUnsync,
 }) => {
     const scrollContainerRef = useRef(null);
     const isInfinite = loadMode === "infinite";
@@ -309,6 +365,7 @@ const BlogManageTable = ({
                                                         {renderPlatformBadges(
                                                             post,
                                                             t,
+                                                            onUnsync,
                                                         )}
                                                     </div>
                                                     <span className="text-micro tabular-nums text-ink-faint">
@@ -426,7 +483,7 @@ const BlogManageTable = ({
                     key: "platform",
                     title: t("profile.blogManage.platform", "平台"),
                     width: "15%",
-                    render: (post) => renderPlatformBadges(post, t),
+                    render: (post) => renderPlatformBadges(post, t, onUnsync),
                 },
                 {
                     key: "time",
@@ -515,6 +572,7 @@ BlogManageTable.propTypes = {
     onSync: PropTypes.func.isRequired,
     busy: PropTypes.bool,
     onDelete: PropTypes.func.isRequired,
+    onUnsync: PropTypes.func,
 };
 
 export default BlogManageTable;

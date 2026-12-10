@@ -75,6 +75,6 @@ describe("article library", () => {
         fireEvent.click(screen.getByText("sync"));
         expect(screen.getByText("Sync:17")).toBeInTheDocument();
         fireEvent.click(screen.getByText("edit"));
-        expect(screen.getByText("?view=publish&id=17")).toBeInTheDocument();
+        expect(screen.getByText("?tab=publish&id=17")).toBeInTheDocument();
     });
 });

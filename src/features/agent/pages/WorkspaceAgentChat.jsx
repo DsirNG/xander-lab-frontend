@@ -13,7 +13,7 @@ import {
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, Brain, FileText, PanelRightOpen } from "lucide-react";
+import { ArrowDown, FileText } from "lucide-react";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { workspaceOutputs } from "../utils/workspaceOutputs";
 import { restoreResultMessages } from "../components/resultCardModel";
@@ -67,6 +67,8 @@ const WorkspaceAgentChatContent = () => {
     const reduceMotion = useReducedMotion();
     const toast = useToast();
     const queryParam = searchParams.get("q");
+    const draftParam = searchParams.get("draft");
+    const pluginParam = searchParams.get("plugin");
     const { userInfo } = useAuthSession();
 
     const displayName =
@@ -468,6 +470,9 @@ const WorkspaceAgentChatContent = () => {
     useAgentQueryBootstrap({
         conversationId,
         creating,
+        draftParam,
+        pluginParam,
+        plugins,
         queryParam,
         searchParams,
         setInput,
@@ -500,13 +505,7 @@ const WorkspaceAgentChatContent = () => {
         >
             {/* Main Chat Content Area */}
             <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-                {workspaceView !== "chat" ||
-                outputs.memories.length > 0 ||
-                outputs.publications.length > 0 ||
-                visibleApprovals.some(
-                    (approval) => approval.toolName === "publish_post",
-                ) ||
-                (outputs.article && !blogTaskId) ? (
+                {workspaceView !== "chat" ? (
                     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
                         <span className="text-caption font-medium text-ink-muted">
                             {workspaceView === "writing"
@@ -517,41 +516,6 @@ const WorkspaceAgentChatContent = () => {
                                     ? t("workspace.agent.nav.memory")
                                     : t("workspace.agent.workspaceTitle")}
                         </span>
-                        <div className="flex min-w-0 items-center gap-1.5">
-                            {outputs.memories.length ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setMemoryOpen(true)}
-                                    className="flex items-center gap-1.5 rounded-menu-item px-2.5 py-1.5 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
-                                >
-                                    <Brain className="h-3.5 w-3.5" />
-                                    {t("workspace.agent.memoryReferenced")}
-                                </button>
-                            ) : null}
-                            {outputs.publications.length ||
-                            visibleApprovals.some(
-                                (approval) =>
-                                    approval.toolName === "publish_post",
-                            ) ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setPublishOpen(true)}
-                                    className="rounded-menu-item px-2.5 py-1.5 text-caption font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
-                                >
-                                    {t("workspace.agent.publishChannels")}
-                                </button>
-                            ) : null}
-                            {outputs.article && !blogTaskId ? (
-                                <button
-                                    type="button"
-                                    onClick={reopenArticle}
-                                    className="flex items-center gap-1.5 rounded-menu-item px-2.5 py-1.5 text-caption font-medium text-ink-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-ink"
-                                >
-                                    <PanelRightOpen className="h-3.5 w-3.5" />
-                                    {t("blog.agent.article")}
-                                </button>
-                            ) : null}
-                        </div>
                     </header>
                 ) : null}
 
@@ -605,7 +569,6 @@ const WorkspaceAgentChatContent = () => {
                                         setDeepThinking((current) => !current)
                                     }
                                     plugins={plugins}
-                                    onPluginPreview={setPreviewPlugin}
                                     t={t}
                                 />
                                 <div className="mt-2 text-center text-micro text-ink-faint/75">
@@ -726,7 +689,6 @@ const WorkspaceAgentChatContent = () => {
                                         setDeepThinking((current) => !current)
                                     }
                                     plugins={plugins}
-                                    onPluginPreview={setPreviewPlugin}
                                     t={t}
                                 />
                                 <div className="mt-2 text-center text-micro text-ink-faint/75">

@@ -175,4 +175,29 @@ describe("business result card actions", () => {
         expect(screen.getByRole("textbox")).toBeDisabled();
         expect(screen.getByText("1 of 2 answered")).toBeInTheDocument();
     });
+
+    it("expands process tool results directly with redacted details instead of a nested View details button", () => {
+        render(
+            <MemoryRouter>
+                <AgentResultCard
+                    tool="github_list_repos"
+                    result={{
+                        ok: true,
+                        accessToken: "ghp_secret123456789012345",
+                        snippet: "您的验证码：482910，5分钟内有效",
+                        repos: [{ name: "dinqor-ai" }],
+                    }}
+                />
+            </MemoryRouter>,
+        );
+        fireEvent.click(screen.getByRole("button"));
+        expect(screen.getByText(/dinqor-ai/)).toBeInTheDocument();
+        expect(screen.getByText(/\[REDACTED\]/)).toBeInTheDocument();
+        expect(screen.queryByText(/ghp_secret/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/482910/)).not.toBeInTheDocument();
+        expect(screen.getByText(/验证码：\*\*\*\*\*\*/)).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: /查看详情|View details/ }),
+        ).not.toBeInTheDocument();
+    });
 });

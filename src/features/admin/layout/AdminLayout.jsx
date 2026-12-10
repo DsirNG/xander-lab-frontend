@@ -12,7 +12,9 @@ import {
     Menu,
     MessagesSquare,
     PanelsTopLeft,
+    Plug,
     ScrollText,
+    Send,
     Server,
     SlidersHorizontal,
     Smartphone,
@@ -67,16 +69,70 @@ const groups = [
         items: [
             ["payment-settings", "admin.settings.titles.payment", CircleDollarSign],
             ["platform-settings", "admin.settings.titles.platform", PanelsTopLeft],
+            ["publishing-settings", "admin.settings.titles.publishing", Send],
             ["wechat-credential", "admin.wechatCredential.title", KeyRound],
             [
                 "miniprogram-release",
                 "admin.miniprogramRelease.title",
                 Smartphone,
             ],
+            ["plugins", "adminPlugins.title", Plug],
             ["mcp-servers", "admin.mcpServers.title", PanelsTopLeft],
         ],
     },
 ];
+
+const ADMIN_ROUTE_PREFETCHERS = {
+    overview: () => import("@features/admin/pages/AdminOverviewPage"),
+    users: () => import("@features/admin/pages/AdminUsersPage"),
+    usage: () => import("@features/admin/pages/AdminOperationsPage"),
+    orders: () => import("@features/admin/pages/AdminOperationsPage"),
+    "billing-rules": () => import("@features/admin/pages/AdminBusinessSettingsPage"),
+    tasks: () => import("@features/admin/pages/AdminOperationsPage"),
+    "agent-conversations": () =>
+        import("@features/admin/pages/AdminConversationDiagnosticsPage"),
+    "generation-tasks": () =>
+        import("@features/admin/pages/AdminGenerationTasksPage"),
+    logs: () => import("@features/admin/pages/AdminSystemLogsPage"),
+    services: () => import("@features/admin/pages/AdminServicesPage"),
+    storage: () => import("@features/admin/pages/AdminStoragePage"),
+    "cloud-credentials": () =>
+        import("@features/admin/pages/AdminCloudCredentialsPage"),
+    mail: () => import("@features/admin/pages/AdminMailPage"),
+    domains: () => import("@features/admin/pages/AdminDomainsPage"),
+    "agent-web-search": () =>
+        import("@features/admin/pages/AdminAgentWebSearchPage"),
+    "model-providers": () =>
+        import("@features/admin/pages/AdminModelProvidersPage"),
+    "model-pricing": () => import("@features/admin/pages/AdminModelPricingPage"),
+    "feature-model-configs": () =>
+        import("@features/admin/pages/AdminFeatureModelConfigsPage"),
+    "model-playground": () =>
+        import("@features/admin/pages/AdminModelPlaygroundPage"),
+    "payment-settings": () =>
+        import("@features/admin/pages/AdminBusinessSettingsPage"),
+    "platform-settings": () =>
+        import("@features/admin/pages/AdminRuntimeSettingsPage"),
+    "publishing-settings": () =>
+        import("@features/admin/pages/AdminBusinessSettingsPage"),
+    "wechat-credential": () =>
+        import("@features/admin/pages/AdminWechatCredentialPage"),
+    "miniprogram-release": () =>
+        import("@features/admin/pages/AdminMiniprogramReleasePage"),
+    plugins: () => import("@features/admin/pages/AdminPluginsPage"),
+    "mcp-servers": () => import("@features/admin/pages/AdminMcpServersPage"),
+};
+
+const prefetchedAdminRoutes = new Set();
+const prefetchAdminRoute = (to) => {
+    if (prefetchedAdminRoutes.has(to)) return;
+    const loader = ADMIN_ROUTE_PREFETCHERS[to];
+    if (!loader) return;
+    prefetchedAdminRoutes.add(to);
+    loader().catch(() => {
+        prefetchedAdminRoutes.delete(to);
+    });
+};
 
 const AdminNavGroups = ({ t, onNavigate, layoutPrefix = "desktop" }) => {
     const [hoveredTo, setHoveredTo] = useState(null);
@@ -98,7 +154,11 @@ const AdminNavGroups = ({ t, onNavigate, layoutPrefix = "desktop" }) => {
                                 key={to}
                                 to={to}
                                 onClick={onNavigate}
-                                onMouseEnter={() => setHoveredTo(to)}
+                                onMouseEnter={() => {
+                                    setHoveredTo(to);
+                                    prefetchAdminRoute(to);
+                                }}
+                                onFocus={() => prefetchAdminRoute(to)}
                                 className={({ isActive }) =>
                                     `group relative flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-2.5 text-body transition-all duration-150 active:scale-[0.985] ${
                                         isActive

@@ -321,20 +321,10 @@ const BlogPlans = () => {
 
     return (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
-            <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
-                <div className="min-w-0">
-                    <div className="flex items-center gap-2.5">
-                        <div className="text-display font-semibold tracking-tight text-ink">
-                            {t("contentLibrary.plans")}
-                        </div>
-                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
-                            {t("contentLibrary.total", { count: total })}
-                        </span>
-                    </div>
-                    <div className="mt-1 text-caption text-ink-muted">
-                        {t("blogPlans.subtitle")} · {t("contentLibrary.planHint")}
-                    </div>
-                </div>
+            <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4 pt-1">
+                <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                    {t("contentLibrary.total", { count: total })}
+                </span>
                 <div className="flex flex-wrap items-center gap-2">
                     <CollectionViewControls
                         viewMode={viewMode}

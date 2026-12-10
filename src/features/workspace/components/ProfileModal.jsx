@@ -611,9 +611,9 @@ const ProfileModal = ({
                                             handleDockKeyDown(event, index)
                                         }
                                         onClick={() => selectTab(tab.id)}
-                                        className={`relative flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-caption transition-colors duration-150 active:scale-[0.98] md:w-full ${
+                                        className={`relative flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-3 text-left text-caption transition-colors duration-150 md:w-full ${
                                             active
-                                                ? "font-semibold text-ink"
+                                                ? "font-semibold text-brand-fg"
                                                 : "font-medium text-ink-secondary hover:text-ink"
                                         }`}
                                     >
@@ -626,7 +626,7 @@ const ProfileModal = ({
                                                         ? { duration: 0 }
                                                         : DOCK_SPRING
                                                 }
-                                                className="pointer-events-none absolute inset-0 rounded-xl bg-surface-hover"
+                                                className="theme-pill-hover pointer-events-none absolute inset-0 rounded-xl"
                                             />
                                         ) : null}
 
@@ -639,7 +639,7 @@ const ProfileModal = ({
                                                         ? { duration: 0 }
                                                         : DOCK_SPRING
                                                 }
-                                                className="sidebar-pill-active pointer-events-none absolute inset-0 rounded-xl bg-surface-muted"
+                                                className="pointer-events-none absolute inset-0 rounded-xl bg-brand-soft"
                                             />
                                         ) : null}
 

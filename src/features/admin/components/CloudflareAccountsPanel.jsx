@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
     Cloud,
     Database,
+    ExternalLink,
     Globe,
     Layers,
+    Link2,
     Pencil,
     Plus,
     RefreshCw,
@@ -44,7 +46,20 @@ function formatBytesMb(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export default function CloudflareAccountsPanel({ formatNumber }) {
+function domainKindBadge(kind) {
+    if (kind === "workerCustom" || kind === "pagesCustom") {
+        return "bg-success-soft text-success-fg";
+    }
+    if (kind === "external" || kind === "gateway") {
+        return "bg-brand/10 text-brand";
+    }
+    return "bg-surface-muted text-ink-muted";
+}
+
+export default function CloudflareAccountsPanel({
+    formatNumber,
+    servers = [],
+}) {
     const { t, i18n } = useTranslation();
     const [accounts, setAccounts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -180,6 +195,105 @@ export default function CloudflareAccountsPanel({ formatNumber }) {
         if (value == null) return "—";
         return formatNumber ? formatNumber(value) : String(value);
     };
+
+    const domainEntries = useMemo(() => {
+        const byDomain = new Map();
+        const addEntry = (entry) => {
+            const key = entry.domain.toLowerCase();
+            const existing = byDomain.get(key);
+            if (!existing) {
+                byDomain.set(key, entry);
+                return;
+            }
+            const priority = {
+                workerCustom: 1,
+                pagesCustom: 2,
+                gateway: 3,
+                external: 4,
+                pagesDefault: 5,
+                workerInternal: 6,
+            };
+            if ((priority[entry.kind] ?? 9) < (priority[existing.kind] ?? 9)) {
+                byDomain.set(key, {
+                    ...entry,
+                    target: existing.target && existing.target !== entry.target
+                        ? `${entry.target} · ${existing.target}`
+                        : entry.target,
+                });
+            }
+        };
+
+        for (const acct of accounts) {
+            const snap = acct.snapshot;
+            if (!snap) continue;
+            const source = acct.label || acct.accountName || acct.accountId;
+            for (const wd of snap.workerDomains || []) {
+                if (!wd?.hostname) continue;
+                addEntry({
+                    domain: wd.hostname,
+                    kind: "workerCustom",
+                    target: t("admin.servicesHub.cfAccounts.domainOverview.workerTarget", {
+                        name: wd.service,
+                    }),
+                    source,
+                });
+            }
+            for (const page of snap.pages || []) {
+                const rawDomains = Array.isArray(page.domains) && page.domains.length > 0
+                    ? page.domains
+                    : page.subdomain
+                      ? [page.subdomain]
+                      : [];
+                for (const dom of rawDomains) {
+                    if (!dom) continue;
+                    const isDefault = dom.toLowerCase().endsWith(".pages.dev");
+                    addEntry({
+                        domain: dom,
+                        kind: isDefault ? "pagesDefault" : "pagesCustom",
+                        target: t("admin.servicesHub.cfAccounts.domainOverview.pagesTarget", {
+                            name: page.name,
+                        }),
+                        source,
+                    });
+                }
+            }
+        }
+
+        for (const srv of servers || []) {
+            const host = typeof srv?.host === "string" ? srv.host.trim() : "";
+            if (!host || host === "localhost" || host.startsWith("127.0.0.1")) continue;
+            const lower = host.toLowerCase();
+            const serviceLabels = (srv.services || [])
+                .map((s) => s.displayName || s.name)
+                .filter(Boolean);
+            const target = serviceLabels.join(", ") || srv.provider || "—";
+            const kind = lower.endsWith(".workers.dev")
+                ? "workerInternal"
+                : srv.kind === "external_server"
+                  ? "external"
+                  : "gateway";
+            addEntry({
+                domain: host,
+                kind,
+                target,
+                source: t("admin.servicesHub.cfAccounts.domainOverview.clusterSource"),
+            });
+        }
+
+        const order = {
+            workerCustom: 1,
+            pagesCustom: 2,
+            gateway: 3,
+            external: 4,
+            pagesDefault: 5,
+            workerInternal: 6,
+        };
+        return Array.from(byDomain.values()).sort(
+            (a, b) =>
+                (order[a.kind] ?? 9) - (order[b.kind] ?? 9) ||
+                a.domain.localeCompare(b.domain),
+        );
+    }, [accounts, servers, t]);
 
     return (
         <section className="space-y-3">
@@ -465,6 +579,46 @@ export default function CloudflareAccountsPanel({ formatNumber }) {
                                                 </div>
                                             )}
 
+                                            {snap.workerDomains?.length > 0 && (
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="inline-flex items-center gap-1 font-medium text-ink-muted">
+                                                        <Link2 className="h-3.5 w-3.5" />
+                                                        {t(
+                                                            "admin.servicesHub.cfAccounts.domainsLabel",
+                                                        )}{" "}
+                                                        (
+                                                        {
+                                                            snap.workerDomains
+                                                                .length
+                                                        }
+                                                        ):
+                                                    </span>
+                                                    {snap.workerDomains.map(
+                                                        (wd) => (
+                                                            <span
+                                                                key={`${wd.hostname}-${wd.service}`}
+                                                                className="rounded border border-success/30 bg-success-soft/60 px-2 py-0.5 font-mono text-success-fg"
+                                                            >
+                                                                {wd.hostname} →{" "}
+                                                                {wd.service}
+                                                            </span>
+                                                        ),
+                                                    )}
+                                                </div>
+                                            )}
+
+                                            {snap.workersSubdomain && (
+                                                <div className="text-micro text-ink-faint">
+                                                    {t(
+                                                        "admin.servicesHub.cfAccounts.workersSubdomain",
+                                                        {
+                                                            subdomain:
+                                                                snap.workersSubdomain,
+                                                        },
+                                                    )}
+                                                </div>
+                                            )}
+
                                             {snap.pages?.length > 0 && (
                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                     <span className="inline-flex items-center gap-1 font-medium text-ink-muted">
@@ -478,9 +632,12 @@ export default function CloudflareAccountsPanel({ formatNumber }) {
                                                             className="rounded border border-border-subtle bg-surface px-2 py-0.5 font-mono text-ink-secondary"
                                                         >
                                                             {p.name}
-                                                            {p.domains?.[0]
-                                                                ? ` (${p.domains[0]})`
-                                                                : ""}
+                                                            {p.domains?.length >
+                                                            0
+                                                                ? ` (${p.domains.join(", ")})`
+                                                                : p.subdomain
+                                                                  ? ` (${p.subdomain})`
+                                                                  : ""}
                                                         </span>
                                                     ))}
                                                 </div>
@@ -550,6 +707,107 @@ export default function CloudflareAccountsPanel({ formatNumber }) {
                             </div>
                         );
                     })}
+                </div>
+            )}
+
+            {/* Domain Usage Overview */}
+            {!loading && (accounts.length > 0 || domainEntries.length > 0) && (
+                <div className="rounded-card border border-border bg-surface-elevated p-4 shadow-subtle">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                            <Link2
+                                className="h-4 w-4 text-ink-muted"
+                                aria-hidden="true"
+                            />
+                            <h3 className="text-body font-semibold text-ink">
+                                {t(
+                                    "admin.servicesHub.cfAccounts.domainOverview.title",
+                                )}
+                            </h3>
+                            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-micro font-medium text-ink-muted">
+                                {domainEntries.length}
+                            </span>
+                        </div>
+                        <p className="text-micro text-ink-faint">
+                            {t(
+                                "admin.servicesHub.cfAccounts.domainOverview.subtitle",
+                            )}
+                        </p>
+                    </div>
+                    {domainEntries.length === 0 ? (
+                        <div className="mt-3 text-caption text-ink-muted">
+                            {t(
+                                "admin.servicesHub.cfAccounts.domainOverview.empty",
+                            )}
+                        </div>
+                    ) : (
+                        <div className="mt-3 overflow-x-auto">
+                            <table className="w-full min-w-[540px] border-collapse text-left text-micro">
+                                <thead>
+                                    <tr className="border-b border-border-subtle text-ink-muted">
+                                        <th className="py-2 pr-3 font-medium">
+                                            {t(
+                                                "admin.servicesHub.cfAccounts.domainOverview.columns.domain",
+                                            )}
+                                        </th>
+                                        <th className="py-2 pr-3 font-medium">
+                                            {t(
+                                                "admin.servicesHub.cfAccounts.domainOverview.columns.kind",
+                                            )}
+                                        </th>
+                                        <th className="py-2 pr-3 font-medium">
+                                            {t(
+                                                "admin.servicesHub.cfAccounts.domainOverview.columns.target",
+                                            )}
+                                        </th>
+                                        <th className="py-2 font-medium">
+                                            {t(
+                                                "admin.servicesHub.cfAccounts.domainOverview.columns.source",
+                                            )}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border-subtle">
+                                    {domainEntries.map((entry) => (
+                                        <tr
+                                            key={`${entry.kind}-${entry.domain}`}
+                                            className="hover:bg-surface/60"
+                                        >
+                                            <td className="py-2 pr-3 font-mono text-ink">
+                                                <a
+                                                    href={`https://${entry.domain}`}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center gap-1 hover:text-brand hover:underline"
+                                                >
+                                                    <span>{entry.domain}</span>
+                                                    <ExternalLink
+                                                        className="h-3 w-3 shrink-0 text-ink-faint"
+                                                        aria-hidden="true"
+                                                    />
+                                                </a>
+                                            </td>
+                                            <td className="py-2 pr-3">
+                                                <span
+                                                    className={`inline-flex rounded-full px-2 py-0.5 font-medium ${domainKindBadge(entry.kind)}`}
+                                                >
+                                                    {t(
+                                                        `admin.servicesHub.cfAccounts.domainOverview.kinds.${entry.kind}`,
+                                                    )}
+                                                </span>
+                                            </td>
+                                            <td className="py-2 pr-3 font-mono text-ink-secondary">
+                                                {entry.target}
+                                            </td>
+                                            <td className="py-2 text-ink-muted">
+                                                {entry.source}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </div>
             )}
 

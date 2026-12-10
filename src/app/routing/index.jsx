@@ -86,6 +86,9 @@ const AdminWechatCredentialPage = React.lazy(
 const AdminMiniprogramReleasePage = React.lazy(
     () => import("@features/admin/pages/AdminMiniprogramReleasePage"),
 );
+const AdminPluginsPage = React.lazy(
+    () => import("@features/admin/pages/AdminPluginsPage"),
+);
 const AdminMcpServersPage = React.lazy(
     () => import("@features/admin/pages/AdminMcpServersPage"),
 );
@@ -259,6 +262,7 @@ export const appRoutes = [
                         { path: "model-defaults", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="model-defaults" page="model-defaults" /></LazyPage> },
                         { path: "search-defaults", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="search-defaults" page="search-defaults" /></LazyPage> },
                         { path: "platform-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="platform-settings" page="platform-settings" /></LazyPage> },
+                        { path: "publishing-settings", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="publishing-settings" page="publishing-settings" /></LazyPage> },
                         { path: "cloud-credentials", element: <LazyPage><AdminCloudCredentialsPage /></LazyPage> },
                         { path: "storage-compatibility", element: <LazyPage variant="form"><AdminBusinessSettingsPage key="storage-compatibility" page="storage-compatibility" /></LazyPage> },
                         {
@@ -322,6 +326,14 @@ export const appRoutes = [
                             ),
                         },
                         {
+                            path: "plugins",
+                            element: (
+                                <LazyPage variant="form">
+                                    <AdminPluginsPage />
+                                </LazyPage>
+                            ),
+                        },
+                        {
                             path: "mcp-servers",
                             element: <AdminMcpServersPage />,
                         },
@@ -356,6 +368,10 @@ export const appRoutes = [
                     element: <LegacyContentRedirect view="authenticator" />,
                 },
                 {
+                    path: "/workspace/agent",
+                    element: <LegacyContentRedirect />,
+                },
+                {
                     path: "/404",
                     element: (
                         <LazyPage>
@@ -374,6 +390,18 @@ export const appRoutes = [
             ],
         },
     ];
+
+/** 空闲时预取主要页面的代码块，使首次点击跳转无需等待网络。 */
+export const prefetchCoreRoutes = () => {
+    [
+        () => import("@features/workspace/WorkspaceLayout"),
+        () => import("@features/agent/pages/WorkspaceAgentChat"),
+        () => import("@features/workspace/pages/CreatorCenterPage"),
+        () => import("@features/auth/pages/LoginPage"),
+        () => import("@features/admin/layout/AdminLayout"),
+        () => import("@features/admin/components/RequireAdmin"),
+    ].forEach(load => load().catch(() => {}));
+};
 
 export const createRouter = () => createBrowserRouter(appRoutes);
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import PropTypes from "prop-types";
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -24,6 +25,7 @@ const SegmentedTabs = ({
     className = "",
 }) => {
     const reduceMotion = useReducedMotion();
+    const [hoveredValue, setHoveredValue] = useState(null);
     const isTabList = mode === "tablist";
     const sizeCls =
         size === "sm"
@@ -34,10 +36,12 @@ const SegmentedTabs = ({
         <div
             role={isTabList ? "tablist" : "group"}
             aria-label={ariaLabel}
-            className={`inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-subtle bg-surface p-1 ${className}`}
+            onMouseLeave={() => setHoveredValue(null)}
+            className={`inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-subtle bg-surface/80 p-1 ${className}`}
         >
             {items.map((item) => {
                 const active = item.value === value;
+                const hovered = hoveredValue === item.value;
                 const Icon = item.icon;
                 return (
                     <button
@@ -47,13 +51,26 @@ const SegmentedTabs = ({
                         aria-selected={isTabList ? active : undefined}
                         aria-pressed={!isTabList ? active : undefined}
                         disabled={item.disabled}
+                        onMouseEnter={() =>
+                            !item.disabled && setHoveredValue(item.value)
+                        }
                         onClick={() => onChange(item.value)}
                         className={`relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${sizeCls} ${
                             active
-                                ? "font-semibold text-ink"
+                                ? "font-semibold text-brand-fg"
                                 : "text-ink-muted hover:text-ink"
                         }`}
                     >
+                        {hovered && !active ? (
+                            <motion.span
+                                layoutId={`${layoutId}-hover`}
+                                aria-hidden="true"
+                                transition={
+                                    reduceMotion ? { duration: 0 } : PILL_SPRING
+                                }
+                                className="theme-pill-hover pointer-events-none absolute inset-0 z-0 rounded-full"
+                            />
+                        ) : null}
                         {active ? (
                             <motion.span
                                 layoutId={layoutId}
@@ -61,12 +78,14 @@ const SegmentedTabs = ({
                                 transition={
                                     reduceMotion ? { duration: 0 } : PILL_SPRING
                                 }
-                                className="pointer-events-none absolute inset-0 rounded-full bg-surface-elevated shadow-subtle ring-1 ring-border-subtle"
+                                className="pointer-events-none absolute inset-0 z-[1] rounded-full bg-brand-soft"
                             />
                         ) : null}
                         {Icon ? (
                             <Icon
-                                className="relative z-10 h-3.5 w-3.5 shrink-0"
+                                className={`relative z-10 h-3.5 w-3.5 shrink-0 ${
+                                    active ? "text-brand" : ""
+                                }`}
                                 aria-hidden="true"
                             />
                         ) : null}
@@ -74,7 +93,13 @@ const SegmentedTabs = ({
                             {item.label}
                         </span>
                         {item.count !== undefined && item.count !== null ? (
-                            <span className="relative z-10 rounded-full bg-surface-muted px-1.5 py-[1px] text-[10px] font-medium tabular-nums text-ink-muted">
+                            <span
+                                className={`relative z-10 rounded-full px-1.5 py-[1px] text-[10px] font-medium tabular-nums ${
+                                    active
+                                        ? "bg-brand/15 text-brand-fg"
+                                        : "bg-surface-muted text-ink-muted"
+                                }`}
+                            >
                                 {item.count}
                             </span>
                         ) : null}

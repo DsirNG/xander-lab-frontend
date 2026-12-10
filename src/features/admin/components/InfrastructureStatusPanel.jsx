@@ -361,7 +361,10 @@ export default function InfrastructureStatusPanel({
 
             {/* 0. Connected Cloudflare Accounts & Free-Tier Quota */}
             {(category === "all" || category === "servers") && (
-                <CloudflareAccountsPanel formatNumber={formatNumber} />
+                <CloudflareAccountsPanel
+                    formatNumber={formatNumber}
+                    servers={servers}
+                />
             )}
 
             {/* 1. Servers / Cloud Accounts */}
