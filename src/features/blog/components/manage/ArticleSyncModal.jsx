@@ -30,6 +30,7 @@ const CLOUD_PLATFORMS = [
     {
         id: "csdn",
         name: "CSDN",
+        subtitleKey: "articleSync.csdnSubtitle",
         logoSrc: getPlatformLogoSrc("csdn"),
         sync: (id, config) => blogService.syncToCsdn(id, config),
     },

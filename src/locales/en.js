@@ -3901,6 +3901,7 @@ export default {
         localSessionMissing: "Not signed in on this browser. Click Sign in on the platform first, then retry.",
         localSyncFailed: "Local extension sync did not complete. Verify the extension and site permissions are enabled.",
         wechatMpSubtitle: "Inline styling + image upload to Drafts",
+        csdnSubtitle: "Up to 3 saves per day; drafts count too",
         sourceLabel: "Article source",
         sourceLocal: "On-site",
         sourcePlatformHint: "Reads every article in that platform account, including ones not synced from here.",

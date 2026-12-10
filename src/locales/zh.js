@@ -3803,6 +3803,7 @@ export default {
         localSessionMissing: "当前浏览器尚未登录该平台，请先点击“去登录”完成平台登录后再重试。",
         localSyncFailed: "本地扩展同步未完成，请确认浏览器扩展已启用且站点权限已开启。",
         wechatMpSubtitle: "内联排版 + 自动传图推入草稿箱",
+        csdnSubtitle: "每天最多 3 篇，草稿也计入额度",
         sourceLabel: "文章来源",
         sourceLocal: "本站文章",
         sourcePlatformHint: "直接读取该平台账号下的文章，包含不是本站同步过去的那些。",
