@@ -30,6 +30,10 @@ const SOURCES = [
     { id: "local", labelKey: "articleSync.sourceLocal" },
     { id: "csdn", label: "CSDN" },
     { id: "juejin", labelKey: "profile.platformConnections.platforms.juejin" },
+    {
+        id: "wechat_mp",
+        labelKey: "profile.platformConnections.platforms.wechat_mp",
+    },
 ];
 
 const PLATFORM_KINDS = [
@@ -363,7 +367,11 @@ const BlogManagePanel = () => {
                         />
                     ) : (
                         <span className="text-micro font-medium text-ink-faint">
-                            {t("articleSync.sourcePlatformHint")}
+                            {t(
+                                source === "wechat_mp"
+                                    ? "articleSync.wechatDraftOnlyHint"
+                                    : "articleSync.sourcePlatformHint",
+                            )}
                         </span>
                     )}
                 </div>
@@ -467,15 +475,20 @@ const BlogManagePanel = () => {
                         onOpenPost={(postId) =>
                             navigate(`/creator?tab=publish&id=${postId}`)
                         }
-                        onUnsync={(record) =>
-                            setConfirmAction({
-                                type: "unsync",
-                                post: {
-                                    id: record.postId,
-                                    title: record.title,
-                                },
-                                platform: source,
-                            })
+                        onUnsync={
+                            // 公众号的 external_id 可能是草稿 media_id 也可能是发布 id，
+                            // 站内删除无法确定删哪一个，入口只在公众号后台。
+                            source === "wechat_mp"
+                                ? undefined
+                                : (record) =>
+                                      setConfirmAction({
+                                          type: "unsync",
+                                          post: {
+                                              id: record.postId,
+                                              title: record.title,
+                                          },
+                                          platform: source,
+                                      })
                         }
                     />
                 )}

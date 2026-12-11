@@ -74,4 +74,32 @@ describe("platform article list", () => {
         );
         expect(screen.queryAllByRole("link")).toHaveLength(0);
     });
+
+    it("offers no delete affordance for a WeChat draft", () => {
+        render(
+            <PlatformArticleList
+                {...base}
+                platform="wechat_mp"
+                onUnsync={undefined}
+                records={[
+                    {
+                        externalId: "media-1",
+                        title: "公众号草稿",
+                        url: null,
+                        kind: "draft",
+                        status: "草稿箱",
+                        publishedAt: "2026-12-10T00:00:00.000Z",
+                        postId: 88,
+                    },
+                ]}
+            />,
+        );
+        expect(screen.getByText("公众号草稿")).toBeInTheDocument();
+        expect(screen.getByText("草稿箱")).toBeInTheDocument();
+        // 站内入口还在（能跳回本站文章），但没有删除按钮。
+        expect(screen.getByText("articleSync.openLocalPost")).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "articleSync.unsync" }),
+        ).toBeNull();
+    });
 });

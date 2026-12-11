@@ -3811,6 +3811,7 @@ export default {
         sourceLabel: "文章来源",
         sourceLocal: "本站文章",
         sourcePlatformHint: "直接读取该平台账号下的文章，包含不是本站同步过去的那些。",
+        wechatDraftOnlyHint: "公众号没有公开文章列表，这里读取的是草稿箱。",
         syncedFromSite: "本站同步",
         openLocalPost: "打开本站文章",
         platformEmpty: "该平台账号下暂无文章",

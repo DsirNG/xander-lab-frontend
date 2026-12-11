@@ -3909,6 +3909,7 @@ export default {
         sourceLabel: "Article source",
         sourceLocal: "On-site",
         sourcePlatformHint: "Reads every article in that platform account, including ones not synced from here.",
+        wechatDraftOnlyHint: "WeChat has no public article list, so this reads the draft box.",
         syncedFromSite: "Synced from site",
         openLocalPost: "Open here",
         platformEmpty: "No articles in this platform account",
