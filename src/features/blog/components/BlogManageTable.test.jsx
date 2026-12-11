@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import BlogManageTable from "./BlogManageTable";
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key) => key }) }));
+vi.mock("react-i18next", () => ({
+    useTranslation: () => ({ t: (key) => key }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
+}));
 vi.mock("../services/blogService", () => ({ BLOG_STATUS: { DRAFT: 0, PUBLISHED: 1 } }));
 const post = { id: 17, title: "Article", status: 0 };
 it("executes menu callbacks without an event and does not trigger row preview", () => {

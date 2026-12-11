@@ -15,6 +15,7 @@ vi.mock("react-i18next", () => ({
     useTranslation: () => ({
         t: (key, args) => (args?.day ? `${key} ${args.day}` : key),
     }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 beforeEach(() => vi.clearAllMocks());
 

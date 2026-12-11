@@ -21,6 +21,7 @@ vi.mock("react-i18next", () => ({
         t: (key) => key,
         i18n: { resolvedLanguage: "zh" },
     }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
 beforeEach(() => vi.clearAllMocks());

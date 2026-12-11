@@ -2,8 +2,21 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ArticleSyncModal from "./ArticleSyncModal";
 import { blogService } from "../../services/blogService";
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key) => key }) }));
+// 公众号配置服务会经由 @api 拉到 locales/index，那里要用 initReactI18next 初始化。
+vi.mock("react-i18next", () => ({
+    useTranslation: () => ({ t: (key) => key }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
+}));
 vi.mock("../../services/blogService", () => ({ blogService: { syncToCsdn: vi.fn(), syncToJuejin: vi.fn(), syncToWechatMp: vi.fn() } }));
+vi.mock("@features/platformIntegrations", async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        wechatMpService: {
+            getConfig: vi.fn(() => Promise.resolve({ accountType: "personal", publishAction: "draft" })),
+        },
+    };
+});
 const mount = (post = {}, callbacks = {}) => render(<ArticleSyncModal post={{ id: 17, title: "Article", ...post }} onClose={vi.fn()} {...callbacks} />);
 beforeEach(() => { vi.clearAllMocks(); blogService.syncToCsdn.mockResolvedValue({}); blogService.syncToJuejin.mockResolvedValue({}); blogService.syncToWechatMp.mockResolvedValue({ url: "https://mp.weixin.qq.com/" }); });
 describe("platform sync selection", () => {
@@ -16,7 +29,7 @@ describe("platform sync selection", () => {
         fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
         await waitFor(() => expect(screen.getByRole("checkbox", { name: /blogPlans.juejin/ })).toBeDisabled());
         expect(blogService.syncToCsdn).not.toHaveBeenCalled();
-        expect(blogService.syncToJuejin).toHaveBeenCalledWith(17, { _silent: true });
+        expect(blogService.syncToJuejin).toHaveBeenCalledWith(17, "published", { _silent: true });
     });
     it("syncs multiple selections and retries only the failed platform", async () => {
         blogService.syncToJuejin.mockRejectedValueOnce(new Error("vendor failed"));
@@ -66,13 +79,65 @@ describe("platform sync selection", () => {
         fireEvent.click(wechatBox);
         fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
         await waitFor(() => expect(wechatBox).toBeDisabled());
-        expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, { _silent: true });
+        expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, "draft", { _silent: true });
         expect(onSynced).toHaveBeenCalledWith("wechat_mp");
     });
-    it("marks which cloud platforms publish publicly and which only save a draft", () => {
+    it("offers the cloud delivery choice only where the platform can honour it", () => {
         mount();
-        // CSDN 与掘金同步即公开，公众号只进草稿箱 —— 点之前就该知道会发到哪。
-        expect(screen.getAllByText("articleSync.cloudPublishes")).toHaveLength(2);
-        expect(screen.getAllByText("articleSync.cloudDrafts")).toHaveLength(1);
+        // 三个云端平台各一个「存草稿」，外加本地直连通道自己的那一个。
+        const draftButtons = screen.getAllByRole("button", {
+            name: "articleSync.localModeDraft",
+        });
+        expect(draftButtons).toHaveLength(4);
+        // CSDN 的存草稿接口没验证过，只有它被置灰。
+        expect(draftButtons.filter((button) => button.disabled)).toHaveLength(1);
+        expect(screen.getByText("articleSync.csdnDraftUnsupported")).toBeInTheDocument();
+        expect(screen.getByText("articleSync.wechatPublishUnsupported")).toBeInTheDocument();
+    });
+
+    it("sends the chosen delivery instead of assuming the platform default", async () => {
+        mount();
+        const draftButtons = screen.getAllByRole("button", {
+            name: "articleSync.localModeDraft",
+        });
+        // 掘金那一组（第二个云端平台）改存草稿。
+        fireEvent.click(draftButtons[1]);
+        fireEvent.click(screen.getByRole("checkbox", { name: /blogPlans.juejin/ }));
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        await waitFor(() =>
+            expect(
+                screen.getByRole("checkbox", { name: /blogPlans.juejin/ }),
+            ).toBeDisabled(),
+        );
+        expect(blogService.syncToJuejin).toHaveBeenCalledWith(17, "draft", {
+            _silent: true,
+        });
+    });
+
+    it("lets a verified WeChat account publish directly", async () => {
+        const { wechatMpService } = await import("@features/platformIntegrations");
+        wechatMpService.getConfig.mockResolvedValueOnce({
+            accountType: "verified",
+            publishAction: "freepublish",
+        });
+        mount();
+        await waitFor(() =>
+            expect(
+                screen.queryByText("articleSync.wechatPublishUnsupported"),
+            ).toBeNull(),
+        );
+        fireEvent.click(
+            screen.getByRole("checkbox", {
+                name: /profile\.platformConnections\.platforms\.wechat_mp/,
+            }),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        await waitFor(() =>
+            expect(blogService.syncToWechatMp).toHaveBeenCalledWith(
+                17,
+                "published",
+                { _silent: true },
+            ),
+        );
     });
 });

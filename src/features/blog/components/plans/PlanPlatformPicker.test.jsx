@@ -14,6 +14,7 @@ const translations = {
 
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key) => translations[key] || key }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
 describe("PlanPlatformPicker", () => {

@@ -23,3 +23,4 @@ export {
     openLocalPlatformLogin,
     syncArticleViaLocalConnector,
 } from "./connectorBridge";
+export { wechatMpService } from "./services/publishingService";

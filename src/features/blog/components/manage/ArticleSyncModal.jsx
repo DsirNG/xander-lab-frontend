@@ -23,6 +23,7 @@ import {
     markLocalPlatformSynced,
     openLocalPlatformLogin,
     syncArticleViaLocalConnector,
+    wechatMpService,
 } from "@features/platformIntegrations";
 import { blogService } from "../../services/blogService";
 
@@ -31,24 +32,29 @@ const CLOUD_PLATFORMS = [
         id: "csdn",
         name: "CSDN",
         subtitleKey: "articleSync.csdnSubtitle",
-        delivery: "published",
+        defaultDelivery: "published",
+        // 控制台保存接口的草稿语义还没验证过，先不给这个选项。
+        draftUnsupportedKey: "articleSync.csdnDraftUnsupported",
         logoSrc: getPlatformLogoSrc("csdn"),
-        sync: (id, config) => blogService.syncToCsdn(id, config),
+        sync: (id, delivery, config) => blogService.syncToCsdn(id, delivery, config),
     },
     {
         id: "juejin",
         labelKey: "blogPlans.juejin",
-        delivery: "published",
+        defaultDelivery: "published",
         logoSrc: getPlatformLogoSrc("juejin"),
-        sync: (id, config) => blogService.syncToJuejin(id, config),
+        sync: (id, delivery, config) => blogService.syncToJuejin(id, delivery, config),
     },
     {
         id: "wechat_mp",
         labelKey: "profile.platformConnections.platforms.wechat_mp",
         subtitleKey: "articleSync.wechatMpSubtitle",
-        delivery: "draft",
+        defaultDelivery: "draft",
+        // 群发接口只对已认证账号开放。
+        publishNeedsVerified: true,
+        publishUnsupportedKey: "articleSync.wechatPublishUnsupported",
         logoSrc: getPlatformLogoSrc("wechat_mp"),
-        sync: (id, config) => blogService.syncToWechatMp(id, config),
+        sync: (id, delivery, config) => blogService.syncToWechatMp(id, delivery, config),
     },
 ];
 
@@ -87,6 +93,13 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     const [progressNotes, setProgressNotes] = useState({});
     const [activeSyncId, setActiveSyncId] = useState("");
     const [localDeliveryMode, setLocalDeliveryMode] = useState("draft");
+    const [cloudDelivery, setCloudDelivery] = useState(() =>
+        Object.fromEntries(
+            CLOUD_PLATFORMS.map((item) => [item.id, item.defaultDelivery]),
+        ),
+    );
+    // 公众号只有认证账号能直接群发；未认证时把「直接发布」置灰。
+    const [wechatVerified, setWechatVerified] = useState(false);
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [probing, setProbing] = useState(false);
@@ -120,6 +133,31 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     useEffect(() => {
         void probeConnector(false);
     }, [probeConnector]);
+
+    useEffect(() => {
+        let active = true;
+        wechatMpService
+            .getConfig()
+            .then((data) => {
+                if (!active) return;
+                const verified = data?.accountType === "verified";
+                setWechatVerified(verified);
+                // 已配置为群发的账号默认沿用「直接发布」，其余默认存草稿。
+                setCloudDelivery((current) => ({
+                    ...current,
+                    wechat_mp:
+                        verified && data?.publishAction === "freepublish"
+                            ? "published"
+                            : "draft",
+                }));
+            })
+            .catch(() => {
+                // 读不到配置就按未认证处理，避免把文章误发出去。
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const isSynced = (id) =>
         Boolean(
@@ -208,10 +246,26 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                 setErrors((current) => ({ ...current, [id]: "" }));
 
                 if (cloudPlatform) {
+                    const delivery = cloudDelivery[id];
+                    if (
+                        cloudPlatform.publishNeedsVerified &&
+                        delivery === "published" &&
+                        !wechatVerified
+                    ) {
+                        setErrors((current) => ({
+                            ...current,
+                            [id]: t("articleSync.wechatPublishUnsupported"),
+                        }));
+                        continue;
+                    }
                     try {
-                        const res = await cloudPlatform.sync(post.id, {
-                            _silent: true,
-                        });
+                        const res = await cloudPlatform.sync(
+                            post.id,
+                            delivery,
+                            {
+                                _silent: true,
+                            },
+                        );
                         setCompleted((current) => ({ ...current, [id]: true }));
                         if (res?.url) {
                             setSyncUrls((current) => ({
@@ -358,11 +412,16 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                     </div>
 
                     <div className="grid gap-2.5 sm:grid-cols-2">
-                        {CLOUD_PLATFORMS.map(({ id, name, labelKey, subtitleKey, delivery, logoSrc }) => {
+                        {CLOUD_PLATFORMS.map(({
+                            id, name, labelKey, subtitleKey, logoSrc,
+                            draftUnsupportedKey, publishNeedsVerified, publishUnsupportedKey,
+                        }) => {
                             const synced = isSynced(id);
                             const checked = synced || selected.includes(id);
                             const label = name || t(labelKey);
                             const syncUrl = syncUrls[id];
+                            const restrictionKey = draftUnsupportedKey
+                                || (publishNeedsVerified && !wechatVerified ? publishUnsupportedKey : null);
                             return (
                                 <div key={id}>
                                     <label
@@ -395,21 +454,6 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                                 <span className="truncate text-body font-medium">
                                                     {label}
                                                 </span>
-                                                {delivery ? (
-                                                    <span
-                                                        className={
-                                                            delivery === "published"
-                                                                ? "shrink-0 rounded-md bg-warning-soft px-1.5 py-0.5 text-micro font-medium text-warning-fg"
-                                                                : "shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink-muted"
-                                                        }
-                                                    >
-                                                        {t(
-                                                            delivery === "published"
-                                                                ? "articleSync.cloudPublishes"
-                                                                : "articleSync.cloudDrafts",
-                                                        )}
-                                                    </span>
-                                                ) : null}
                                             </div>
                                             {subtitleKey ? (
                                                 <div className="truncate text-micro text-ink-muted">
@@ -442,6 +486,55 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                             )
                                         ) : null}
                                     </label>
+                                    {!synced ? (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1">
+                                            <span className="text-micro text-ink-faint">
+                                                {t("articleSync.deliveryLabel")}
+                                            </span>
+                                            <SegmentedTabs
+                                                mode="group"
+                                                size="sm"
+                                                layoutId={`cloud-sync-delivery-${id}`}
+                                                ariaLabel={t("articleSync.deliveryLabel")}
+                                                value={cloudDelivery[id]}
+                                                onChange={(next) =>
+                                                    setCloudDelivery(
+                                                        (current) => ({
+                                                            ...current,
+                                                            [id]: next,
+                                                        }),
+                                                    )
+                                                }
+                                                items={[
+                                                    {
+                                                        value: "draft",
+                                                        label: t(
+                                                            "articleSync.localModeDraft",
+                                                        ),
+                                                        disabled:
+                                                            Boolean(
+                                                                draftUnsupportedKey,
+                                                            ) || busy,
+                                                    },
+                                                    {
+                                                        value: "published",
+                                                        label: t(
+                                                            "articleSync.localModePublish",
+                                                        ),
+                                                        disabled:
+                                                            (publishNeedsVerified &&
+                                                                !wechatVerified) ||
+                                                            busy,
+                                                    },
+                                                ]}
+                                            />
+                                            {restrictionKey ? (
+                                                <span className="text-micro text-ink-faint">
+                                                    {t(restrictionKey)}
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
                                     {errors[id] ? (
                                         <div
                                             role="alert"
