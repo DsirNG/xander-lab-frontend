@@ -125,9 +125,19 @@ function PlaygroundSession({ initialSelection }) {
                             <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
                         </FormField>
                         {!gif && <FormField label={t("admin.playground.imageEditTest")} hint={t("admin.playground.imageEditHint")}>
-                            <Button size="sm" variant="outline" loading={state.imageEditPending}
-                                disabled={!provider?.enabled || !provider?.apiKeyConfigured || !selection.model.trim() || state.imageEditPending || pending}
-                                onClick={state.testImageEdit}>{t("admin.playground.imageEditTest")}</Button>
+                            <input id="admin-annotation-source" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => state.chooseImageEditSource(event.target.files?.[0])} className="w-full text-caption text-ink-muted" />
+                            {state.imageEditError && <div role="alert" className="mt-1 text-caption text-danger-fg">{t(state.imageEditError)}</div>}
+                            {state.imageEditSource && <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <img src={state.imageEditSource.image} alt={t("admin.playground.annotationSource")} className="max-h-32 rounded-control object-contain" />
+                                <img src={state.imageEditSource.mask} alt={t("admin.playground.annotationMask")} className="max-h-32 rounded-control border border-border object-contain" />
+                                <span className="text-caption text-ink-muted">{t("admin.playground.annotationDetected", { count: state.imageEditSource.regions.length })}</span>
+                            </div>}
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <Button size="sm" variant="outline" loading={state.imageEditPending}
+                                    disabled={!provider?.enabled || !provider?.apiKeyConfigured || !selection.model.trim() || state.imageEditPending || pending}
+                                    onClick={state.testImageEdit}>{state.imageEditSource ? t("admin.playground.imageEditRun") : t("admin.playground.imageEditTest")}</Button>
+                                {state.imageEditSource && <Button size="sm" variant="ghost" disabled={state.imageEditPending} onClick={() => state.chooseImageEditSource(null)}>{t("admin.playground.annotationClear")}</Button>}
+                            </div>
                             {state.imageEditResult && <div className="mt-2"><ModelProbeResult result={state.imageEditResult} /></div>}
                             {state.imageEditResult?.output?.images?.map((src, index) => <img key={index} src={src} alt={t("admin.playground.outputImage", { index: index + 1 })} referrerPolicy="no-referrer" className="mt-2 max-h-32 rounded-control object-contain" />)}
                         </FormField>}

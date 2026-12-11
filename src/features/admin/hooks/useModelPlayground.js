@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isRequestCancelled } from "@api";
 import { adminService } from "../services/adminService";
+import { buildAnnotationEditSource } from "../utils/annotationMask";
 
 export function useModelPlayground(initialSelection) {
     const [providers, setProviders] = useState([]);
@@ -16,6 +17,8 @@ export function useModelPlayground(initialSelection) {
     const [modelsResult, setModelsResult] = useState(null);
     const [imageEditPending, setImageEditPending] = useState(false);
     const [imageEditResult, setImageEditResult] = useState(null);
+    const [imageEditSource, setImageEditSource] = useState(null);
+    const [imageEditError, setImageEditError] = useState(null);
     const requestRef = useRef(null);
     const modelsRef = useRef(null);
     const imageEditRef = useRef(null);
@@ -65,6 +68,8 @@ export function useModelPlayground(initialSelection) {
         setTurns([]);
         setImageEditPending(false);
         setImageEditResult(null);
+        setImageEditSource(null);
+        setImageEditError(null);
     };
 
     const changeSelection = (patch) => {
@@ -125,6 +130,22 @@ export function useModelPlayground(initialSelection) {
         }
     };
 
+    const chooseImageEditSource = async (file) => {
+        if (!file) {
+            setImageEditSource(null);
+            setImageEditError(null);
+            return;
+        }
+        try {
+            const source = await buildAnnotationEditSource(file);
+            setImageEditSource(source);
+            setImageEditError(null);
+        } catch {
+            setImageEditSource(null);
+            setImageEditError("admin.playground.annotationDetectFailed");
+        }
+    };
+
     const testImageEdit = async () => {
         if (imageEditRef.current || !selection.providerId || !selection.model.trim()) return;
         const controller = new AbortController();
@@ -135,6 +156,7 @@ export function useModelPlayground(initialSelection) {
             const result = await adminService.testImageEdit({
                 providerId: selection.providerId,
                 model: selection.model.trim(),
+                ...(imageEditSource ? { image: imageEditSource.image, mask: imageEditSource.mask, prompt: imageEditSource.prompt } : {}),
             }, { signal: controller.signal, _silent: true, timeout: 190_000 });
             if (imageEditRef.current === controller) setImageEditResult(result);
         } catch (error) {
@@ -154,5 +176,5 @@ export function useModelPlayground(initialSelection) {
         setTurns((current) => current.map((turn) => turn.result ? turn : { ...turn, result: { ok: false, reason: "cancelled" } }));
     };
 
-    return { providers, configs, selection, loading, loadError, load, prompt, setPrompt, turns, pending, models, modelsPending, modelsResult, imageEditPending, imageEditResult, changeSelection, loadModels, send, testImageEdit, reset, stopWaiting };
+    return { providers, configs, selection, loading, loadError, load, prompt, setPrompt, turns, pending, models, modelsPending, modelsResult, imageEditPending, imageEditResult, imageEditSource, imageEditError, chooseImageEditSource, changeSelection, loadModels, send, testImageEdit, reset, stopWaiting };
 }
