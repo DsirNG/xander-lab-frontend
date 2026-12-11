@@ -13,7 +13,7 @@ vi.mock("@shared/ui/forms/CustomSelect", () => ({ default: ({ options, value, on
     </select> }));
 vi.mock("../services/adminService", () => ({
     FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "blog_agent_gif", "img2three_vision", "recitation_asr"],
-    adminService: { listProviders: vi.fn(), listFeatureConfigs: vi.fn(), testProvider: vi.fn(), testFeatureModel: vi.fn() },
+    adminService: { listProviders: vi.fn(), listFeatureConfigs: vi.fn(), testProvider: vi.fn(), testFeatureModel: vi.fn(), testImageEdit: vi.fn() },
 }));
 const providers = [
     { id: 1, name: "Provider A", enabled: true, apiKeyConfigured: true, baseUrl: "https://a.example/v1" },
@@ -97,6 +97,16 @@ describe("administrator test chat", () => {
         expect(screen.getByText(/req-visible-to-admin/)).toBeInTheDocument();
         expect(await promptInput()).toHaveValue("Draw a forest at sunrise");
         expect(adminService.testFeatureModel.mock.calls[0][1]).toEqual({ providerId: 2, model: "chosen-image", apiStyle: "IMAGES_GENERATIONS", prompt: "Draw a forest at sunrise", messages: [] });
+    });
+
+    it("tests /images/edits with the selected provider and model without sending a chat prompt", async () => {
+        adminService.testImageEdit.mockResolvedValue({ ok: true, reason: "success", output: { images: ["https://images.example/edit-result.png"] } });
+        renderPage("?providerId=2&model=chosen-image&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_image");
+        await promptInput();
+        fireEvent.click(screen.getByRole("button", { name: "admin.playground.imageEditTest" }));
+        expect(adminService.testImageEdit).toHaveBeenCalledWith({ providerId: 2, model: "chosen-image" }, expect.objectContaining({ _silent: true, timeout: 190_000 }));
+        expect(adminService.testFeatureModel).not.toHaveBeenCalled();
+        expect(await screen.findByRole("img", { name: "admin.playground.outputImage" })).toHaveAttribute("src", "https://images.example/edit-result.png");
     });
 
     it("renders generated images from the administrator's prompt", async () => {

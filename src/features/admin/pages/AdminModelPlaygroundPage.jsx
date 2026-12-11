@@ -120,9 +120,18 @@ function PlaygroundSession({ initialSelection }) {
                         <FormField label={t("admin.configs.gifFrameDuration")} htmlFor="gif-frame-duration">
                             <input id="gif-frame-duration" type="number" min="20" max="2000" step="10" value={frameDurationMs} onChange={(event) => setFrameDurationMs(event.target.value)} className={formInputCls} />
                         </FormField>
-                    </> : image ? <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
-                        <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
-                    </FormField> : !speech && <FormField label={t("admin.playground.maxTokens")} htmlFor="admin-test-max-tokens" hint={t("admin.playground.optionalHint")}>
+                    </> : image ? <>
+                        <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
+                            <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
+                        </FormField>
+                        {!gif && <FormField label={t("admin.playground.imageEditTest")} hint={t("admin.playground.imageEditHint")}>
+                            <Button size="sm" variant="outline" loading={state.imageEditPending}
+                                disabled={!provider?.enabled || !provider?.apiKeyConfigured || !selection.model.trim() || state.imageEditPending || pending}
+                                onClick={state.testImageEdit}>{t("admin.playground.imageEditTest")}</Button>
+                            {state.imageEditResult && <div className="mt-2"><ModelProbeResult result={state.imageEditResult} /></div>}
+                            {state.imageEditResult?.output?.images?.map((src, index) => <img key={index} src={src} alt={t("admin.playground.outputImage", { index: index + 1 })} referrerPolicy="no-referrer" className="mt-2 max-h-32 rounded-control object-contain" />)}
+                        </FormField>}
+                    </> : !speech && <FormField label={t("admin.playground.maxTokens")} htmlFor="admin-test-max-tokens" hint={t("admin.playground.optionalHint")}>
                         <input id="admin-test-max-tokens" type="number" min="1" max="8192" value={maxOutputTokens} onChange={(event) => setMaxOutputTokens(event.target.value)} placeholder={t("admin.playground.providerDefault")} className={formInputCls} />
                         {invalidTokens && <div role="alert" className="mt-1 text-caption text-danger-fg">{t("admin.playground.tokenRange")}</div>}
                     </FormField>}

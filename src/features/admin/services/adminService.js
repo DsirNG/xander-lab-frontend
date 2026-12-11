@@ -104,6 +104,8 @@ export const adminService = {
         get("/api/admin/model-providers", undefined, config),
     testProvider: (payload, config) =>
         post("/api/admin/model-providers/test", payload, config),
+    testImageEdit: (payload, config) =>
+        post("/api/admin/model-providers/test-image-edit", payload, config),
     getProviderBalance: (id, config) =>
         get(`/api/admin/model-providers/${id}/balance`, undefined, config),
     testProviderBalance: (payload, config) =>

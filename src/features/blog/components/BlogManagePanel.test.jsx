@@ -6,7 +6,17 @@ import { blogService } from "../services/blogService";
 
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key) => key }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
 }));
+vi.mock("@features/platformIntegrations", async (importOriginal) => {
+    const actual = await importOriginal();
+    return {
+        ...actual,
+        wechatMpService: {
+            getConfig: vi.fn(() => Promise.resolve({ accountType: "personal" })),
+        },
+    };
+});
 vi.mock("@shared/hooks/useToast", () => ({
     useToast: () => ({ success: vi.fn() }),
 }));
@@ -149,5 +159,30 @@ describe("article library", () => {
         await waitFor(() =>
             expect(blogService.unsyncFrom).toHaveBeenCalledWith(17, "csdn"),
         );
+    });
+
+    it("opens the WeChat source on the draft box and disables published for an unverified account", async () => {
+        mount();
+        await screen.findByText("Saved article");
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "profile.platformConnections.platforms.wechat_mp",
+            }),
+        );
+        await waitFor(() =>
+            expect(blogService.getPlatformArticles).toHaveBeenCalledWith({
+                platform: "wechat_mp",
+                kind: "draft",
+                cursor: "",
+                size: 20,
+            }),
+        );
+        // 未认证账号没有群发接口，已发布那一栏必须点不动。
+        expect(
+            screen.getByRole("button", { name: "articleSync.kindPublished" }),
+        ).toBeDisabled();
+        expect(
+            screen.getByText("articleSync.wechatPublishUnsupported"),
+        ).toBeInTheDocument();
     });
 });

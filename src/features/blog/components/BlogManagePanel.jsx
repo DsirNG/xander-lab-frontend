@@ -12,6 +12,7 @@ import Button from "@shared/ui/primitives/Button";
 import BlogPreviewModal from "./manage/BlogPreviewModal";
 import BlogManageTable from "./BlogManageTable";
 import PlatformArticleList from "./PlatformArticleList";
+import { wechatMpService } from "@features/platformIntegrations";
 import {
     CollectionViewControls,
     readStoredPreference,
@@ -92,6 +93,8 @@ const BlogManagePanel = () => {
     const [previewPostId, setPreviewPostId] = useState(null);
     const [source, setSource] = useState("local");
     const [platformKind, setPlatformKind] = useState("published");
+    // 未认证公众号没有已发布列表（群发接口不开放），那一栏要禁用。
+    const [wechatVerified, setWechatVerified] = useState(false);
     const [platform, setPlatform] = useState({
         records: [],
         loading: false,
@@ -180,6 +183,27 @@ const BlogManagePanel = () => {
         [effectivePageSize, effectiveStatus, loadMode, page, search],
     );
 
+    useEffect(() => {
+        let active = true;
+        wechatMpService
+            .getConfig()
+            .then((data) => {
+                if (active) setWechatVerified(data?.accountType === "verified");
+            })
+            .catch(() => {
+                // 读不到就按未认证处理，已发布列表本来也不对未认证账号开放。
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const handleSourceChange = useCallback((next) => {
+        setSource(next);
+        // 公众号默认看草稿箱，掘金默认看已发布。
+        setPlatformKind(next === "wechat_mp" ? "draft" : "published");
+    }, []);
+
     const loadPlatformArticles = useCallback(
         async ({ append = false } = {}) => {
             if (source === "local") return;
@@ -192,7 +216,7 @@ const BlogManagePanel = () => {
             try {
                 const result = await blogService.getPlatformArticles({
                     platform: source,
-                    kind: source === "juejin" ? platformKind : undefined,
+                    kind: source === "csdn" ? undefined : platformKind,
                     cursor: append ? platform.cursor : "",
                     size: PLATFORM_PAGE_SIZE,
                 });
@@ -325,7 +349,7 @@ const BlogManagePanel = () => {
                         layoutId="blog-manage-source-tabs"
                         ariaLabel={t("articleSync.sourceLabel")}
                         value={source}
-                        onChange={setSource}
+                        onChange={handleSourceChange}
                         items={SOURCES.map((item) => ({
                             value: item.id,
                             label: item.label ?? t(item.labelKey),
@@ -353,26 +377,34 @@ const BlogManagePanel = () => {
                                 {t("contentLibrary.total", { count: total })}
                             </span>
                         </>
-                    ) : source === "juejin" ? (
-                        <SegmentedTabs
-                            mode="group"
-                            layoutId="blog-manage-platform-kind-tabs"
-                            ariaLabel={t("profile.blogManage.statusLabel")}
-                            value={platformKind}
-                            onChange={setPlatformKind}
-                            items={PLATFORM_KINDS.map((item) => ({
-                                value: item.id,
-                                label: t(item.labelKey),
-                            }))}
-                        />
-                    ) : (
+                    ) : source === "csdn" ? (
                         <span className="text-micro font-medium text-ink-faint">
-                            {t(
-                                source === "wechat_mp"
-                                    ? "articleSync.wechatDraftOnlyHint"
-                                    : "articleSync.sourcePlatformHint",
-                            )}
+                            {t("articleSync.sourcePlatformHint")}
                         </span>
+                    ) : (
+                        <>
+                            <SegmentedTabs
+                                mode="group"
+                                layoutId="blog-manage-platform-kind-tabs"
+                                ariaLabel={t("profile.blogManage.statusLabel")}
+                                value={platformKind}
+                                onChange={setPlatformKind}
+                                items={PLATFORM_KINDS.map((item) => ({
+                                    value: item.id,
+                                    label: t(item.labelKey),
+                                    // 未认证公众号没有群发接口，读不到已发布列表。
+                                    disabled:
+                                        source === "wechat_mp" &&
+                                        item.id === "published" &&
+                                        !wechatVerified,
+                                }))}
+                            />
+                            {source === "wechat_mp" && !wechatVerified ? (
+                                <span className="text-micro font-medium text-ink-faint">
+                                    {t("articleSync.wechatPublishUnsupported")}
+                                </span>
+                            ) : null}
+                        </>
                     )}
                 </div>
 

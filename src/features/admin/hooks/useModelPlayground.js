@@ -14,8 +14,11 @@ export function useModelPlayground(initialSelection) {
     const [models, setModels] = useState([]);
     const [modelsPending, setModelsPending] = useState(false);
     const [modelsResult, setModelsResult] = useState(null);
+    const [imageEditPending, setImageEditPending] = useState(false);
+    const [imageEditResult, setImageEditResult] = useState(null);
     const requestRef = useRef(null);
     const modelsRef = useRef(null);
+    const imageEditRef = useRef(null);
     const loadRef = useRef(null);
     const turnId = useRef(0);
     const initialRef = useRef(initialSelection);
@@ -51,13 +54,17 @@ export function useModelPlayground(initialSelection) {
             loadRef.current?.abort(); loadRef.current = null;
             requestRef.current?.abort(); requestRef.current = null;
             modelsRef.current?.abort(); modelsRef.current = null;
+            imageEditRef.current?.abort(); imageEditRef.current = null;
         };
     }, [load]);
 
     const reset = () => {
         requestRef.current?.abort(); requestRef.current = null;
+        imageEditRef.current?.abort(); imageEditRef.current = null;
         setPending(false);
         setTurns([]);
+        setImageEditPending(false);
+        setImageEditResult(null);
     };
 
     const changeSelection = (patch) => {
@@ -118,11 +125,34 @@ export function useModelPlayground(initialSelection) {
         }
     };
 
+    const testImageEdit = async () => {
+        if (imageEditRef.current || !selection.providerId || !selection.model.trim()) return;
+        const controller = new AbortController();
+        imageEditRef.current = controller;
+        setImageEditPending(true);
+        setImageEditResult(null);
+        try {
+            const result = await adminService.testImageEdit({
+                providerId: selection.providerId,
+                model: selection.model.trim(),
+            }, { signal: controller.signal, _silent: true, timeout: 190_000 });
+            if (imageEditRef.current === controller) setImageEditResult(result);
+        } catch (error) {
+            if (imageEditRef.current === controller && !isRequestCancelled(error)) {
+                setImageEditResult({ ok: false, reason: "connection", error: { message: error?.response?.data?.message || "" } });
+            }
+        } finally {
+            if (imageEditRef.current === controller) { imageEditRef.current = null; setImageEditPending(false); }
+        }
+    };
+
     const stopWaiting = () => {
         requestRef.current?.abort(); requestRef.current = null;
+        imageEditRef.current?.abort(); imageEditRef.current = null;
         setPending(false);
+        setImageEditPending(false);
         setTurns((current) => current.map((turn) => turn.result ? turn : { ...turn, result: { ok: false, reason: "cancelled" } }));
     };
 
-    return { providers, configs, selection, loading, loadError, load, prompt, setPrompt, turns, pending, models, modelsPending, modelsResult, changeSelection, loadModels, send, reset, stopWaiting };
+    return { providers, configs, selection, loading, loadError, load, prompt, setPrompt, turns, pending, models, modelsPending, modelsResult, imageEditPending, imageEditResult, changeSelection, loadModels, send, testImageEdit, reset, stopWaiting };
 }
