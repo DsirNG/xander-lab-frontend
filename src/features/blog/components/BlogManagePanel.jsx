@@ -335,7 +335,51 @@ const BlogManagePanel = () => {
                 "profile.blogManage.trashed",
             );
         }
+        if (type === "deletePlatform") {
+            const { record } = confirmAction;
+            await runAction(
+                `delete-platform-${platform}-${record.externalId}`,
+                () =>
+                    blogService.deletePlatformArticle({
+                        platform,
+                        externalId: record.externalId,
+                        kind: record.kind === "draft" ? "draft" : "published",
+                    }),
+                "articleSync.deletedOnPlatform",
+            );
+        }
     };
+
+    // 确认弹窗三种来源（回收站 / 取消同步 / 直接删除平台文章）文案不同。
+    const confirmCopy = (() => {
+        if (confirmAction?.type === "unsync") {
+            return {
+                title: t("articleSync.unsync"),
+                message: t("articleSync.unsyncConfirm"),
+                confirmText: t("articleSync.unsync"),
+            };
+        }
+        if (confirmAction?.type === "deletePlatform") {
+            return {
+                title: t("articleSync.deleteOnPlatform"),
+                message: t("articleSync.deletePlatformConfirm", {
+                    title:
+                        confirmAction.record?.title ||
+                        t("profile.blogManage.untitled"),
+                }),
+                confirmText: t("articleSync.deleteOnPlatform"),
+            };
+        }
+        return {
+            title: t("profile.blogManage.confirmTrashTitle"),
+            message: t("profile.blogManage.confirmTrashMessage", {
+                title:
+                    confirmAction?.post?.title ||
+                    t("profile.blogManage.untitled"),
+            }),
+            confirmText: t("profile.blogManage.actions.trash"),
+        };
+    })();
 
     const previewedPost = posts.find((item) => item.id === previewPostId) || null;
 
@@ -522,6 +566,18 @@ const BlogManagePanel = () => {
                                           platform: source,
                                       })
                         }
+                        onDeletePlatform={
+                            // 公众号的 external_id 可能是草稿 media_id 也可能是发布 id，
+                            // 站内删除无法确定删哪一个，入口只在公众号后台。
+                            source === "wechat_mp"
+                                ? undefined
+                                : (record) =>
+                                      setConfirmAction({
+                                          type: "deletePlatform",
+                                          record,
+                                          platform: source,
+                                      })
+                        }
                     />
                 )}
             </div>
@@ -531,25 +587,9 @@ const BlogManagePanel = () => {
                 onClose={() => !actionKey && setConfirmAction(null)}
                 onConfirm={handleConfirm}
                 confirming={Boolean(actionKey)}
-                title={
-                    confirmAction?.type === "unsync"
-                        ? t("articleSync.unsync")
-                        : t("profile.blogManage.confirmTrashTitle")
-                }
-                message={
-                    confirmAction?.type === "unsync"
-                        ? t("articleSync.unsyncConfirm")
-                        : t("profile.blogManage.confirmTrashMessage", {
-                              title:
-                                  confirmAction?.post?.title ||
-                                  t("profile.blogManage.untitled"),
-                          })
-                }
-                confirmText={
-                    confirmAction?.type === "unsync"
-                        ? t("articleSync.unsync")
-                        : t("profile.blogManage.actions.trash")
-                }
+                title={confirmCopy.title}
+                message={confirmCopy.message}
+                confirmText={confirmCopy.confirmText}
             />
 
             <BlogPreviewModal

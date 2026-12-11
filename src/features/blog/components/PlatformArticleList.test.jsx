@@ -102,4 +102,38 @@ describe("platform article list", () => {
             screen.queryByRole("button", { name: "articleSync.unsync" }),
         ).toBeNull();
     });
+
+    it("deletes a platform-only article without leaving the console", () => {
+        const onDeletePlatform = vi.fn();
+        render(
+            <PlatformArticleList
+                {...base}
+                onDeletePlatform={onDeletePlatform}
+                records={records}
+            />,
+        );
+        // 只有没经过本站的那一篇可以直接删；本站同步过的走取消同步。
+        const deleteButtons = screen.getAllByRole("button", {
+            name: "articleSync.deleteOnPlatform",
+        });
+        expect(deleteButtons).toHaveLength(1);
+        fireEvent.click(deleteButtons[0]);
+        expect(onDeletePlatform).toHaveBeenCalledWith(records[0]);
+        expect(onDeletePlatform).toHaveBeenCalledTimes(1);
+    });
+
+    it("hides the delete affordance when the platform cannot delete", () => {
+        render(
+            <PlatformArticleList
+                {...base}
+                onDeletePlatform={undefined}
+                records={records}
+            />,
+        );
+        expect(
+            screen.queryByRole("button", {
+                name: "articleSync.deleteOnPlatform",
+            }),
+        ).toBeNull();
+    });
 });

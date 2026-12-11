@@ -71,6 +71,14 @@ export const blogService = {
         return get(`${BASE}/posts/mine`, params, config);
     },
 
+    /**
+     * DELETE /api/blog/posts/mine/{platform}/articles?externalId=&kind=
+     * 直接删除平台账号下的文章；这些文章可能从未经过本站，所以按平台自己的标识定位，
+     * 也不触碰本站的同步记录。公众号不支持。
+     */
+    deletePlatformArticle: ({ platform, externalId, kind = "published" } = {}, config) =>
+        del(`${BASE}/posts/mine/${platform}/articles`, { externalId, kind }, config),
+
     /** POST /api/blog/posts/{id}/sync/csdn */
     /**
      * POST /api/blog/posts/{id}/sync/{platform}

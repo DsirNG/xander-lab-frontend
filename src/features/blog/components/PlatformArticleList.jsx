@@ -1,5 +1,12 @@
 import PropTypes from "prop-types";
-import { AlertCircle, ExternalLink, FileText, Loader2, X } from "lucide-react";
+import {
+    AlertCircle,
+    ExternalLink,
+    FileText,
+    Loader2,
+    Trash2,
+    X,
+} from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
@@ -22,6 +29,7 @@ const formatTime = (value) => {
  *
  * 与站内文章列表不同，这里的记录来自第三方平台本身，可能从未经过本站；
  * `postId` 非空才说明这篇文章是本站同步过去的，可以跳回站内并取消同步。
+ * 没经过本站的文章也能在这里直接删掉，不必再回平台后台找删除按钮。
  */
 const PlatformArticleList = ({
     t,
@@ -35,6 +43,7 @@ const PlatformArticleList = ({
     onRefresh,
     onOpenPost,
     onUnsync,
+    onDeletePlatform,
 }) => {
     if (loading) {
         return (
@@ -181,6 +190,23 @@ const PlatformArticleList = ({
                                                 <X className="h-3.5 w-3.5" />
                                             </button>
                                         ) : null}
+                                        {!synced && onDeletePlatform ? (
+                                            <button
+                                                type="button"
+                                                title={t(
+                                                    "articleSync.deleteOnPlatform",
+                                                )}
+                                                aria-label={t(
+                                                    "articleSync.deleteOnPlatform",
+                                                )}
+                                                onClick={() =>
+                                                    onDeletePlatform(record)
+                                                }
+                                                className="rounded-md p-1 text-ink-faint transition-colors hover:bg-danger-soft hover:text-danger-fg"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        ) : null}
                                     </div>
                                 </li>
                             );
@@ -217,6 +243,7 @@ PlatformArticleList.propTypes = {
     onRefresh: PropTypes.func.isRequired,
     onOpenPost: PropTypes.func,
     onUnsync: PropTypes.func,
+    onDeletePlatform: PropTypes.func,
 };
 
 export default PlatformArticleList;

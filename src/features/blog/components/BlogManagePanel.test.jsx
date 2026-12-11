@@ -26,12 +26,13 @@ vi.mock("../services/blogService", () => ({
         getMyBlogs: vi.fn(),
         getPlatformArticles: vi.fn(),
         unsyncFrom: vi.fn(),
+        deletePlatformArticle: vi.fn(),
     },
 }));
 vi.mock("./manage/ArticleSyncModal", () => ({ default: ({ post }) => <div>Sync:{post.id}</div> }));
 vi.mock("./manage/BlogPreviewModal", () => ({ default: () => null }));
 vi.mock("./PlatformArticleList", () => ({
-    default: ({ records, onOpenPost, onUnsync }) => (
+    default: ({ records, onOpenPost, onUnsync, onDeletePlatform }) => (
         <div>
             {records.map((record) => (
                 <div key={record.externalId}>
@@ -45,6 +46,11 @@ vi.mock("./PlatformArticleList", () => ({
                                 unsync
                             </button>
                         </>
+                    ) : null}
+                    {!record.postId && onDeletePlatform ? (
+                        <button onClick={() => onDeletePlatform(record)}>
+                            delete-on-platform
+                        </button>
                     ) : null}
                 </div>
             ))}
@@ -104,6 +110,10 @@ beforeEach(() => {
         hasMore: false,
     });
     blogService.unsyncFrom.mockResolvedValue({});
+    blogService.deletePlatformArticle.mockResolvedValue({
+        platform: "csdn",
+        externalId: "9001",
+    });
 });
 
 describe("article library", () => {
@@ -161,6 +171,30 @@ describe("article library", () => {
         );
     });
 
+    it("deletes a platform-only article straight from the console", async () => {
+        mount();
+        await screen.findByText("Saved article");
+        fireEvent.click(screen.getByRole("button", { name: "CSDN" }));
+        await screen.findByText("Platform only");
+        fireEvent.click(screen.getByText("delete-on-platform"));
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "articleSync.deleteOnPlatform",
+            }),
+        );
+        await waitFor(() =>
+            expect(blogService.deletePlatformArticle).toHaveBeenCalledWith({
+                platform: "csdn",
+                externalId: "9001",
+                kind: "published",
+            }),
+        );
+        // 删除后必须重拉平台列表，否则被删的文章还挂在界面上。
+        await waitFor(() =>
+            expect(blogService.getPlatformArticles).toHaveBeenCalledTimes(2),
+        );
+    });
+
     it("opens the WeChat source on the draft box and disables published for an unverified account", async () => {
         mount();
         await screen.findByText("Saved article");
@@ -184,5 +218,7 @@ describe("article library", () => {
         expect(
             screen.getByText("articleSync.wechatPublishUnsupported"),
         ).toBeInTheDocument();
+        // 公众号的 external_id 可能是草稿 media_id，站内删除不可靠，入口只在后台。
+        expect(screen.queryByText("delete-on-platform")).toBeNull();
     });
 });
