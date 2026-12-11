@@ -280,8 +280,11 @@ const WorkspaceSidebar = ({
     }, [chatEnabled, historyOpen, historyPinned]);
 
     const prefetchViewChunk = (view) => {
+        // 走特性出口而不是直接引页面文件；悬停时才真正加载，避免侧边栏常驻依赖整个 agent 特性。
         if (view === "images") {
-            import("@features/agent/pages/AgentImagesPage").catch(() => {});
+            import("@features/agent")
+                .then((mod) => mod.prefetchAgentImagesPage?.())
+                .catch(() => {});
         }
     };
 

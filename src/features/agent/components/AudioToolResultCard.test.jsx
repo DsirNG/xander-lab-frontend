@@ -179,7 +179,10 @@ describe("audio and music tool result cards", () => {
         expect(screen.queryByText("仅供模型内部参考")).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: /工具结果/ }));
-        fireEvent.click(screen.getByRole("button", { name: "查看详情" }));
+        // 这类工具结果直接内联展开，不再给嵌套的「查看详情」弹窗。
+        expect(
+            screen.queryByRole("button", { name: "查看详情" }),
+        ).not.toBeInTheDocument();
         expect(screen.getByText(/"count": 3/)).toBeInTheDocument();
         expect(screen.queryByText(/仅供模型内部参考/)).not.toBeInTheDocument();
     });
