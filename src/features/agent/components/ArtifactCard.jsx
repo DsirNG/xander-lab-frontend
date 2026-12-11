@@ -398,7 +398,7 @@ export const ArtifactCard = ({ payload }) => {
                         }`}
                     >
                         <span>
-                            {isOpenInPanel
+                            {isOpenInPanel || isViewingStoredActive
                                 ? t("blog.agentChat.artifactViewing")
                                 : t("blog.agentChat.artifactOpenPreview")}
                         </span>

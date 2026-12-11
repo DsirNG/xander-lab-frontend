@@ -587,4 +587,67 @@ describe("ArtifactCard", () => {
         expect(blobs).toHaveLength(1);
         expect(blobs[0].type).toBe("application/pdf");
     });
+
+    it("previews and marks viewing state for attachmentId-backed image artifacts", async () => {
+        const pngBytes = new Uint8Array([137, 80, 78, 71]).buffer;
+        const readSpy = vi
+            .spyOn(agentConversationService, "readAttachment")
+            .mockResolvedValue(pngBytes);
+
+        const imagePayload = {
+            id: "sandbox-178-1",
+            name: "已去掉答案的练习图片",
+            entry: "数学练习_已去除答案.png",
+            files: [
+                {
+                    path: "数学练习_已去除答案.png",
+                    content: "",
+                    contentType: "image/png",
+                    attachmentId: 178,
+                    url: "https://media.example/clean-math.png",
+                },
+            ],
+        };
+
+        function Host() {
+            const { file } = useAgentImagePreview();
+            return (
+                <>
+                    <ArtifactCard payload={imagePayload} />
+                    {file ? (
+                        <div data-testid="opened-image-file-preview">
+                            {`${file.id}:${file.name}:${file.contentType}`}
+                        </div>
+                    ) : null}
+                </>
+            );
+        }
+
+        render(
+            <AgentImagePreviewProvider>
+                <Host />
+            </AgentImagePreviewProvider>,
+        );
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
+        expect(
+            screen.getByTestId("opened-image-file-preview"),
+        ).toHaveTextContent("178:数学练习_已去除答案.png:image/png");
+        expect(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactViewing",
+            }),
+        ).toBeInTheDocument();
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactDownloadFile:数学练习_已去除答案.png",
+            }),
+        );
+        await waitFor(() => expect(readSpy).toHaveBeenCalledWith(178));
+    });
 });

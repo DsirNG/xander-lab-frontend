@@ -272,4 +272,61 @@ describe("WorkspaceAgentChat actual workspace outputs", () => {
         render(<WorkspaceAgentChat />);
         expect(setSearchParamsMock).not.toHaveBeenCalled();
     });
+
+    it("renders a draggable split divider when a side preview panel is open and resets on double-click", () => {
+        window.localStorage.removeItem("dinqor.agent.sidePanelWidthPct");
+        hookState.current.messages = [
+            {
+                id: 31,
+                role: "user",
+                content: "Check image",
+                attachments: [
+                    {
+                        id: 178,
+                        name: "clean.png",
+                        url: "https://cdn.example.com/clean.png",
+                        contentType: "image/png",
+                    },
+                ],
+            },
+        ];
+        const { container } = render(<WorkspaceAgentChat />);
+        expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "clean.png" }));
+        const separator = screen.getByRole("separator");
+        expect(separator).toBeInTheDocument();
+
+        const splitRoot = container.firstElementChild;
+        vi.spyOn(splitRoot, "getBoundingClientRect").mockReturnValue({
+            left: 0,
+            right: 1200,
+            top: 0,
+            bottom: 800,
+            width: 1200,
+            height: 800,
+            x: 0,
+            y: 0,
+            toJSON: () => {},
+        });
+
+        fireEvent.pointerDown(separator, { button: 0, clientX: 600 });
+        fireEvent.pointerMove(window, { clientX: 480 });
+        fireEvent.pointerUp(window);
+        expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
+            "60%",
+        );
+
+        fireEvent.pointerDown(separator, { button: 0, clientX: 600 });
+        fireEvent.pointerMove(window, { clientX: 660 });
+        fireEvent.pointerUp(window);
+        expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
+            "45%",
+        );
+
+        fireEvent.doubleClick(separator);
+        expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
+            "",
+        );
+    });
 });

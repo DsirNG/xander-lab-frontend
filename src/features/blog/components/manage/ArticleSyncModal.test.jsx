@@ -69,4 +69,10 @@ describe("platform sync selection", () => {
         expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, { _silent: true });
         expect(onSynced).toHaveBeenCalledWith("wechat_mp");
     });
+    it("marks which cloud platforms publish publicly and which only save a draft", () => {
+        mount();
+        // CSDN 与掘金同步即公开，公众号只进草稿箱 —— 点之前就该知道会发到哪。
+        expect(screen.getAllByText("articleSync.cloudPublishes")).toHaveLength(2);
+        expect(screen.getAllByText("articleSync.cloudDrafts")).toHaveLength(1);
+    });
 });

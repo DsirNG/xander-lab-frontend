@@ -34,6 +34,7 @@ import WorkspaceAgentConversationMessage, {
 import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
 import AgentPresentationDialog from "../components/AgentPresentationDialog";
+import { normalizePresentationId } from "../components/presentation";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
 import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
@@ -49,6 +50,36 @@ import {
 } from "../utils/conversationState";
 
 const EMPTY_ITEMS = [];
+const SIDE_PANEL_WIDTH_STORAGE_KEY = "dinqor.agent.sidePanelWidthPct";
+const MIN_SPLIT_PANE_PX = 320;
+const MIN_SIDE_PANEL_PCT = 25;
+const MAX_SIDE_PANEL_PCT = 78;
+
+const readStoredSidePanelWidth = () => {
+    try {
+        const raw = window.localStorage.getItem(SIDE_PANEL_WIDTH_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed)) return null;
+        return Math.min(MAX_SIDE_PANEL_PCT, Math.max(MIN_SIDE_PANEL_PCT, parsed));
+    } catch {
+        return null;
+    }
+};
+
+const clampSidePanelWidth = (pct, containerWidth) => {
+    let minPct = MIN_SIDE_PANEL_PCT;
+    let maxPct = MAX_SIDE_PANEL_PCT;
+    if (Number.isFinite(containerWidth) && containerWidth > 0) {
+        const minFromPx = (MIN_SPLIT_PANE_PX / containerWidth) * 100;
+        if (minFromPx < 50) {
+            minPct = Math.max(minPct, minFromPx);
+            maxPct = Math.min(maxPct, 100 - minFromPx);
+        }
+    }
+    if (minPct > maxPct) return 50;
+    return Math.round(Math.min(maxPct, Math.max(minPct, pct)) * 10) / 10;
+};
 
 const WorkspaceAgentChatContent = () => {
     const { image, file, artifact: previewArtifact, post: previewPost, openPost } = useAgentImagePreview();
@@ -84,6 +115,10 @@ const WorkspaceAgentChatContent = () => {
     const [draggingFile, setDraggingFile] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState(null);
     const [editingText, setEditingText] = useState("");
+    const [sidePanelWidth, setSidePanelWidth] = useState(readStoredSidePanelWidth);
+    const [resizingSplit, setResizingSplit] = useState(false);
+
+    const splitContainerRef = useRef(null);
 
     const {
         attachments,
@@ -485,8 +520,129 @@ const WorkspaceAgentChatContent = () => {
     const canSend =
         Boolean(input.trim() || attachments.length) && !uploadingAttachments;
 
+    const hasPresentationPanel = Boolean(
+        normalizePresentationId(searchParams.get("presentation")),
+    );
+    const hasArticlePanel = Boolean(
+        blogTaskId &&
+            !image &&
+            !file &&
+            !previewArtifact &&
+            !previewPost &&
+            !searchParams.has("presentation"),
+    );
+    const hasSidePanel = Boolean(
+        previewArtifact ||
+            previewPost ||
+            file ||
+            image ||
+            hasPresentationPanel ||
+            hasArticlePanel,
+    );
+
+    const persistSidePanelWidth = useCallback((nextWidth) => {
+        try {
+            if (nextWidth == null) {
+                window.localStorage.removeItem(SIDE_PANEL_WIDTH_STORAGE_KEY);
+            } else {
+                window.localStorage.setItem(
+                    SIDE_PANEL_WIDTH_STORAGE_KEY,
+                    String(nextWidth),
+                );
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+
+    const updateSidePanelWidthFromClientX = useCallback((clientX) => {
+        const container = splitContainerRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        if (!rect.width) return;
+        const rawPct = ((rect.right - clientX) / rect.width) * 100;
+        const nextWidth = clampSidePanelWidth(rawPct, rect.width);
+        setSidePanelWidth(nextWidth);
+    }, []);
+
+    useEffect(() => {
+        if (!resizingSplit) return undefined;
+        const previousCursor = document.body.style.cursor;
+        const previousSelect = document.body.style.userSelect;
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+        const handleMove = (event) => {
+            updateSidePanelWidthFromClientX(event.clientX);
+        };
+        const handleUp = () => {
+            setResizingSplit(false);
+        };
+        window.addEventListener("pointermove", handleMove);
+        window.addEventListener("pointerup", handleUp);
+        window.addEventListener("pointercancel", handleUp);
+        return () => {
+            document.body.style.cursor = previousCursor;
+            document.body.style.userSelect = previousSelect;
+            window.removeEventListener("pointermove", handleMove);
+            window.removeEventListener("pointerup", handleUp);
+            window.removeEventListener("pointercancel", handleUp);
+        };
+    }, [resizingSplit, updateSidePanelWidthFromClientX]);
+
+    useEffect(() => {
+        if (!resizingSplit) {
+            persistSidePanelWidth(sidePanelWidth);
+        }
+    }, [resizingSplit, sidePanelWidth, persistSidePanelWidth]);
+
+    const handleSplitPointerDown = useCallback(
+        (event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            setResizingSplit(true);
+            updateSidePanelWidthFromClientX(event.clientX);
+        },
+        [updateSidePanelWidthFromClientX],
+    );
+
+    const handleSplitReset = useCallback(() => {
+        setSidePanelWidth(null);
+        persistSidePanelWidth(null);
+    }, [persistSidePanelWidth]);
+
+    const handleSplitKeyDown = useCallback(
+        (event) => {
+            const containerWidth =
+                splitContainerRef.current?.getBoundingClientRect().width || 0;
+            const current =
+                sidePanelWidth ?? (hasArticlePanel ? 48 : 60);
+            if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                setSidePanelWidth(
+                    clampSidePanelWidth(current + 2, containerWidth),
+                );
+            } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                setSidePanelWidth(
+                    clampSidePanelWidth(current - 2, containerWidth),
+                );
+            } else if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                handleSplitReset();
+            }
+        },
+        [sidePanelWidth, hasArticlePanel, handleSplitReset],
+    );
+
+    const splitContainerStyle =
+        sidePanelWidth != null
+            ? { "--agent-side-panel-width": `${sidePanelWidth}%` }
+            : undefined;
+
     return (
         <div
+            ref={splitContainerRef}
+            style={splitContainerStyle}
             className="relative flex h-full w-full min-w-0 overflow-hidden bg-surface"
             onDragOver={(event) => {
                 if (!event.dataTransfer.types.includes("Files")) return;
@@ -699,6 +855,45 @@ const WorkspaceAgentChatContent = () => {
                     </>
                 )}
             </main>
+            {hasSidePanel ? (
+                <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={t("workspace.agent.resizePreviewPanel")}
+                    aria-valuemin={MIN_SIDE_PANEL_PCT}
+                    aria-valuemax={MAX_SIDE_PANEL_PCT}
+                    aria-valuenow={Math.round(
+                        sidePanelWidth ?? (hasArticlePanel ? 48 : 60),
+                    )}
+                    tabIndex={0}
+                    title={t("workspace.agent.resizePreviewPanelHint")}
+                    onPointerDown={handleSplitPointerDown}
+                    onDoubleClick={handleSplitReset}
+                    onKeyDown={handleSplitKeyDown}
+                    className="group relative z-30 -mx-[5px] hidden w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
+                >
+                    <span
+                        className={`h-full w-[2px] transition-colors duration-150 ${
+                            resizingSplit
+                                ? "bg-accent"
+                                : "bg-transparent group-hover:bg-border-strong group-focus-visible:bg-accent"
+                        }`}
+                    />
+                    <span
+                        className={`pointer-events-none absolute h-8 w-1 rounded-full transition-colors duration-150 ${
+                            resizingSplit
+                                ? "bg-accent"
+                                : "bg-border-strong/0 group-hover:bg-border-strong group-focus-visible:bg-accent"
+                        }`}
+                    />
+                </div>
+            ) : null}
+            {resizingSplit ? (
+                <div
+                    aria-hidden="true"
+                    className="fixed inset-0 z-50 cursor-col-resize"
+                />
+            ) : null}
             {previewArtifact ? (
                 <AgentArtifactPreviewPanel
                     key={previewArtifact.id || previewArtifact.name || "artifact"}
@@ -717,7 +912,7 @@ const WorkspaceAgentChatContent = () => {
                 <AgentPresentationDialog />
             )}
             <AnimatePresence>
-                {blogTaskId && !image && !file && !previewArtifact && !previewPost && !searchParams.has("presentation") ? (
+                {hasArticlePanel ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
@@ -725,7 +920,7 @@ const WorkspaceAgentChatContent = () => {
                         exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
                         transition={{ duration: reduceMotion ? 0 : 0.22 }}
                         aria-label={t("blog.agent.article")}
-                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[48%] lg:shrink-0"
+                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,48%)] lg:shrink-0"
                     >
                         <AgentArtifactPanel
                             editable

@@ -2215,6 +2215,8 @@ export default {
             fileContextHint: "文件已由真实上传服务保存。待发送的文件会随下一条消息提交；历史文件沿用当前对话上下文。",
             openFile: "打开原文件",
             openGeneratedArticle: "打开生成的文章",
+            resizePreviewPanel: "拖动调整对话与预览面板宽度",
+            resizePreviewPanelHint: "左右拖动调整宽度，双击恢复默认",
             askFile: "针对文件提问",
             fileQuestionPrompt: "请分析当前对话中的文件「{{name}}」，根据实际读取的内容回答，并指出引用位置。",
 
@@ -3804,6 +3806,8 @@ export default {
         localSyncFailed: "本地扩展同步未完成，请确认浏览器扩展已启用且站点权限已开启。",
         wechatMpSubtitle: "内联排版 + 自动传图推入草稿箱",
         csdnSubtitle: "每天最多 3 篇，草稿也计入额度",
+        cloudPublishes: "公开发布",
+        cloudDrafts: "存草稿箱",
         sourceLabel: "文章来源",
         sourceLocal: "本站文章",
         sourcePlatformHint: "直接读取该平台账号下的文章，包含不是本站同步过去的那些。",

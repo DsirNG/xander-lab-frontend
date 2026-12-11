@@ -31,12 +31,14 @@ const CLOUD_PLATFORMS = [
         id: "csdn",
         name: "CSDN",
         subtitleKey: "articleSync.csdnSubtitle",
+        delivery: "published",
         logoSrc: getPlatformLogoSrc("csdn"),
         sync: (id, config) => blogService.syncToCsdn(id, config),
     },
     {
         id: "juejin",
         labelKey: "blogPlans.juejin",
+        delivery: "published",
         logoSrc: getPlatformLogoSrc("juejin"),
         sync: (id, config) => blogService.syncToJuejin(id, config),
     },
@@ -44,6 +46,7 @@ const CLOUD_PLATFORMS = [
         id: "wechat_mp",
         labelKey: "profile.platformConnections.platforms.wechat_mp",
         subtitleKey: "articleSync.wechatMpSubtitle",
+        delivery: "draft",
         logoSrc: getPlatformLogoSrc("wechat_mp"),
         sync: (id, config) => blogService.syncToWechatMp(id, config),
     },
@@ -355,7 +358,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                     </div>
 
                     <div className="grid gap-2.5 sm:grid-cols-2">
-                        {CLOUD_PLATFORMS.map(({ id, name, labelKey, subtitleKey, logoSrc }) => {
+                        {CLOUD_PLATFORMS.map(({ id, name, labelKey, subtitleKey, delivery, logoSrc }) => {
                             const synced = isSynced(id);
                             const checked = synced || selected.includes(id);
                             const label = name || t(labelKey);
@@ -388,8 +391,25 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                             label={label}
                                         />
                                         <div className="min-w-0 flex-1">
-                                            <div className="truncate text-body font-medium">
-                                                {label}
+                                            <div className="flex min-w-0 items-center gap-1.5">
+                                                <span className="truncate text-body font-medium">
+                                                    {label}
+                                                </span>
+                                                {delivery ? (
+                                                    <span
+                                                        className={
+                                                            delivery === "published"
+                                                                ? "shrink-0 rounded-md bg-warning-soft px-1.5 py-0.5 text-micro font-medium text-warning-fg"
+                                                                : "shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink-muted"
+                                                        }
+                                                    >
+                                                        {t(
+                                                            delivery === "published"
+                                                                ? "articleSync.cloudPublishes"
+                                                                : "articleSync.cloudDrafts",
+                                                        )}
+                                                    </span>
+                                                ) : null}
                                             </div>
                                             {subtitleKey ? (
                                                 <div className="truncate text-micro text-ink-muted">

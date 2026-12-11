@@ -2267,6 +2267,8 @@ export default {
             fileContextHint: "Files are saved by the upload service. Pending files are sent with your next message; historical files remain in this conversation context.",
             openFile: "Open original file",
             openGeneratedArticle: "Open generated article",
+            resizePreviewPanel: "Drag to resize chat and preview panes",
+            resizePreviewPanelHint: "Drag left or right to resize; double-click to reset",
             askFile: "Ask about this file",
             fileQuestionPrompt: "Analyze the file “{{name}}” in this conversation. Answer from its actual contents and identify cited locations.",
 
@@ -3902,6 +3904,8 @@ export default {
         localSyncFailed: "Local extension sync did not complete. Verify the extension and site permissions are enabled.",
         wechatMpSubtitle: "Inline styling + image upload to Drafts",
         csdnSubtitle: "Up to 3 saves per day; drafts count too",
+        cloudPublishes: "Publishes",
+        cloudDrafts: "To drafts",
         sourceLabel: "Article source",
         sourceLocal: "On-site",
         sourcePlatformHint: "Reads every article in that platform account, including ones not synced from here.",
