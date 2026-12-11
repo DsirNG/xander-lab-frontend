@@ -187,6 +187,9 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     };
     // CSDN 保存接口没有可复用的文章标识，重复同步只会再发一篇公开文章。
     const canResync = (id) => id !== "csdn" && syncedKind(id) === "draft";
+    // 锁死的原因不一样：CSDN 是多发一篇，掘金已发布是改不回草稿。
+    const resyncBlockedKey = (id) =>
+        id === "csdn" ? "articleSync.resyncUnsupported" : "articleSync.resyncPublishedUnsupported";
     const pending = selected.filter((id) => !isSynced(id) || canResync(id));
     const connectorReady =
         connectorInfo.available && connectorInfo.localSyncSupported;
@@ -543,7 +546,7 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                     {locked ? (
                                         <div className="mt-1.5 pl-1 text-micro text-ink-faint">
                                             {t(
-                                                "articleSync.resyncUnsupported",
+                                                resyncBlockedKey(id),
                                                 "重复同步会新增一篇公开文章，暂不支持覆盖",
                                             )}
                                         </div>

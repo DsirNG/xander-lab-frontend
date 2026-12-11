@@ -3784,6 +3784,7 @@ export default {
         resyncBadge: "重新同步",
         resyncOverwriteHint: "勾选后覆盖平台上现有的草稿",
         resyncUnsupported: "重复同步会新增一篇公开文章，暂不支持覆盖",
+        resyncPublishedUnsupported: "该文章已在平台发布，改不回草稿",
         viewOnPlatform: "查看",
         unsync: "取消同步",
         unsyncConfirm: "取消同步会删除该平台上的这篇文章，确定吗？",

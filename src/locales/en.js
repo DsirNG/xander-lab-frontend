@@ -3882,6 +3882,7 @@ export default {
         resyncBadge: "Resync",
         resyncOverwriteHint: "Selecting it overwrites the draft already on the platform",
         resyncUnsupported: "Re-syncing adds another public article, so overwriting is not supported",
+        resyncPublishedUnsupported: "This article is already published on the platform and cannot go back to a draft",
         viewOnPlatform: "View",
         unsync: "Remove sync",
         unsyncConfirm: "Removing the sync deletes this article from that platform. Continue?",

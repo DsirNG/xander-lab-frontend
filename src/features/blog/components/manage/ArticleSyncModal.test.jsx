@@ -143,10 +143,13 @@ describe("platform sync selection", () => {
         });
         expect(screen.getByRole("checkbox", { name: /CSDN/ })).toBeDisabled();
         expect(screen.getByRole("checkbox", { name: /blogPlans.juejin/ })).toBeDisabled();
-        // CSDN 重复同步会再发一篇公开文章，掘金已发布也改不回草稿，两处都要给出原因。
+        // 两处锁死的原因不同：CSDN 会多发一篇公开文章，掘金已发布是改不回草稿。
         expect(
-            screen.getAllByText("articleSync.resyncUnsupported").length,
-        ).toBe(2);
+            screen.getByText("articleSync.resyncUnsupported"),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText("articleSync.resyncPublishedUnsupported"),
+        ).toBeInTheDocument();
     });
 
     it("lets a verified WeChat account publish directly", async () => {
