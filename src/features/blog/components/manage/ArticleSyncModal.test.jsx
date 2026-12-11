@@ -29,7 +29,7 @@ describe("platform sync selection", () => {
         fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
         await waitFor(() => expect(screen.getByRole("checkbox", { name: /blogPlans.juejin/ })).toBeDisabled());
         expect(blogService.syncToCsdn).not.toHaveBeenCalled();
-        expect(blogService.syncToJuejin).toHaveBeenCalledWith(17, "published", { _silent: true });
+        expect(blogService.syncToJuejin).toHaveBeenCalledWith(17, "published", { _silent: true }, false);
     });
     it("syncs multiple selections and retries only the failed platform", async () => {
         blogService.syncToJuejin.mockRejectedValueOnce(new Error("vendor failed"));
@@ -79,7 +79,7 @@ describe("platform sync selection", () => {
         fireEvent.click(wechatBox);
         fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
         await waitFor(() => expect(wechatBox).toBeDisabled());
-        expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, "draft", { _silent: true });
+        expect(blogService.syncToWechatMp).toHaveBeenCalledWith(17, "draft", { _silent: true }, false);
         expect(onSynced).toHaveBeenCalledWith("wechat_mp");
     });
     it("offers the cloud delivery choice only where the platform can honour it", () => {
@@ -110,7 +110,43 @@ describe("platform sync selection", () => {
         );
         expect(blogService.syncToJuejin).toHaveBeenCalledWith(17, "draft", {
             _silent: true,
+        }, false);
+    });
+
+    it("re-syncs a synced draft in place and overwrites the existing one", async () => {
+        mount({
+            platformSync: [
+                { platform: "juejin", kind: "draft", url: "https://juejin.cn/editor/drafts/1" },
+            ],
         });
+        const juejinBox = screen.getByRole("checkbox", { name: /blogPlans.juejin/ });
+        // 草稿可以原地覆盖，所以重新勾选是允许的。
+        expect(juejinBox).not.toBeDisabled();
+        fireEvent.click(juejinBox);
+        fireEvent.click(screen.getByRole("button", { name: "articleSync.confirm" }));
+        await waitFor(() =>
+            expect(blogService.syncToJuejin).toHaveBeenCalledWith(
+                17,
+                "draft",
+                { _silent: true },
+                true,
+            ),
+        );
+    });
+
+    it("refuses to re-sync a platform whose sync product cannot be overwritten", () => {
+        mount({
+            platformSync: [
+                { platform: "csdn", kind: "published", url: "https://blog.csdn.net/x/article/details/1" },
+                { platform: "juejin", kind: "published", url: "https://juejin.cn/post/1" },
+            ],
+        });
+        expect(screen.getByRole("checkbox", { name: /CSDN/ })).toBeDisabled();
+        expect(screen.getByRole("checkbox", { name: /blogPlans.juejin/ })).toBeDisabled();
+        // CSDN 重复同步会再发一篇公开文章，掘金已发布也改不回草稿，两处都要给出原因。
+        expect(
+            screen.getAllByText("articleSync.resyncUnsupported").length,
+        ).toBe(2);
     });
 
     it("lets a verified WeChat account publish directly", async () => {
@@ -136,6 +172,7 @@ describe("platform sync selection", () => {
                 17,
                 "published",
                 { _silent: true },
+                false,
             ),
         );
     });

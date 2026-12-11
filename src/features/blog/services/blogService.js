@@ -11,8 +11,13 @@ import { delete as del, get, patch, post, put } from "@api";
 const BASE = "/api/blog";
 
 /** 只有明确选了投放形态才带请求体，避免把 undefined 写成 JSON 字段。 */
-const deliveryBody = (delivery) =>
-    delivery === "draft" || delivery === "published" ? { delivery } : undefined;
+const deliveryBody = (delivery, force) => {
+    const body = {};
+    if (delivery === "draft" || delivery === "published") body.delivery = delivery;
+    // 重新同步：只对支持原地覆盖的平台（掘金 / 公众号草稿）生效，服务端会再校验一次。
+    if (force === true) body.force = true;
+    return Object.keys(body).length ? body : undefined;
+};
 
 export const BLOG_STATUS = {
     DRAFT: 0,
@@ -71,16 +76,16 @@ export const blogService = {
      * POST /api/blog/posts/{id}/sync/{platform}
      * `delivery` 决定云端落成草稿还是直接公开；不传则按平台原有默认形态。
      */
-    syncToCsdn: (id, delivery, config) =>
-        post(`${BASE}/posts/${id}/sync/csdn`, deliveryBody(delivery), config),
+    syncToCsdn: (id, delivery, config, force) =>
+        post(`${BASE}/posts/${id}/sync/csdn`, deliveryBody(delivery, force), config),
 
     /** POST /api/blog/posts/{id}/sync/juejin */
-    syncToJuejin: (id, delivery, config) =>
-        post(`${BASE}/posts/${id}/sync/juejin`, deliveryBody(delivery), config),
+    syncToJuejin: (id, delivery, config, force) =>
+        post(`${BASE}/posts/${id}/sync/juejin`, deliveryBody(delivery, force), config),
 
     /** POST /api/blog/posts/{id}/sync/wechat_mp */
-    syncToWechatMp: (id, delivery, config) =>
-        post(`${BASE}/posts/${id}/sync/wechat_mp`, deliveryBody(delivery), config),
+    syncToWechatMp: (id, delivery, config, force) =>
+        post(`${BASE}/posts/${id}/sync/wechat_mp`, deliveryBody(delivery, force), config),
 
     /**
      * DELETE /api/blog/posts/{id}/sync/{platform}

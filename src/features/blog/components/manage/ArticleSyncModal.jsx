@@ -35,14 +35,14 @@ const CLOUD_PLATFORMS = [
         // 实测控制台保存接口 status=2 落草稿箱、status=0 直接公开，两态都可用。
         defaultDelivery: "published",
         logoSrc: getPlatformLogoSrc("csdn"),
-        sync: (id, delivery, config) => blogService.syncToCsdn(id, delivery, config),
+        sync: (id, delivery, config, force) => blogService.syncToCsdn(id, delivery, config, force),
     },
     {
         id: "juejin",
         labelKey: "blogPlans.juejin",
         defaultDelivery: "published",
         logoSrc: getPlatformLogoSrc("juejin"),
-        sync: (id, delivery, config) => blogService.syncToJuejin(id, delivery, config),
+        sync: (id, delivery, config, force) => blogService.syncToJuejin(id, delivery, config, force),
     },
     {
         id: "wechat_mp",
@@ -53,7 +53,7 @@ const CLOUD_PLATFORMS = [
         publishNeedsVerified: true,
         publishUnsupportedKey: "articleSync.wechatPublishUnsupported",
         logoSrc: getPlatformLogoSrc("wechat_mp"),
-        sync: (id, delivery, config) => blogService.syncToWechatMp(id, delivery, config),
+        sync: (id, delivery, config, force) => blogService.syncToWechatMp(id, delivery, config, force),
     },
 ];
 
@@ -88,6 +88,8 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
         ),
     );
     const [syncUrls, setSyncUrls] = useState({});
+    // 本次会话刚同步出来的形态；列表还没重载时 platformSync 是旧的，靠它才不会把新草稿误判成已发布。
+    const [syncedDelivery, setSyncedDelivery] = useState({});
     const [syncPublished, setSyncPublished] = useState({});
     const [progressNotes, setProgressNotes] = useState({});
     const [activeSyncId, setActiveSyncId] = useState("");
@@ -158,13 +160,34 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
         };
     }, []);
 
-    const isSynced = (id) =>
-        Boolean(
+    // 账本给的 platformSync 才是权威来源，旧布尔标记只作兜底；否则弹窗会把已同步的平台当成没同步过。
+    const isSynced = (id) => {
+        if (
+            Array.isArray(post?.platformSync) &&
+            post.platformSync.some((item) => item.platform === id)
+        ) {
+            return true;
+        }
+        return Boolean(
             post[`${id}Synced`] ||
                 (id === "wechat_mp" && post.wechatMpSynced) ||
                 completed[id],
         );
-    const pending = selected.filter((id) => !isSynced(id));
+    };
+    // 账本里记的投放形态决定能不能原地覆盖：草稿可以，已发布文章没有可复用标识。
+    const syncedKind = (id) => {
+        if (syncedDelivery[id] === "draft" || syncedDelivery[id] === "published")
+            return syncedDelivery[id];
+        const entry = Array.isArray(post?.platformSync)
+            ? post.platformSync.find((item) => item.platform === id)
+            : null;
+        if (entry?.kind === "draft" || entry?.kind === "published")
+            return entry.kind;
+        return id === "wechat_mp" ? "draft" : "published";
+    };
+    // CSDN 保存接口没有可复用的文章标识，重复同步只会再发一篇公开文章。
+    const canResync = (id) => id !== "csdn" && syncedKind(id) === "draft";
+    const pending = selected.filter((id) => !isSynced(id) || canResync(id));
     const connectorReady =
         connectorInfo.available && connectorInfo.localSyncSupported;
 
@@ -245,7 +268,9 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                 setErrors((current) => ({ ...current, [id]: "" }));
 
                 if (cloudPlatform) {
-                    const delivery = cloudDelivery[id];
+                    // 已同步的草稿走覆盖：形态锁定为账本里记的那一态，避免把已发布文章改回草稿。
+                    const resync = isSynced(id) && canResync(id);
+                    const delivery = resync ? syncedKind(id) : cloudDelivery[id];
                     if (
                         cloudPlatform.publishNeedsVerified &&
                         delivery === "published" &&
@@ -264,8 +289,17 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                             {
                                 _silent: true,
                             },
+                            resync,
                         );
                         setCompleted((current) => ({ ...current, [id]: true }));
+                        setSyncedDelivery((current) => ({
+                            ...current,
+                            [id]:
+                                res?.delivery === "draft" ||
+                                res?.delivery === "published"
+                                    ? res.delivery
+                                    : delivery,
+                        }));
                         if (res?.url) {
                             setSyncUrls((current) => ({
                                 ...current,
@@ -416,7 +450,12 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                             draftUnsupportedKey, publishNeedsVerified, publishUnsupportedKey,
                         }) => {
                             const synced = isSynced(id);
-                            const checked = synced || selected.includes(id);
+                            const resyncable = synced && canResync(id);
+                            // 已同步且不可覆盖的平台锁死；可覆盖的草稿允许重新勾选，走原地更新。
+                            const locked = synced && !resyncable;
+                            const checked = synced
+                                ? !resyncable || selected.includes(id)
+                                : selected.includes(id);
                             const label = name || t(labelKey);
                             const syncUrl = syncUrls[id];
                             const restrictionKey = draftUnsupportedKey
@@ -424,18 +463,18 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                             return (
                                 <div key={id}>
                                     <label
-                                        className={`flex cursor-pointer items-center gap-2.5 rounded-card border px-3.5 py-3 transition-colors ${
-                                            synced
+                                        className={`flex items-center gap-2.5 rounded-card border px-3.5 py-3 transition-colors ${
+                                            locked
                                                 ? "cursor-default border-border-subtle bg-surface-muted/70 text-ink-muted"
                                                 : checked
-                                                  ? "border-border-strong bg-surface text-ink shadow-subtle"
-                                                  : "border-border bg-canvas text-ink hover:border-border-strong hover:bg-surface/60"
+                                                  ? "cursor-pointer border-border-strong bg-surface text-ink shadow-subtle"
+                                                  : "cursor-pointer border-border bg-canvas text-ink hover:border-border-strong hover:bg-surface/60"
                                         }`}
                                     >
                                         <input
                                             type="checkbox"
                                             checked={checked}
-                                            disabled={synced || busy}
+                                            disabled={locked || busy}
                                             onChange={(event) =>
                                                 toggleSelection(
                                                     id,
@@ -485,6 +524,30 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
                                             )
                                         ) : null}
                                     </label>
+                                    {resyncable ? (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1">
+                                            <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-micro font-medium text-warning-fg">
+                                                {t(
+                                                    "articleSync.resyncBadge",
+                                                    "重新同步",
+                                                )}
+                                            </span>
+                                            <span className="text-micro text-ink-faint">
+                                                {t(
+                                                    "articleSync.resyncOverwriteHint",
+                                                    "勾选后覆盖平台上现有的草稿",
+                                                )}
+                                            </span>
+                                        </div>
+                                    ) : null}
+                                    {locked ? (
+                                        <div className="mt-1.5 pl-1 text-micro text-ink-faint">
+                                            {t(
+                                                "articleSync.resyncUnsupported",
+                                                "重复同步会新增一篇公开文章，暂不支持覆盖",
+                                            )}
+                                        </div>
+                                    ) : null}
                                     {!synced ? (
                                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1">
                                             <span className="text-micro text-ink-faint">
