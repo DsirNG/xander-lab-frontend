@@ -32,9 +32,8 @@ const CLOUD_PLATFORMS = [
         id: "csdn",
         name: "CSDN",
         subtitleKey: "articleSync.csdnSubtitle",
+        // 实测控制台保存接口 status=2 落草稿箱、status=0 直接公开，两态都可用。
         defaultDelivery: "published",
-        // 控制台保存接口的草稿语义还没验证过，先不给这个选项。
-        draftUnsupportedKey: "articleSync.csdnDraftUnsupported",
         logoSrc: getPlatformLogoSrc("csdn"),
         sync: (id, delivery, config) => blogService.syncToCsdn(id, delivery, config),
     },

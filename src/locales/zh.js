@@ -3809,7 +3809,6 @@ export default {
         wechatMpSubtitle: "内联排版 + 自动传图推入草稿箱",
         csdnSubtitle: "每天最多 3 篇，草稿也计入额度",
         deliveryLabel: "投放形态",
-        csdnDraftUnsupported: "CSDN 存草稿尚未验证",
         wechatPublishUnsupported: "未认证公众号只能存草稿箱",
         sourceLabel: "文章来源",
         sourceLocal: "本站文章",

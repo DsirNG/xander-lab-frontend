@@ -3907,7 +3907,6 @@ export default {
         wechatMpSubtitle: "Inline styling + image upload to Drafts",
         csdnSubtitle: "Up to 3 saves per day; drafts count too",
         deliveryLabel: "Delivery",
-        csdnDraftUnsupported: "Saving a CSDN draft is not verified yet",
         wechatPublishUnsupported: "An unverified account can only save drafts",
         sourceLabel: "Article source",
         sourceLocal: "On-site",

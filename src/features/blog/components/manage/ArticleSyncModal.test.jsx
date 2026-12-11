@@ -89,9 +89,8 @@ describe("platform sync selection", () => {
             name: "articleSync.localModeDraft",
         });
         expect(draftButtons).toHaveLength(4);
-        // CSDN 的存草稿接口没验证过，只有它被置灰。
-        expect(draftButtons.filter((button) => button.disabled)).toHaveLength(1);
-        expect(screen.getByText("articleSync.csdnDraftUnsupported")).toBeInTheDocument();
+        // CSDN 的草稿语义已实测，四个「存草稿」都不该被置灰。
+        expect(draftButtons.filter((button) => button.disabled)).toHaveLength(0);
         expect(screen.getByText("articleSync.wechatPublishUnsupported")).toBeInTheDocument();
     });
 
