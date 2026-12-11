@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ArtifactCard from "./ArtifactCard";
 import AgentArtifactPreviewPanel from "./AgentArtifactPreviewPanel";
@@ -649,5 +649,150 @@ describe("ArtifactCard", () => {
             }),
         );
         await waitFor(() => expect(readSpy).toHaveBeenCalledWith(178));
+    });
+
+    it("previews attachmentId-backed PDF and PNG tabs inside AgentArtifactPreviewPanel instead of blank code lines", async () => {
+        const pdfBytes = new TextEncoder().encode("%PDF-1.7 exam").buffer;
+        const pngBytes = new Uint8Array([137, 80, 78, 71]).buffer;
+        let blobCounter = 0;
+        URL.createObjectURL = vi.fn((blob) => {
+            blobs.push(blob);
+            blobCounter += 1;
+            return `blob:artifact-${blobCounter}`;
+        });
+        const readSpy = vi
+            .spyOn(agentConversationService, "readAttachment")
+            .mockImplementation(async (id) => (id === 301 ? pdfBytes : pngBytes));
+
+        const multiPayload = {
+            id: "sandbox-exam-1",
+            name: "无答案试卷.pdf",
+            entry: "无答案试卷.pdf",
+            files: [
+                {
+                    path: "无答案试卷.pdf",
+                    content: "",
+                    contentType: "application/pdf",
+                    attachmentId: 301,
+                },
+                {
+                    path: "无答案试卷.png",
+                    content: "",
+                    contentType: "image/png",
+                    attachmentId: 302,
+                },
+            ],
+        };
+
+        function Host() {
+            const { artifact } = useAgentImagePreview();
+            return (
+                <>
+                    <ArtifactCard payload={multiPayload} />
+                    {artifact ? (
+                        <AgentArtifactPreviewPanel artifact={artifact} />
+                    ) : null}
+                </>
+            );
+        }
+
+        render(
+            <AgentImagePreviewProvider>
+                <Host />
+            </AgentImagePreviewProvider>,
+        );
+
+        const stack = screen.getByTestId("file-artifact-icon-stack");
+        expect(stack).toHaveAttribute("data-types", "pdf,img");
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.artifactOpenPreview",
+            }),
+        );
+
+        await waitFor(() =>
+            expect(readSpy).toHaveBeenCalledWith(
+                301,
+                expect.objectContaining({ signal: expect.any(AbortSignal) }),
+            ),
+        );
+        const tabpanel = screen.getByRole("tabpanel", { name: "无答案试卷.pdf" });
+        const iframe = await within(tabpanel).findByTitle("无答案试卷.pdf");
+        expect(iframe).toHaveAttribute(
+            "src",
+            "blob:artifact-1#toolbar=0&navpanes=0&view=FitH",
+        );
+        expect(
+            screen.queryByTestId("syntax-highlighter"),
+        ).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("tab", { name: /无答案试卷\.png/ }));
+        await waitFor(() =>
+            expect(readSpy).toHaveBeenCalledWith(
+                302,
+                expect.objectContaining({ signal: expect.any(AbortSignal) }),
+            ),
+        );
+        const img = await screen.findByRole("img", { name: "无答案试卷.png" });
+        expect(img).toHaveAttribute("src", "blob:artifact-2");
+        expect(
+            screen.queryByTestId("syntax-highlighter"),
+        ).not.toBeInTheDocument();
+
+        // Switching back and forth between already-loaded tabs must not refetch or recreate Blob URLs.
+        fireEvent.click(screen.getByRole("tab", { name: /无答案试卷\.pdf/ }));
+        const pdfPanelAgain = screen.getByRole("tabpanel", {
+            name: "无答案试卷.pdf",
+        });
+        expect(within(pdfPanelAgain).getByTitle("无答案试卷.pdf")).toBe(iframe);
+        fireEvent.click(screen.getByRole("tab", { name: /无答案试卷\.png/ }));
+        expect(screen.getByRole("img", { name: "无答案试卷.png" })).toBe(img);
+        expect(readSpy).toHaveBeenCalledTimes(2);
+        expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+        expect(revoked).toHaveLength(0);
+    });
+
+    it("previews remote URL PDF and image files in AgentArtifactPreviewPanel", () => {
+        const remotePayload = {
+            id: "remote-exam-1",
+            name: "空白试卷_修正版.pdf",
+            entry: "空白试卷_修正版.pdf",
+            files: [
+                {
+                    path: "空白试卷_修正版.pdf",
+                    url: "https://files.example/blank-exam.pdf",
+                    contentType: "application/pdf",
+                },
+                {
+                    path: "空白试卷_修正版.png",
+                    url: "https://files.example/blank-exam.png",
+                    contentType: "image/png",
+                },
+            ],
+        };
+
+        render(
+            <AgentImagePreviewProvider>
+                <AgentArtifactPreviewPanel artifact={remotePayload} />
+            </AgentImagePreviewProvider>,
+        );
+
+        const remotePanel = screen.getByRole("tabpanel", {
+            name: "空白试卷_修正版.pdf",
+        });
+        expect(
+            within(remotePanel).getByTitle("空白试卷_修正版.pdf"),
+        ).toHaveAttribute(
+            "src",
+            "https://files.example/blank-exam.pdf#toolbar=0&navpanes=0&view=FitH",
+        );
+
+        fireEvent.click(
+            screen.getByRole("tab", { name: /空白试卷_修正版\.png/ }),
+        );
+        expect(
+            screen.getByRole("img", { name: "空白试卷_修正版.png" }),
+        ).toHaveAttribute("src", "https://files.example/blank-exam.png");
     });
 });

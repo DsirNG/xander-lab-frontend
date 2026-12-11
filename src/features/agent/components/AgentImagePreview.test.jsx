@@ -13,6 +13,14 @@ describe("chat image side preview", () => {
         fireEvent.click(screen.getByRole("img", { name: "Basketball" }));
         const panel = screen.getByRole("complementary");
         expect(within(panel).getByRole("img", { name: "Basketball" })).toHaveAttribute("src", url);
+        const downloadLink = within(panel).getByRole("link");
+        expect(downloadLink).toHaveAttribute("href", url);
+        expect(downloadLink).toHaveAttribute("download", "Basketball.gif");
+        if (url.startsWith("https://")) {
+            expect(downloadLink).toHaveAttribute("target", "_blank");
+        } else {
+            expect(downloadLink).not.toHaveAttribute("target");
+        }
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         fireEvent.keyDown(panel, { key: "Escape" });
         expect(screen.queryByRole("complementary")).not.toBeInTheDocument();

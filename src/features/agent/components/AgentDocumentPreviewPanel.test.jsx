@@ -109,7 +109,7 @@ describe("chat document side preview", () => {
     it("still renders PDF attachments with the PDF viewer", async () => {
         agentConversationService.readAttachment.mockResolvedValue(new TextEncoder().encode("%PDF-1.7").buffer);
         render(<AgentImagePreviewProvider><AgentDocumentPreviewPanel file={{ id: 15, name: "report.pdf", contentType: "application/pdf" }} /></AgentImagePreviewProvider>);
-        expect(await screen.findByTitle("report.pdf")).toHaveAttribute("src", "blob:document-preview#view=FitH");
+        expect(await screen.findByTitle("report.pdf")).toHaveAttribute("src", "blob:document-preview#toolbar=0&navpanes=0&view=FitH");
         expect(renderWordHtml).not.toHaveBeenCalled();
     });
 

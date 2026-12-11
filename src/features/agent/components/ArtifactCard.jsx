@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CheckCircle2, ChevronDown, Download, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import FileArtifactIcon from "./FileArtifactIcon";
+import FileArtifactIcon, { FileArtifactIconStack } from "./FileArtifactIcon";
 import CodeBlock from "@shared/ui/data-display/CodeBlock";
 import AgentCodePreview from "./AgentCodePreview";
 import { useAgentImagePreview } from "./AgentImagePreview";
@@ -356,8 +356,9 @@ export const ArtifactCard = ({ payload }) => {
                     aria-expanded={openArtifact ? undefined : inlineExpanded}
                     className="group flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none"
                 >
-                    <FileArtifactIcon
-                        filename={active.path}
+                    <FileArtifactIconStack
+                        files={files}
+                        activePath={active.path}
                         format={downloadFormat}
                         className="h-10 w-10 shrink-0"
                     />
