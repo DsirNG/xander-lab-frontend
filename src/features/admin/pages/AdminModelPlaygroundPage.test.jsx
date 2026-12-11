@@ -12,7 +12,7 @@ vi.mock("@shared/ui/forms/CustomSelect", () => ({ default: ({ options, value, on
         {options.map((option) => <option key={option.value} value={String(option.value)}>{option.label}</option>)}
     </select> }));
 vi.mock("../services/adminService", () => ({
-    FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "blog_agent_gif", "img2three_vision", "recitation_asr"],
+    FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "blog_agent_gif", "blog_agent_image_edit", "img2three_vision", "recitation_asr"],
     adminService: { listProviders: vi.fn(), listFeatureConfigs: vi.fn(), testProvider: vi.fn(), testFeatureModel: vi.fn(), testImageEdit: vi.fn() },
 }));
 const providers = [
@@ -101,8 +101,10 @@ describe("administrator test chat", () => {
 
     it("tests /images/edits with the selected provider and model without sending a chat prompt", async () => {
         adminService.testImageEdit.mockResolvedValue({ ok: true, reason: "success", output: { images: ["https://images.example/edit-result.png"] } });
-        renderPage("?providerId=2&model=chosen-image&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_image");
+        renderPage("?providerId=2&model=chosen-image&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_image_edit");
         await promptInput();
+        expect(screen.getByRole("combobox", { name: "admin.playground.apiStyle" }).options).toHaveLength(1);
+        expect(screen.getByText("admin.configs.imageEditHint")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "admin.playground.imageEditTest" }));
         expect(adminService.testImageEdit).toHaveBeenCalledWith({ providerId: 2, model: "chosen-image" }, expect.objectContaining({ _silent: true, timeout: 190_000 }));
         expect(adminService.testFeatureModel).not.toHaveBeenCalled();

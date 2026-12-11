@@ -11,7 +11,8 @@ import { parseToolPayload } from "../services/agentConversationService";
 
 export const IMAGE_TOOL = "image_generate";
 export const IMAGE_RESEND_TOOL = "image_resend";
-export const IMAGE_TOOL_NAMES = new Set([IMAGE_TOOL, IMAGE_RESEND_TOOL]);
+export const IMAGE_EDIT_TOOL = "image_edit";
+export const IMAGE_TOOL_NAMES = new Set([IMAGE_TOOL, IMAGE_EDIT_TOOL, IMAGE_RESEND_TOOL]);
 
 export const isImageTool = (tool) =>
     Boolean(tool) && IMAGE_TOOL_NAMES.has(tool);

@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isRequestCancelled } from "@api";
 import { adminService } from "../services/adminService";
-import { buildAnnotationEditSource } from "../utils/annotationMask";
+import { buildAnnotationEditSource, resizeImageDataUrl } from "../utils/annotationMask";
+
+function isTransientProbeFailure(result) {
+    if (!result || result.ok) return false;
+    if (result.upstreamStatus === 502 || result.upstreamStatus === 503) return true;
+    return result.reason === "rate_limited" || result.reason === "connection";
+}
 
 export function useModelPlayground(initialSelection) {
     const [providers, setProviders] = useState([]);
@@ -19,6 +25,8 @@ export function useModelPlayground(initialSelection) {
     const [imageEditResult, setImageEditResult] = useState(null);
     const [imageEditSource, setImageEditSource] = useState(null);
     const [imageEditError, setImageEditError] = useState(null);
+    const [imageEditDownload, setImageEditDownload] = useState(null);
+    const [imageEditRetry, setImageEditRetry] = useState(0);
     const requestRef = useRef(null);
     const modelsRef = useRef(null);
     const imageEditRef = useRef(null);
@@ -70,6 +78,8 @@ export function useModelPlayground(initialSelection) {
         setImageEditResult(null);
         setImageEditSource(null);
         setImageEditError(null);
+        setImageEditDownload(null);
+        setImageEditRetry(0);
     };
 
     const changeSelection = (patch) => {
@@ -106,7 +116,8 @@ export function useModelPlayground(initialSelection) {
         const id = ++turnId.current;
         const text = prompt.trim();
         const gif = selection.featureKey === "blog_agent_gif";
-        const image = selection.featureKey === "blog_agent_image" || gif;
+        const imageEdit = selection.featureKey === "blog_agent_image_edit";
+        const image = selection.featureKey === "blog_agent_image" || gif || imageEdit;
         const messages = image ? [] : turns.filter((turn) => turn.result?.ok && turn.result.output?.text).slice(-8)
             .flatMap((turn) => [{ role: "user", content: turn.prompt }, { role: "assistant", content: turn.result.output.text }]);
         setPending(true);
@@ -152,19 +163,37 @@ export function useModelPlayground(initialSelection) {
         imageEditRef.current = controller;
         setImageEditPending(true);
         setImageEditResult(null);
+        setImageEditDownload(null);
+        setImageEditRetry(0);
+        const payload = {
+            providerId: selection.providerId,
+            model: selection.model.trim(),
+            ...(imageEditSource ? { image: imageEditSource.image, mask: imageEditSource.mask, prompt: imageEditSource.prompt } : {}),
+        };
+        const options = { signal: controller.signal, _silent: true, timeout: 190_000 };
         try {
-            const result = await adminService.testImageEdit({
-                providerId: selection.providerId,
-                model: selection.model.trim(),
-                ...(imageEditSource ? { image: imageEditSource.image, mask: imageEditSource.mask, prompt: imageEditSource.prompt } : {}),
-            }, { signal: controller.signal, _silent: true, timeout: 190_000 });
-            if (imageEditRef.current === controller) setImageEditResult(result);
+            let result = await adminService.testImageEdit(payload, options);
+            // Relays answer 503 with a transient "system memory overloaded" while they shed load,
+            // so give a busy provider two more chances before reporting a failure.
+            for (let attempt = 1; attempt <= 2 && isTransientProbeFailure(result) && !controller.signal.aborted; attempt += 1) {
+                if (imageEditRef.current !== controller) return;
+                setImageEditRetry(attempt);
+                await new Promise((resolve) => { setTimeout(resolve, attempt * 3000); });
+                if (controller.signal.aborted || imageEditRef.current !== controller) return;
+                result = await adminService.testImageEdit(payload, options);
+            }
+            if (imageEditRef.current !== controller) return;
+            setImageEditResult(result);
+            if (result.ok && imageEditSource && result.output?.images?.[0]) {
+                const sized = await resizeImageDataUrl(result.output.images[0], imageEditSource.width, imageEditSource.height);
+                if (imageEditRef.current === controller) setImageEditDownload(sized);
+            }
         } catch (error) {
             if (imageEditRef.current === controller && !isRequestCancelled(error)) {
                 setImageEditResult({ ok: false, reason: "connection", error: { message: error?.response?.data?.message || "" } });
             }
         } finally {
-            if (imageEditRef.current === controller) { imageEditRef.current = null; setImageEditPending(false); }
+            if (imageEditRef.current === controller) { imageEditRef.current = null; setImageEditPending(false); setImageEditRetry(0); }
         }
     };
 
@@ -176,5 +205,5 @@ export function useModelPlayground(initialSelection) {
         setTurns((current) => current.map((turn) => turn.result ? turn : { ...turn, result: { ok: false, reason: "cancelled" } }));
     };
 
-    return { providers, configs, selection, loading, loadError, load, prompt, setPrompt, turns, pending, models, modelsPending, modelsResult, imageEditPending, imageEditResult, imageEditSource, imageEditError, chooseImageEditSource, changeSelection, loadModels, send, testImageEdit, reset, stopWaiting };
+    return { providers, configs, selection, loading, loadError, load, prompt, setPrompt, turns, pending, models, modelsPending, modelsResult, imageEditPending, imageEditResult, imageEditSource, imageEditError, imageEditDownload, imageEditRetry, chooseImageEditSource, changeSelection, loadModels, send, testImageEdit, reset, stopWaiting };
 }

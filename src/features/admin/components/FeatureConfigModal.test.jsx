@@ -61,6 +61,14 @@ describe("FeatureConfigModal 接口风格可选项", () => {
         expect(screen.getByText("admin.configs.gifHint")).toBeInTheDocument();
         expect(optionLabelsOf(1)).toEqual(["admin.configs.apiStyleImages"]);
     });
+
+    it("Image edit only offers the native Images API and explains independent routing & fallback", () => {
+        renderModal({ featureKey: "blog_agent_image_edit", enabled: true, primaryProviderId: 6,
+            primaryModel: "gpt-image-2.6-flare", primaryApiStyle: "IMAGES_GENERATIONS" });
+        expect(screen.getByText("admin.configs.imageEditHint")).toBeInTheDocument();
+        expect(screen.getByText("admin.configs.imageEditEnabledHint")).toBeInTheDocument();
+        expect(optionLabelsOf(1)).toEqual(["admin.configs.apiStyleImages"]);
+    });
     it.each(["agent", "blog_agent", "img2three_vision"])(
         "%s 同时提供 Responses 与聊天接口两项",
         (featureKey) => {

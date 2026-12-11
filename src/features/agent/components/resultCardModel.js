@@ -5,6 +5,7 @@ export const CARD_TOOLS = {
     generate_document: "files",
     convert_document: "files",
     image_generate: "image",
+    image_edit: "image",
     image_resend: "image",
     plan_tasks: "steps",
     read_skill: "skill",

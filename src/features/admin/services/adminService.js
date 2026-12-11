@@ -11,6 +11,7 @@ export const FEATURE_KEYS = [
     "blog_agent",
     "blog_agent_image",
     "blog_agent_gif",
+    "blog_agent_image_edit",
     "img2three_vision",
     "recitation_asr",
 ];

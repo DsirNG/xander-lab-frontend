@@ -28,7 +28,8 @@ function PlaygroundSession({ initialSelection }) {
     const readerRef = useRef(null);
     const endRef = useRef(null);
     const gif = selection.featureKey === "blog_agent_gif";
-    const image = selection.featureKey === "blog_agent_image" || gif;
+    const imageEdit = selection.featureKey === "blog_agent_image_edit";
+    const image = selection.featureKey === "blog_agent_image" || gif || imageEdit;
     const vision = selection.featureKey === "img2three_vision";
     const speech = selection.featureKey === "recitation_asr";
     const provider = providers.find((row) => row.id === selection.providerId);
@@ -48,7 +49,7 @@ function PlaygroundSession({ initialSelection }) {
     })), [configs, t]);
     const selectedPreset = presets.find((preset) => ["featureKey", "providerId", "model", "apiStyle"].every((key) => preset[key] === selection[key]))?.value || CUSTOM;
     const availableModels = [...new Set([...state.models, ...presets.filter((preset) => preset.providerId === selection.providerId).map((preset) => preset.model)])];
-    const styleOptions = (gif ? ["IMAGES_GENERATIONS"] : speech ? ["DASHSCOPE_ASR"] : image ? ["IMAGES_GENERATIONS", "CHAT_COMPLETIONS", "CHAT_PROMPT"] : ["CHAT_COMPLETIONS", "RESPONSES"]).map((value) => ({ value, label: value }));
+    const styleOptions = (gif || imageEdit ? ["IMAGES_GENERATIONS"] : speech ? ["DASHSCOPE_ASR"] : image ? ["IMAGES_GENERATIONS", "CHAT_COMPLETIONS", "CHAT_PROMPT"] : ["CHAT_COMPLETIONS", "RESPONSES"]).map((value) => ({ value, label: value }));
 
     const chooseImage = (event) => {
         const file = event.target.files?.[0];
@@ -107,7 +108,7 @@ function PlaygroundSession({ initialSelection }) {
                         {state.modelsResult?.ok && !state.models.length && <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.emptyModels")}</div>}
                     </FormField>
                     <FormField label={t("admin.playground.feature")}>
-                        <CustomSelect value={selection.featureKey} options={FEATURE_KEYS.map((value) => ({ value, label: t(`admin.configs.feature.${value}`) }))} placeholder={t("admin.playground.feature")} onChange={(featureKey) => state.changeSelection({ featureKey, apiStyle: featureKey === "recitation_asr" ? "DASHSCOPE_ASR" : ["blog_agent_image", "blog_agent_gif"].includes(featureKey) ? "IMAGES_GENERATIONS" : "CHAT_COMPLETIONS" })} />
+                        <CustomSelect value={selection.featureKey} options={FEATURE_KEYS.map((value) => ({ value, label: t(`admin.configs.feature.${value}`) }))} placeholder={t("admin.playground.feature")} onChange={(featureKey) => state.changeSelection({ featureKey, apiStyle: featureKey === "recitation_asr" ? "DASHSCOPE_ASR" : ["blog_agent_image", "blog_agent_gif", "blog_agent_image_edit"].includes(featureKey) ? "IMAGES_GENERATIONS" : "CHAT_COMPLETIONS" })} />
                     </FormField>
                     <FormField label={t("admin.playground.apiStyle")}>
                         <CustomSelect value={selection.apiStyle} options={styleOptions} placeholder={t("admin.playground.apiStyle")} onChange={(apiStyle) => state.changeSelection({ apiStyle })} />
@@ -121,6 +122,7 @@ function PlaygroundSession({ initialSelection }) {
                             <input id="gif-frame-duration" type="number" min="20" max="2000" step="10" value={frameDurationMs} onChange={(event) => setFrameDurationMs(event.target.value)} className={formInputCls} />
                         </FormField>
                     </> : image ? <>
+                        {imageEdit && <div className="text-caption text-ink-muted">{t("admin.configs.imageEditHint")}</div>}
                         <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
                             <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
                         </FormField>
@@ -137,9 +139,19 @@ function PlaygroundSession({ initialSelection }) {
                                     disabled={!provider?.enabled || !provider?.apiKeyConfigured || !selection.model.trim() || state.imageEditPending || pending}
                                     onClick={state.testImageEdit}>{state.imageEditSource ? t("admin.playground.imageEditRun") : t("admin.playground.imageEditTest")}</Button>
                                 {state.imageEditSource && <Button size="sm" variant="ghost" disabled={state.imageEditPending} onClick={() => state.chooseImageEditSource(null)}>{t("admin.playground.annotationClear")}</Button>}
+                                {state.imageEditRetry > 0 && <span className="text-caption text-ink-muted">{t("admin.playground.annotationRetrying", { attempt: state.imageEditRetry })}</span>}
                             </div>
                             {state.imageEditResult && <div className="mt-2"><ModelProbeResult result={state.imageEditResult} /></div>}
-                            {state.imageEditResult?.output?.images?.map((src, index) => <img key={index} src={src} alt={t("admin.playground.outputImage", { index: index + 1 })} referrerPolicy="no-referrer" className="mt-2 max-h-32 rounded-control object-contain" />)}
+                            {state.imageEditResult?.output?.images?.map((src, index) => <div key={index} className="mt-2">
+                                <img src={src} alt={t("admin.playground.outputImage", { index: index + 1 })} referrerPolicy="no-referrer" className="max-h-72 rounded-control border border-border object-contain" />
+                                {state.imageEditDownload && index === 0 && <div className="mt-2">
+                                    <a href={state.imageEditDownload} download={`${(state.imageEditSource?.name || "page").replace(/\.[^.]+$/, "")}-cleaned.png`}
+                                        className="inline-flex items-center rounded-control border border-border px-3 py-1.5 text-caption font-semibold text-ink hover:bg-surface-muted">
+                                        {t("admin.playground.annotationDownload")}
+                                    </a>
+                                    <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.annotationDownloadHint", { width: state.imageEditSource?.width || 0, height: state.imageEditSource?.height || 0 })}</div>
+                                </div>}
+                            </div>)}
                         </FormField>}
                     </> : !speech && <FormField label={t("admin.playground.maxTokens")} htmlFor="admin-test-max-tokens" hint={t("admin.playground.optionalHint")}>
                         <input id="admin-test-max-tokens" type="number" min="1" max="8192" value={maxOutputTokens} onChange={(event) => setMaxOutputTokens(event.target.value)} placeholder={t("admin.playground.providerDefault")} className={formInputCls} />

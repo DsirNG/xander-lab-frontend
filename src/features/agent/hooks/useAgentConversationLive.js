@@ -161,7 +161,8 @@ export function useAgentConversationLive({
                 );
                 thinkingStartedAtRef.current = receivedAt;
             } else if (event === "image_preview") {
-                if (data?.tool !== "image_generate" || !data?.result?.url) return;
+                if (data?.tool !== "image_generate" && data?.tool !== "image_edit") return;
+                if (!data?.result?.url) return;
                 pushStep({ type: "image_preview", tool: data.tool, invocationId: data.invocationId,
                     result: data.result });
             } else if (event === "tool_start") {

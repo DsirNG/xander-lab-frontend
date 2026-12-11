@@ -1,5 +1,5 @@
 const DEEP_THINKING_STORAGE_KEY = "agent.deepThinking";
-const IMAGE_TOOL = "image_generate";
+const ACTIVE_IMAGE_TOOLS = new Set(["image_generate", "image_edit"]);
 
 export const readDeepThinkingPreference = () => {
     try {
@@ -124,7 +124,7 @@ export const getActiveImageGeneration = (steps = []) => {
     steps.forEach((step) => {
         if (step.type === "error") { active = false; return; }
         if (step.type === "image_preview") { previewed = true; active = false; return; }
-        if (step.type !== "tool" || step.tool !== IMAGE_TOOL) return;
+        if (step.type !== "tool" || !ACTIVE_IMAGE_TOOLS.has(step.tool)) return;
         if (step.phase === "start") {
             active = true;
             previewed = false;

@@ -19,6 +19,7 @@ import { parseToolPayload } from "../services/agentConversationService";
 import {
     formatImageReplyContent,
     imageToolResult,
+    isImageTool,
     liveImageStepResult,
 } from "./imageResult";
 import { parseQuizPayload } from "./quizPayload";
@@ -334,7 +335,7 @@ const AgentConversationTimeline = memo(
                             );
                         }
                         if (step.type === "image_preview") {
-                            if (step.invocationId && steps.some(item => item.type === "tool" && item.phase === "end" && item.tool === "image_generate" && item.invocationId === step.invocationId)) return null;
+                            if (step.invocationId && steps.some(item => item.type === "tool" && item.phase === "end" && isImageTool(item.tool) && item.invocationId === step.invocationId)) return null;
                             return <ImageToolResult key={`live-${index}`} url={step.result.url}
                                 title={step.result.title} images={step.result.images} storageStatus={errorMessage ? "failed" : "saving"} />;
                         }

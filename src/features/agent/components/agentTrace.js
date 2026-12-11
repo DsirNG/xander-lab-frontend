@@ -11,6 +11,8 @@ import { parseToolPayload } from "../services/agentConversationService";
 
 export const IMAGE_TOOL = "image_generate";
 export const IMAGE_RESEND_TOOL = "image_resend";
+export const IMAGE_EDIT_TOOL = "image_edit";
+const IMAGE_TOOLS = new Set([IMAGE_TOOL, IMAGE_EDIT_TOOL, IMAGE_RESEND_TOOL]);
 /**
  * 代码交付工具：它的入参就是整份源码，结果就是交付卡本身。
  *
@@ -84,7 +86,7 @@ export const mergeToolTraces = (messages = []) => {
         const tool = payload.tool || message.toolName || "";
         const key = traceKey(message.invocationId, tool);
 
-        if (tool === IMAGE_TOOL || tool === IMAGE_RESEND_TOOL) {
+        if (IMAGE_TOOLS.has(tool)) {
             // 图片调用交给页面的图片分支，入参不展示。
             if (kind === "tool_result") merged.push(message);
             continue;
@@ -193,7 +195,7 @@ export const mergeLiveTraces = (steps = []) => {
         }
         const tool = step.tool || "";
         const key = traceKey(step.invocationId, tool);
-        if (tool === IMAGE_TOOL || tool === IMAGE_RESEND_TOOL) {
+        if (IMAGE_TOOLS.has(tool)) {
             merged.push(step);
             return;
         }

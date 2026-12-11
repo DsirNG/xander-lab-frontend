@@ -96,6 +96,23 @@ export function buildEditPrompt(regions, width, height) {
 }
 
 /**
+ * Puts an edited image back on the source pixel grid. The edits endpoint returns its own canvas
+ * size, so printing the raw output at the source DPI would come out smaller than the original page.
+ */
+export async function resizeImageDataUrl(dataUrl, width, height) {
+    const image = await loadImage(dataUrl);
+    if (image.naturalWidth === width && image.naturalHeight === height) return dataUrl;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, width, height);
+    return canvas.toDataURL("image/png");
+}
+
+/**
  * Detects red annotations in an image file and produces the inpainting pair the edits endpoint expects:
  * the page itself plus a mask whose transparent pixels mark the red marks.
  */

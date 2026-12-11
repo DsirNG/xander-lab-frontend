@@ -45,6 +45,7 @@ const FeatureConfigModal = ({
     const [formError, setFormError] = useState("");
     const savingRef = useRef(false);
     const isGif = config?.featureKey === "blog_agent_gif";
+    const isImageEdit = config?.featureKey === "blog_agent_image_edit";
 
     const providerOptions = useMemo(
         () =>
@@ -67,7 +68,7 @@ const FeatureConfigModal = ({
         // agent / blog_agent / img2three_vision 的客户端已按 apiStyle 分流：配成
         // CHAT_COMPLETIONS 就发 /chat/completions，否则发 /responses。所以文本功能
         // 这里可以如实给出两个选项，选中哪个就真的走哪个。
-        const options = isGif ? [API_STYLE_IMAGES] : isSpeech
+        const options = isGif || isImageEdit ? [API_STYLE_IMAGES] : isSpeech
             ? [API_STYLE_DASHSCOPE_ASR]
             : isImage
               ? [API_STYLE_CHAT, API_STYLE_CHAT_PROMPT, API_STYLE_IMAGES]
@@ -85,7 +86,7 @@ const FeatureConfigModal = ({
                           ? t("admin.configs.apiStyleDashscopeAsr")
                           : t("admin.configs.apiStyleResponses"),
         }));
-    }, [config?.featureKey, isGif, t]);
+    }, [config?.featureKey, isGif, isImageEdit, t]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -257,7 +258,7 @@ const FeatureConfigModal = ({
                     />
                     <span>{t("admin.configs.formEnabled")}</span>
                     <span className="text-micro font-normal text-ink-faint">
-                        {t(isGif ? "admin.configs.gifEnabledHint" : "admin.configs.formEnabledHint")}
+                        {t(isGif ? "admin.configs.gifEnabledHint" : isImageEdit ? "admin.configs.imageEditEnabledHint" : "admin.configs.formEnabledHint")}
                     </span>
                 </label>
 
@@ -265,6 +266,7 @@ const FeatureConfigModal = ({
                     {t("admin.configs.configHint")}
                 </p>
                 {isGif && <div className="rounded-control bg-surface-muted px-3 py-2.5 text-caption text-ink-muted">{t("admin.configs.gifHint")}</div>}
+                {isImageEdit && <div className="rounded-control bg-surface-muted px-3 py-2.5 text-caption text-ink-muted">{t("admin.configs.imageEditHint")}</div>}
 
                 <section className="rounded-card border border-border-subtle bg-surface p-4">
                     <p className="mb-3 text-caption font-semibold text-ink">
