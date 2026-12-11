@@ -6,6 +6,8 @@ import { formInputCls } from "@shared/ui/forms/formStyles";
 import ModelProbeResult from "./ModelProbeResult";
 import { adminService } from "../services/adminService";
 
+const MAX_MODELS = 200;
+
 /** Draft-only catalog. Secrets are sent through the existing admin probe endpoint. */
 export default function ProviderModelsEditor({
     payload,
@@ -19,14 +21,48 @@ export default function ProviderModelsEditor({
     const [result, setResult] = useState(null);
     const [pending, setPending] = useState(false);
     const request = useRef(null);
+    const selectAllRef = useRef(null);
     useEffect(() => () => request.current?.abort(), []);
+    const filteredModels = (result?.models ?? []).filter((model) =>
+        model.toLowerCase().includes(query.toLowerCase()),
+    );
+    const selectedFilteredCount = filteredModels.filter((model) =>
+        models.includes(model),
+    ).length;
+    const allFilteredSelected =
+        filteredModels.length > 0 &&
+        selectedFilteredCount === filteredModels.length;
+    const someFilteredSelected =
+        selectedFilteredCount > 0 && !allFilteredSelected;
+    useEffect(() => {
+        if (selectAllRef.current) {
+            selectAllRef.current.indeterminate = someFilteredSelected;
+        }
+    }, [someFilteredSelected]);
+    const toggleSelectAll = () => {
+        if (!filteredModels.length) return;
+        const shouldDeselect =
+            allFilteredSelected ||
+            (selectedFilteredCount > 0 && models.length >= MAX_MODELS);
+        if (shouldDeselect) {
+            const filteredSet = new Set(filteredModels);
+            onChange(models.filter((item) => !filteredSet.has(item)));
+            return;
+        }
+        const remaining = MAX_MODELS - models.length;
+        if (remaining <= 0) return;
+        const toAdd = filteredModels
+            .filter((model) => model.length <= 100 && !models.includes(model))
+            .slice(0, remaining);
+        if (toAdd.length) onChange([...models, ...toAdd]);
+    };
     const add = (model) => {
         const value = model.trim();
         if (
             !value ||
             value.length > 100 ||
             models.includes(value) ||
-            models.length >= 200
+            models.length >= MAX_MODELS
         )
             return;
         onChange([...models, value]);
@@ -101,7 +137,7 @@ export default function ProviderModelsEditor({
                 />
                 <Button
                     variant="outline"
-                    disabled={!manual.trim() || models.length >= 200}
+                    disabled={!manual.trim() || models.length >= MAX_MODELS}
                     onClick={() => add(manual)}
                 >
                     <Plus className="h-4 w-4" />
@@ -140,14 +176,32 @@ export default function ProviderModelsEditor({
                         onChange={(e) => setQuery(e.target.value)}
                         className={formInputCls}
                     />
+                    {filteredModels.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 text-caption">
+                            <label className="inline-flex cursor-pointer items-center gap-2 select-none">
+                                <input
+                                    ref={selectAllRef}
+                                    type="checkbox"
+                                    checked={allFilteredSelected}
+                                    disabled={
+                                        models.length >= MAX_MODELS &&
+                                        selectedFilteredCount === 0
+                                    }
+                                    onChange={toggleSelectAll}
+                                />
+                                <span>{t("admin.providers.selectAllModels")}</span>
+                            </label>
+                            <span className="text-ink-muted">
+                                {t("admin.providers.selectedModelsCount", {
+                                    selected: selectedFilteredCount,
+                                    total: filteredModels.length,
+                                    max: MAX_MODELS,
+                                })}
+                            </span>
+                        </div>
+                    )}
                     <div className="max-h-48 overflow-y-auto rounded-control border border-border">
-                        {(result.models ?? [])
-                            .filter((model) =>
-                                model
-                                    .toLowerCase()
-                                    .includes(query.toLowerCase()),
-                            )
-                            .map((model) => (
+                        {filteredModels.map((model) => (
                                 <label
                                     key={model}
                                     className="flex items-center gap-2 px-3 py-2 text-caption hover:bg-surface-muted"
@@ -157,7 +211,7 @@ export default function ProviderModelsEditor({
                                         checked={models.includes(model)}
                                         disabled={
                                             !models.includes(model) &&
-                                            models.length >= 200
+                                            models.length >= MAX_MODELS
                                         }
                                         onChange={(e) =>
                                             e.target.checked

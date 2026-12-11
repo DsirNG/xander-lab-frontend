@@ -46,3 +46,10 @@ it("ignores stale responses and releases the button after errors", async () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("admin.probe.connection"));
     expect(screen.getByRole("button")).not.toBeDisabled();
 });
+
+it("displays security_blocked reason when upstream rejects by security policy", async () => {
+    adminService.testProvider.mockResolvedValue({ ok: false, reason: "security_blocked", latencyMs: 5, upstreamStatus: 403, error: { message: "Request denied by a security policy (403)." } });
+    render(<ModelProbeButton payload={{ baseUrl: "https://api.apilio.ai/v1" }} label="Test" />);
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("admin.probe.security_blocked"));
+});
