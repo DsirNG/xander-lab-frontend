@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { HelmetProvider } from "react-helmet-async";
 import { RouterProvider, createMemoryRouter } from "react-router-dom";
+import "@locales";
 import { appRoutes } from "./index";
 
 const renderRoute = (path) => {
@@ -57,3 +58,18 @@ describe("Public legal routes", () => {
         ).toBeInTheDocument();
     });
 });
+
+describe("Public official website route", () => {
+    it("renders the DinQorAI official website on /", async () => {
+        renderRoute("/");
+        expect(
+            await screen.findByRole("heading", { level: 1 }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getAllByRole("link", {
+                name: /进入工作台|开始使用|Open Workspace|Get Started/,
+            }).length,
+        ).toBeGreaterThan(0);
+    });
+});
+

@@ -14,6 +14,18 @@ export default defineConfig(({ mode }) => {
 
     const versionManifestPlugin = {
         name: "version-manifest",
+        configureServer(server) {
+            server.middlewares.use((req, res, next) => {
+                if (req.url && req.url.split("?")[0] === "/version.json") {
+                    res.statusCode = 200;
+                    res.setHeader("Content-Type", "application/json");
+                    res.setHeader("Cache-Control", "no-store");
+                    res.end(JSON.stringify({ version: appVersion }));
+                    return;
+                }
+                next();
+            });
+        },
         generateBundle() {
             this.emitFile({
                 type: "asset",

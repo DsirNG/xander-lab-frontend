@@ -10,6 +10,7 @@ import { RouteErrorPage } from "@app/update";
 import LegacyContentRedirect from "./LegacyContentRedirect";
 import { LazyPage } from "./RouteElements";
 
+const HomePage = React.lazy(() => import("@features/home/pages/HomePage"));
 const LoginPage = React.lazy(() => import("@features/auth/pages/LoginPage"));
 const LegalDocumentPage = React.lazy(
     () => import("@features/auth/pages/LegalDocumentPage"),
@@ -109,7 +110,14 @@ export const appRoutes = [
                         </LazyPage>
                     ),
                 },
-                { path: "/", element: <Navigate to="/app" replace /> },
+                {
+                    path: "/",
+                    element: (
+                        <LazyPage variant="dashboard">
+                            <HomePage />
+                        </LazyPage>
+                    ),
+                },
                 {
                     path: "/login",
                     element: (

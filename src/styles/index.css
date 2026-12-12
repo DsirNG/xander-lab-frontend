@@ -118,13 +118,13 @@
     --z-toast: 1200;
 
     /* ── Typography ── */
-    /* 全项目统一使用 Plus Jakarta Sans；仅代码块保留 JetBrains Mono 等宽字体。 */
+    /* 全项目统一使用 Plus Jakarta Sans + Noto Sans SC WebFont，消除跨系统中文回退字体差异；仅代码块保留 JetBrains Mono 等宽字体。 */
     --font-sans:
-        "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
-        "PingFang SC", "Microsoft YaHei", sans-serif;
+        "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --font-chat:
-        "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
-        "PingFang SC", "Microsoft YaHei", sans-serif;
+        "Plus Jakarta Sans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --font-mono:
         "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", monospace;
 
