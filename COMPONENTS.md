@@ -116,7 +116,8 @@
 
 | 组件                  | 路径                                              | 适用场景                       | 关键 API / 说明                                                                                                                                                                            |
 | --------------------- | ------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `WorkspaceShell`      | `@features/workspace/components/WorkspaceShell`   | PC 工作台的整页骨架            | `sidebar` 传入左侧栏，`children` 作为右侧圆角内容框插槽；使用黑白灰局部 token 覆盖，保持全屏高度与内容内部滚动。                                        |
+| `WorkspaceShell`      | `@features/workspace/components/WorkspaceShell`   | PC 与移动端工作台的整页骨架    | `sidebar` 传入顶部/侧栏导航，`mobileBottomNav` 可选传入 `< lg` 底部安全区 TabBar，`children` 作为中间 `flex-1 min-h-0` 主内容区插槽；保持 `h-dvh` 全屏高度与内容内部滚动。 |
+| `WorkspaceMobileTabBar` | `@features/workspace/components/WorkspaceMobileTabBar` | 移动端工作台底部主导航（`< lg`） | `activeView`、`chatEnabled`、`hasRunningSession`、`onSelectView`；提供对话/图片/插件/文章/计划 5 个 52px 高热区标签与安全区 `pb-safe`。 |
 | `WorkspaceSidebar`    | `@features/workspace/components/WorkspaceSidebar` | PC 工作台左侧导航与对话列表    | `userInfo`、`sessions`、`activeConversationId`、`onNewConversation`、`onSelectConversation`、`onTogglePin`、`onOpenSettings`；包含新建对话、图片、插件、2FA 验证器、可折叠历史（置顶和最近对话），以及底部账户入口。 |
 | `AdminLayout`         | `@features/admin/layout/AdminLayout`              | 管理后台应用 Shell             | 左侧分组导航（桌面固定 + 移动端 `Drawer` 抽屉）与右侧圆角主内容区。                                                                                                                        |
 
