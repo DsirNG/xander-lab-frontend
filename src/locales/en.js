@@ -4,6 +4,23 @@
  */
 
 export default {
+    gallery: {
+        zip: "Download ZIP",
+        choose: "Select",
+        cancel: "Cancel",
+        failed: "Some images could not be read. Check their links or download in smaller groups.",
+        limit: "Images exceed 256 MB. Download in smaller groups.",
+        all: "Conversation images",
+        grid: "Show all images",
+        fold: "Collapse grid",
+        prev: "Previous image",
+        next: "Next image",
+        page: "Image {{n}}",
+        in: "Zoom in",
+        out: "Zoom out",
+        locate: "Locate in chat",
+        full: "Toggle fullscreen",
+    },
     domains: {
         "providers": "Registrar accounts",
         "providerName": "Registrar name",

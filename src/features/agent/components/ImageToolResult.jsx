@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ImageStack } from "./GalleryControls";
 import Modal from "@shared/ui/overlays/Modal";
 import AgentMarkdown from "./AgentMarkdown";
 import { useAgentImagePreview } from "./AgentImagePreview";
@@ -29,8 +30,13 @@ const SingleImageToolResult = ({ url, title = "", storageStatus }) => {
     </div>;
 };
 
-const ImageToolResult = ({ url, title = "", storageStatus, images }) => {
+const ImageToolResult = ({ url, title = "", storageStatus, images, group }) => {
+    const preview = useAgentImagePreview();
     const { t } = useTranslation();
+    if (group && preview) {
+        if (group.images.length === 1 && !group.failed.length) return <div id={group.source}><SingleImageToolResult {...group.images[0]} /></div>;
+        return <ImageStack group={group} preview={preview} />;
+    }
     if (!Array.isArray(images) || images.length < 2) {
         return <SingleImageToolResult url={url || images?.[0]?.url} title={title || images?.[0]?.title} storageStatus={storageStatus} />;
     }

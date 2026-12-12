@@ -192,3 +192,6 @@ Agent 生图进度复用 `src/features/agent/components/AgentMessageParts.jsx` �
 - `FileArtifactIcon`（agent 内部）：按文件名后缀或 format 选择用户提供的文件类型图标；聊天附件、文件交付和 PPT 交付共用。PPT 交付卡使用左侧图标与标题，不加载首页封面；点击仍打开右侧预览。小程序 `FileArtifactIcon` 使用同源高清透明 PNG。
 
 - `AdminCloudCredentialsPage`（admin 内部）：云凭证元数据表格、只写 AccessKey 编辑、空间内嵌凭证导入、旧号码认证凭证导入与绑定选择；使用共享 DataTable、Modal、PasswordInput、ConfirmModal。并发写入按修订号校验，失败保留草稿；默认或被引用凭证禁止删除。存储中心空间编辑复用凭证列表，只保存引用。
+
+工作台会话图片：conversationImages(timeline, steps) 投影历史和实时结果；ImageToolResult 的 group 属性渲染组内叠图和限高网格。GalleryEntry 与 AgentImagePreviewPanel 接收对话级 images；面板使用 chatRef 定位消息，跨组切换不滚动聊天。
+组内网格和对话总览复用 ArchiveButton，传入按原顺序排列的 images；对话总览支持勾选子集，ZIP 按需加载，上限 256 MB。

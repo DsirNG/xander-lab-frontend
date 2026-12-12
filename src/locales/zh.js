@@ -4,6 +4,23 @@
  */
 
 export default {
+    gallery: {
+        zip: "打包下载",
+        choose: "选择",
+        cancel: "取消",
+        failed: "部分图片无法读取，请检查链接或分批下载",
+        limit: "图片总大小超过 256 MB，请分批下载",
+        all: "对话图片",
+        grid: "查看全部图片",
+        fold: "收起网格",
+        prev: "上一张",
+        next: "下一张",
+        page: "第 {{n}} 张",
+        in: "放大",
+        out: "缩小",
+        locate: "定位到对话",
+        full: "切换全屏",
+    },
     domains: {
         "providers": "域名商账号",
         "providerName": "域名商名称",

@@ -39,7 +39,8 @@ import { normalizePresentationId } from "../components/presentation";
 import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
 import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
 import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
-import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
+import { conversationImages } from "../components/conversationImages";
+import { GalleryEntry, AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
     imageUrlsFromMessages,
@@ -313,6 +314,7 @@ const WorkspaceAgentChatContent = () => {
         [visibleMessages, visibleWorkspaceResults, conversation?.id],
     );
 
+    const gallery = useMemo(() => conversationImages(timeline, steps), [timeline, steps]);
     const streamingAnswer = useMemo(() => hasStreamingAnswer(steps), [steps]);
     const activeImageGeneration = useMemo(
         () => getActiveImageGeneration(steps),
@@ -663,6 +665,7 @@ const WorkspaceAgentChatContent = () => {
         >
             {/* Main Chat Content Area */}
             <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+                {workspaceView === "chat" && gallery.images.length > 0 && <GalleryEntry images={gallery.images} />}
                 {workspaceView !== "chat" ? (
                     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
                         <span className="text-caption font-medium text-ink-muted">
@@ -778,9 +781,9 @@ const WorkspaceAgentChatContent = () => {
                             loading={pageLoading}
                             creating={creating}
                             running={isActive}
-                            steps={steps}
+                            steps={gallery.steps}
                             messages={visibleMessages}
-                            timeline={timeline}
+                            timeline={gallery.timeline}
                             approvals={visibleApprovals}
                             decidingApprovalId={decidingApprovalId}
                             handleApprovalDecision={handleApprovalDecision}
@@ -911,7 +914,7 @@ const WorkspaceAgentChatContent = () => {
             ) : file ? (
                 <AgentDocumentPreviewPanel key={file.id || file.url} file={file} />
             ) : image ? (
-                <AgentImagePreviewPanel />
+                <AgentImagePreviewPanel images={gallery.images} chatRef={chatScrollRef} />
             ) : (
                 <AgentPresentationDialog />
             )}

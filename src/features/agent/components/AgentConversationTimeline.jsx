@@ -121,6 +121,7 @@ const AgentConversationTimeline = memo(
                     {(() => {
                         const presentationIds = new Set();
                         return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {
+                        if (message.imageGroup !== undefined) return message.imageGroup ? <ImageToolResult key={message.id} group={message.imageGroup} /> : null;
                         if (message.presentationProgress) return <p key={message.id} className="text-body leading-6 text-ink-secondary">{message.presentationProgress}</p>;
                         if (message.presentationDelivery) {
                             const value=presentationResult(message.result || objectPayload(message.content));
@@ -154,10 +155,9 @@ const AgentConversationTimeline = memo(
                         }
                         if (message.kind === "artifact") {
                             return (
-                                <ArtifactMessage
-                                    key={message.id}
-                                    message={message}
-                                />
+                                <div key={message.id} id={message.gallerySource}>
+                                    <ArtifactMessage message={message} />
+                                </div>
                             );
                         }
                         if (message.role === "user") {
@@ -263,6 +263,7 @@ const AgentConversationTimeline = memo(
                     ))}
                     {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
                         if (isReplayedCard(messages, step)) return null;
+                        if (step.imageGroup !== undefined) return step.imageGroup ? <ImageToolResult key={`live-${index}`} group={step.imageGroup} /> : null;
                         if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
                         if (step.presentationDelivery) {
                             return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
@@ -316,10 +317,9 @@ const AgentConversationTimeline = memo(
                         }
                         if (step.type === "artifact") {
                             return (
-                                <ArtifactMessage
-                                    key={`live-${index}`}
-                                    message={step}
-                                />
+                                <div key={`live-${index}`} id={step.gallerySource}>
+                                    <ArtifactMessage message={step} />
+                                </div>
                             );
                         }
                         if (step.type === "quiz") {
