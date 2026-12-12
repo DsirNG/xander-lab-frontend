@@ -109,6 +109,12 @@ describe("AgentMarkdown", () => {
         expect(screen.getByText("Result")).toBeInTheDocument();
         expect(screen.getAllByRole("listitem")).toHaveLength(2);
         expect(screen.getByRole("table")).toBeInTheDocument();
+        expect(screen.getByRole("columnheader", { name: "Name" })).toHaveClass(
+            "text-ink",
+        );
+        expect(screen.getByRole("cell", { name: "Agent" })).toHaveClass(
+            "text-ink-secondary",
+        );
         expect(screen.getByRole("link", { name: "OpenAI" })).toHaveAttribute(
             "target",
             "_blank",

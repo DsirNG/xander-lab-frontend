@@ -1,12 +1,17 @@
 import { useEffect, useRef } from "react";
+import { canonicalPluginLabel } from "../components/pluginMention";
 
 /**
- * Starts a new Agent conversation from the shared `?q=` route contract.
- * Both Agent entry points use the same one-shot and cleanup behavior.
+ * Handles one-shot Agent entry query params:
+ * - `?q=` auto-starts a new conversation with the prompt.
+ * - `?draft=` (plus optional `&plugin=`) prefills the composer without sending.
  */
 const useAgentQueryBootstrap = ({
     conversationId,
     creating,
+    draftParam,
+    pluginParam,
+    plugins,
     queryParam,
     searchParams,
     setInput,
@@ -16,6 +21,35 @@ const useAgentQueryBootstrap = ({
     toast,
 }) => {
     const pendingQueryRef = useRef(null);
+    const pendingDraftRef = useRef(null);
+
+    useEffect(() => {
+        if (!draftParam || pendingDraftRef.current === `${pluginParam || ""}:${draftParam}`) {
+            return;
+        }
+        pendingDraftRef.current = `${pluginParam || ""}:${draftParam}`;
+        const matchedPlugin = pluginParam
+            ? plugins?.find(
+                  (item) =>
+                      item.key === pluginParam || item.pluginKey === pluginParam,
+              )
+            : null;
+        const mentionLabel =
+            matchedPlugin?.name ||
+            (pluginParam ? canonicalPluginLabel(pluginParam) : null);
+        setInput(mentionLabel ? `@${mentionLabel} ${draftParam}` : draftParam);
+        const next = new URLSearchParams(searchParams);
+        next.delete("draft");
+        next.delete("plugin");
+        setSearchParams(next, { replace: true });
+    }, [
+        draftParam,
+        pluginParam,
+        plugins,
+        searchParams,
+        setInput,
+        setSearchParams,
+    ]);
 
     useEffect(() => {
         if (

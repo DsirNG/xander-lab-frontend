@@ -20,6 +20,12 @@ export default {
                     muted: "var(--color-accent-muted)",
                     fg: "var(--color-accent-fg)",
                 },
+                brand: {
+                    DEFAULT: "var(--color-brand)",
+                    soft: "var(--color-brand-soft)",
+                    fg: "var(--color-brand-fg)",
+                    contrast: "var(--color-brand-contrast)",
+                },
                 primary: {
                     50: "var(--color-primary-50)",
                     100: "var(--color-primary-100)",
@@ -42,13 +48,17 @@ export default {
                 canvas: "var(--color-canvas)",
                 surface: {
                     DEFAULT: "var(--color-surface)",
+                    hover: "var(--color-surface-hover)",
                     muted: "var(--color-surface-muted)",
+                    elevated: "var(--color-surface-elevated)",
                     light: "var(--color-surface-light)",
                 },
                 border: {
                     DEFAULT: "var(--color-border)",
                     strong: "var(--color-border-strong)",
+                    subtle: "var(--color-border-subtle)",
                 },
+                scrim: "var(--color-scrim)",
                 background: {
                     light: "var(--color-background-light)",
                 },
@@ -131,6 +141,7 @@ export default {
                 "menu-item": "var(--radius-menu-item)",
             },
             boxShadow: {
+                subtle: "var(--shadow-subtle)",
                 float: "var(--shadow-float)",
                 dialog: "var(--shadow-dialog)",
             },

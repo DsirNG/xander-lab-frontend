@@ -1,7 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 
-const REASONS = new Set(["success", "authentication", "rate_limited", "not_found", "upstream_error", "invalid_response", "response_too_large", "timeout", "connection", "invalid_url", "audio_required", "provider_missing", "provider_disabled", "key_missing", "prompt_required", "image_required", "cancelled"]);
+const REASONS = new Set(["success", "authentication", "security_blocked", "rate_limited", "not_found", "upstream_error", "invalid_response", "response_too_large", "timeout", "connection", "invalid_url", "audio_required", "provider_missing", "provider_disabled", "key_missing", "prompt_required", "image_required", "cancelled"]);
 
 /** Administrator-only diagnostics rendered as text; provider HTML is never executed. */
 export default function ModelProbeResult({ result }) {

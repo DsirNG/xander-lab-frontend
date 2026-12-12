@@ -1,2 +1,2 @@
 /** Public capabilities exposed by the knowledge feature. */
-export { listKnowledgeMaterials } from "./capabilities";
+export { listKnowledgeMaterials, getKnowledgeMaterial } from "./capabilities";

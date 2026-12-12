@@ -59,7 +59,9 @@ const PlanFormSummary = ({ t, form, nextRun, planTypes }) => (
                                   ? "CSDN"
                                   : platform === "juejin"
                                     ? t("blogPlans.juejin")
-                                    : platform,
+                                    : platform === "wechat_mp"
+                                      ? t("profile.platformConnections.platforms.wechat_mp")
+                                      : platform,
                         )
                         .join(" · ")}
                 </div>

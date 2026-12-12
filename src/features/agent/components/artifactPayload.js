@@ -15,7 +15,9 @@ const asArtifact = (value) => {
               (file) =>
                   typeof file?.path === "string" &&
                   file.path.trim() &&
-                  (typeof file?.content === "string" || typeof file?.url === "string"),
+                  (typeof file?.content === "string" ||
+                      typeof file?.url === "string" ||
+                      Number(file?.attachmentId) > 0),
           )
         : [];
     if (!files.length) return null;

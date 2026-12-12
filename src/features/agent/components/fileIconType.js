@@ -1,0 +1,18 @@
+const FILE_TYPES = {
+    txt: 'txt', text: 'txt', log: 'txt',
+    pdf: 'pdf', doc: 'doc', docx: 'doc', odt: 'doc', rtf: 'doc',
+    ppt: 'ppt', pptx: 'ppt', odp: 'ppt',
+    xls: 'xls', xlsx: 'xls', csv: 'xls', tsv: 'xls', ods: 'xls',
+    md: 'md', markdown: 'md', mdx: 'md',
+    png: 'img', jpg: 'img', jpeg: 'img', gif: 'img', webp: 'img', svg: 'img', avif: 'img', bmp: 'img', ico: 'img',
+    mp3: 'audio', wav: 'audio', m4a: 'audio', ogg: 'audio', flac: 'audio', aac: 'audio', opus: 'audio', webm: 'audio', abc: 'audio', mid: 'audio', midi: 'audio',
+    zip: 'zip', rar: 'zip', '7z': 'zip', tar: 'zip', gz: 'zip', bz2: 'zip',
+    html: 'code', htm: 'code', css: 'code', scss: 'code', js: 'code', jsx: 'code', ts: 'code', tsx: 'code',
+    json: 'code', xml: 'code', musicxml: 'code', py: 'code', java: 'code', sh: 'code', sql: 'code', vue: 'code', yaml: 'code', yml: 'code',
+};
+
+export function fileIconType(filename = '', format = '') {
+    const clean = String(filename).split(/[?#]/)[0].split(/[\\/]/).pop() || '';
+    const extension = clean.includes('.') ? clean.split('.').pop().toLowerCase() : '';
+    return FILE_TYPES[extension] || FILE_TYPES[String(format).toLowerCase().replace(/^\./, '')] || 'txt';
+}

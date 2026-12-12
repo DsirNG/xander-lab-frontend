@@ -7,10 +7,28 @@ import { lazy } from "react";
  * explicitly supported capabilities.
  */
 export { default as AdminMcpServersPanel } from "./components/AdminMcpServersPanel";
-export { listAgentConversations } from "./capabilities";
-export { default as AgentShowcase } from "./components/AgentShowcase";
+export { default as PluginGallery } from "./components/PluginGallery";
+export { default as PluginDetail } from "./components/PluginDetail";
+export { default as PluginIcon } from "./components/PluginIcon";
+export { adminMcpService } from "./services/agentMcpService";
+export {
+    getAgentConfig,
+    getCachedAgentConfig,
+    listAgentConversations,
+    prefetchAgentConfig,
+    resetAgentConfigCache,
+} from "./capabilities";
 export { useAgentConversation } from "./hooks/useAgentConversation";
+export { agentConversationService } from "./services/agentConversationService";
+export {
+    clearPluginOAuthParams,
+    isPluginOAuthCallback,
+    usePluginOAuthCallback,
+} from "./hooks/usePluginOAuthCallback";
+export { getPluginName, getPluginText } from "./components/pluginCatalogModel";
 export { agentPluginService } from "./services/agentPluginService";
 
 export { listAgentConversationPage } from "./capabilities";
 export const AgentImagesPage = lazy(() => import("./pages/AgentImagesPage"));
+/** 让侧边栏在悬停时预热图片页的代码块，不必跨特性直接引到页面文件。 */
+export const prefetchAgentImagesPage = () => import("./pages/AgentImagesPage").catch(() => {});

@@ -12,8 +12,8 @@ vi.mock("@shared/ui/forms/CustomSelect", () => ({ default: ({ options, value, on
         {options.map((option) => <option key={option.value} value={String(option.value)}>{option.label}</option>)}
     </select> }));
 vi.mock("../services/adminService", () => ({
-    FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "img2three_vision", "recitation_asr"],
-    adminService: { listProviders: vi.fn(), listFeatureConfigs: vi.fn(), testProvider: vi.fn(), testFeatureModel: vi.fn() },
+    FEATURE_KEYS: ["agent", "blog_agent", "blog_agent_image", "blog_agent_gif", "blog_agent_image_edit", "img2three_vision", "recitation_asr"],
+    adminService: { listProviders: vi.fn(), listFeatureConfigs: vi.fn(), testProvider: vi.fn(), testFeatureModel: vi.fn(), testImageEdit: vi.fn() },
 }));
 const providers = [
     { id: 1, name: "Provider A", enabled: true, apiKeyConfigured: true, baseUrl: "https://a.example/v1" },
@@ -36,6 +36,30 @@ beforeEach(() => {
 });
 
 describe("administrator test chat", () => {
+    it("tests GIF with chosen frame controls and renders the returned animation", async () => {
+        const gif = "data:image/gif;base64,R0lGODlh";
+        adminService.testFeatureModel.mockResolvedValue({ ok: true, reason: "success", output: { images: [gif] } });
+        renderPage("?providerId=2&model=gpt-image-2.6-flare&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_gif");
+        await promptInput();
+        expect(screen.getByRole("combobox", { name: "admin.playground.apiStyle" }).options).toHaveLength(1);
+        fireEvent.change(screen.getByRole("spinbutton", { name: "admin.configs.gifFrameCount" }), { target: { value: "2" } });
+        fireEvent.change(screen.getByRole("spinbutton", { name: "admin.configs.gifFrameDuration" }), { target: { value: "300" } });
+        await enterAndSend("A waving cat GIF");
+        expect(await screen.findByRole("img", { name: "admin.playground.outputImage" })).toHaveAttribute("src", gif);
+        expect(adminService.testFeatureModel).toHaveBeenCalledWith("blog_agent_gif", {
+            providerId: 2, model: "gpt-image-2.6-flare", apiStyle: "IMAGES_GENERATIONS", prompt: "A waving cat GIF", messages: [],
+            imageSize: "auto", frameCount: 2, frameDurationMs: 300,
+        }, expect.objectContaining({ timeout: 190_000 }));
+    });
+
+    it("blocks invalid GIF controls before calling the provider", async () => {
+        renderPage("?providerId=2&model=gpt-image-2.6-flare&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_gif");
+        await promptInput();
+        fireEvent.change(screen.getByRole("spinbutton", { name: "admin.configs.gifFrameCount" }), { target: { value: "17" } });
+        fireEvent.change(await promptInput(), { target: { value: "cat GIF" } });
+        expect(screen.getByRole("button", { name: "admin.playground.send" })).toBeDisabled();
+        expect(adminService.testFeatureModel).not.toHaveBeenCalled();
+    });
     it("loads presets without generating anything and requires an explicit prompt", async () => {
         renderPage();
         expect(await promptInput()).toHaveValue("");
@@ -73,6 +97,18 @@ describe("administrator test chat", () => {
         expect(screen.getByText(/req-visible-to-admin/)).toBeInTheDocument();
         expect(await promptInput()).toHaveValue("Draw a forest at sunrise");
         expect(adminService.testFeatureModel.mock.calls[0][1]).toEqual({ providerId: 2, model: "chosen-image", apiStyle: "IMAGES_GENERATIONS", prompt: "Draw a forest at sunrise", messages: [] });
+    });
+
+    it("tests /images/edits with the selected provider and model without sending a chat prompt", async () => {
+        adminService.testImageEdit.mockResolvedValue({ ok: true, reason: "success", output: { images: ["https://images.example/edit-result.png"] } });
+        renderPage("?providerId=2&model=chosen-image&apiStyle=IMAGES_GENERATIONS&featureKey=blog_agent_image_edit");
+        await promptInput();
+        expect(screen.getByRole("combobox", { name: "admin.playground.apiStyle" }).options).toHaveLength(1);
+        expect(screen.getByText("admin.configs.imageEditHint")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "admin.playground.imageEditTest" }));
+        expect(adminService.testImageEdit).toHaveBeenCalledWith({ providerId: 2, model: "chosen-image" }, expect.objectContaining({ _silent: true, timeout: 190_000 }));
+        expect(adminService.testFeatureModel).not.toHaveBeenCalled();
+        expect(await screen.findByRole("img", { name: "admin.playground.outputImage" })).toHaveAttribute("src", "https://images.example/edit-result.png");
     });
 
     it("renders generated images from the administrator's prompt", async () => {

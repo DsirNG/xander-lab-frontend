@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
-import Modal from "@shared/ui/overlays/Modal";
+import Button from "@shared/ui/primitives/Button";
+import Drawer from "@shared/ui/overlays/Drawer";
 import FormField from "@shared/ui/forms/FormField";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import { useToast } from "@shared/hooks/useToast";
@@ -124,42 +124,31 @@ const McpServerFormModal = ({ isOpen, service, prefill, onClose, onSaved }) => {
 
     const footer = (
         <>
-            <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="rounded-xl px-5 py-2.5 text-caption font-bold text-ink-muted transition hover:bg-surface-muted disabled:opacity-50"
-            >
+            <Button variant="ghost" onClick={onClose} disabled={saving}>
                 {t("common.cancel")}
-            </button>
-            <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-ink px-6 py-2.5 text-caption font-bold text-white transition hover:bg-accent active:scale-95 disabled:opacity-60"
-            >
-                {saving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : null}
+            </Button>
+            <Button variant="ink" onClick={handleSubmit} loading={saving}>
                 {t("common.save")}
-            </button>
+            </Button>
         </>
     );
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
-            onClose={onClose}
+            onClose={() => {
+                if (!saving) onClose();
+            }}
             title={
                 editing
                     ? t("blog.agentMcp.editTitle")
                     : t("blog.agentMcp.createTitle")
             }
-            width="max-w-2xl"
+            width="max-w-xl"
             footer={footer}
         >
             <div className="space-y-4">
-                <div className="rounded-xl bg-surface-muted px-3 py-2.5 text-micro leading-relaxed text-ink-muted">
+                <div className="rounded-control bg-surface-muted px-3 py-2.5 text-micro leading-relaxed text-ink-muted">
                     {t("blog.agentMcp.executableHint")}
                 </div>
 
@@ -175,7 +164,7 @@ const McpServerFormModal = ({ isOpen, service, prefill, onClose, onSaved }) => {
                             onChange={(e) => patch("serverKey", e.target.value)}
                             placeholder="github"
                             disabled={editing}
-                            className={`${formInputCls} disabled:bg-surface-muted disabled:text-ink-muted`}
+                            className={`${formInputCls} font-mono disabled:bg-surface-muted disabled:text-ink-muted`}
                         />
                     </FormField>
                     <FormField
@@ -236,18 +225,18 @@ const McpServerFormModal = ({ isOpen, service, prefill, onClose, onSaved }) => {
                             onChange={(e) =>
                                 patch("clearHeaders", e.target.checked)
                             }
-                            className="h-4 w-4 shrink-0 rounded border-border text-accent"
+                            className="h-4 w-4 shrink-0 rounded border-border accent-ink"
                         />
                         {t("blog.agentMcp.formClearHeaders")}
                     </label>
                 ) : null}
 
-                <label className="flex cursor-pointer items-start gap-2.5">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-border-subtle bg-surface px-3.5 py-2.5">
                     <input
                         type="checkbox"
                         checked={form.enabled}
                         onChange={(e) => patch("enabled", e.target.checked)}
-                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-accent"
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-ink"
                     />
                     <span>
                         <span className="block text-caption font-semibold text-ink">
@@ -260,12 +249,12 @@ const McpServerFormModal = ({ isOpen, service, prefill, onClose, onSaved }) => {
                 </label>
 
                 {formError ? (
-                    <div className="text-caption font-medium text-danger">
+                    <div className="text-caption font-medium text-danger-fg">
                         {formError}
                     </div>
                 ) : null}
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

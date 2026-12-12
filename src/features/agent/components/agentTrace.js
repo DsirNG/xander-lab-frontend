@@ -11,6 +11,8 @@ import { parseToolPayload } from "../services/agentConversationService";
 
 export const IMAGE_TOOL = "image_generate";
 export const IMAGE_RESEND_TOOL = "image_resend";
+export const IMAGE_EDIT_TOOL = "image_edit";
+const IMAGE_TOOLS = new Set([IMAGE_TOOL, IMAGE_EDIT_TOOL, IMAGE_RESEND_TOOL]);
 /**
  * 代码交付工具：它的入参就是整份源码，结果就是交付卡本身。
  *
@@ -19,6 +21,11 @@ export const IMAGE_RESEND_TOOL = "image_resend";
  * “它说做完了，我什么也没看见”。</p>
  */
 export const ARTIFACT_TOOL = "emit_artifact";
+export const ARTIFACT_TOOLS = new Set([
+    "emit_artifact",
+    "generate_document",
+    "convert_document",
+]);
 
 /** 轨迹状态：running 执行中、done 成功、error 失败、cancelled 用户停止。 */
 const resultStatus = (payload) => {
@@ -79,13 +86,13 @@ export const mergeToolTraces = (messages = []) => {
         const tool = payload.tool || message.toolName || "";
         const key = traceKey(message.invocationId, tool);
 
-        if (tool === IMAGE_TOOL || tool === IMAGE_RESEND_TOOL) {
+        if (IMAGE_TOOLS.has(tool)) {
             // 图片调用交给页面的图片分支，入参不展示。
             if (kind === "tool_result") merged.push(message);
             continue;
         }
 
-        if (tool === ARTIFACT_TOOL) {
+        if (ARTIFACT_TOOLS.has(tool)) {
             // 交付卡自己就是这次调用的展示物；只有失败才需要一张轨迹卡说明原因。
             if (kind === "tool_result" && resultStatus(payload) !== "done") {
                 merged.push({
@@ -148,6 +155,7 @@ const applyLiveStep = (base, step) => {
     if (step.phase === "end") {
         return {
             ...base,
+            eventId: step.eventId,
             result: step.result ?? null,
             durationMs:
                 base.startedAt && step.receivedAt
@@ -159,6 +167,7 @@ const applyLiveStep = (base, step) => {
     // phase === "error"
     return {
         ...base,
+        eventId: step.eventId,
         error: step.error ?? "",
         durationMs:
             base.startedAt && step.receivedAt
@@ -186,11 +195,11 @@ export const mergeLiveTraces = (steps = []) => {
         }
         const tool = step.tool || "";
         const key = traceKey(step.invocationId, tool);
-        if (tool === IMAGE_TOOL || tool === IMAGE_RESEND_TOOL) {
+        if (IMAGE_TOOLS.has(tool)) {
             merged.push(step);
             return;
         }
-        if (tool === ARTIFACT_TOOL) {
+        if (ARTIFACT_TOOLS.has(tool)) {
             // 同上：成功交付不留轨迹卡，失败才留，且不必等 tool_call 先建卡。
             if (
                 step.phase === "error" ||

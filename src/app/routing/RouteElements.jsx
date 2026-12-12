@@ -1,14 +1,9 @@
 /** Shared route boundaries kept outside router configuration for Fast Refresh. */
 import { Suspense } from "react";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
-import { ProtectedRoute } from "@features/auth";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 
-export const LazyPage = ({ children }) => (
-    <Suspense fallback={<LoadingSpinner fullScreen />}>{children}</Suspense>
-);
-
-export const ProtectedPage = ({ page }) => (
-    <ProtectedRoute>
-        <LazyPage>{page}</LazyPage>
-    </ProtectedRoute>
+export const LazyPage = ({ children, variant = "default" }) => (
+    <Suspense fallback={<PageSkeleton variant={variant} />}>
+        {children}
+    </Suspense>
 );

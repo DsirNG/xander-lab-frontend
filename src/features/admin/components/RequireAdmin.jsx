@@ -3,14 +3,14 @@
  * 非管理员一律重定向回 Agent 工作台，避免暴露管理入口。
  */
 import { Navigate, useLocation } from "react-router-dom";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { useAuthSession } from "@features/auth";
 
 const RequireAdmin = ({ children }) => {
     const location = useLocation();
     const { sessionStatus, userInfo } = useAuthSession();
 
-    if (sessionStatus === "checking") return <LoadingSpinner fullScreen />;
+    if (sessionStatus === "checking") return <PageSkeleton variant="dashboard" />;
     if (sessionStatus === "anonymous") {
         return <Navigate to="/login" replace state={{ from: location }} />;
     }

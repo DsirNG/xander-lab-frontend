@@ -60,7 +60,7 @@ export default function AgentMessageActions({
     const label = t(status === "copied" ? "common.copied" : "common.copy");
     return (
         <div
-            className={`mt-1 flex items-center gap-1 ${role === "user" ? "justify-end" : "justify-start"}`}
+            className={`flex items-center gap-0.5 ${role === "user" ? "justify-end" : "justify-start"}`}
         >
             <Button
                 variant="ghost"

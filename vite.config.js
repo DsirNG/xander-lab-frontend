@@ -14,6 +14,18 @@ export default defineConfig(({ mode }) => {
 
     const versionManifestPlugin = {
         name: "version-manifest",
+        configureServer(server) {
+            server.middlewares.use((req, res, next) => {
+                if (req.url && req.url.split("?")[0] === "/version.json") {
+                    res.statusCode = 200;
+                    res.setHeader("Content-Type", "application/json");
+                    res.setHeader("Cache-Control", "no-store");
+                    res.end(JSON.stringify({ version: appVersion }));
+                    return;
+                }
+                next();
+            });
+        },
         generateBundle() {
             this.emitFile({
                 type: "asset",
@@ -39,7 +51,6 @@ export default defineConfig(({ mode }) => {
                 "@": path.resolve(projectRoot, "./src"),
                 "@app": path.resolve(projectRoot, "./src/app"),
                 "@shared": path.resolve(projectRoot, "./src/shared"),
-                "@components": path.resolve(projectRoot, "./src/components"),
                 "@features": path.resolve(projectRoot, "./src/features"),
                 "@config": path.resolve(projectRoot, "./src/config"),
                 "@api": path.resolve(projectRoot, "./src/api"),
@@ -56,8 +67,6 @@ export default defineConfig(({ mode }) => {
                 output: {
                     manualChunks(id) {
                         if (id.includes("node_modules")) {
-                            if (id.includes("@babel/standalone"))
-                                return "vendor-compiler";
                             if (id.includes("react-syntax-highlighter"))
                                 return "vendor-highlight";
                             if (
@@ -90,19 +99,6 @@ export default defineConfig(({ mode }) => {
                     target: apiProxyTarget,
                     changeOrigin: true,
                     // rewrite: (path) => path.replace(/^\/api/, ''),
-                },
-                "/studio-api": {
-                    target: "https://api.dinqor.cn",
-                    changeOrigin: true,
-                    secure: false,
-                    timeout: 600000, // 10 minutes for large file uploads
-                    proxyTimeout: 600000,
-                    // rewrite: (path) => path.replace(/^\/studio-api/, '/api'),
-                },
-                "/studio-preview": {
-                    target: "http://localhost:30003",
-                    changeOrigin: true,
-                    // rewrite: (path) => path.replace(/^\/studio-preview/, '/preview'),
                 },
             },
         },

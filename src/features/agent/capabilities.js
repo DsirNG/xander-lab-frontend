@@ -4,6 +4,15 @@ import {
     parseToolPayload,
 } from "./services/agentConversationService";
 export { parseToolPayload };
+export {
+    getCachedAgentConfig,
+    prefetchAgentConfig,
+    resetAgentConfigCache,
+} from "./services/agentConfigCache";
+
+/** Workspace capability: read backend-controlled agent feature flags. */
+export const getAgentConfig = (config) =>
+    agentConversationService.getConfig(config);
 
 /** Workspace dashboard capability: read the user's recent conversations. */
 export const listAgentConversations = async (config) => {

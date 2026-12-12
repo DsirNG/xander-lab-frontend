@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertCircle, Inbox } from "lucide-react";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Pagination from "@shared/ui/navigation/Pagination";
 import Button from "@shared/ui/primitives/Button";
 
@@ -40,18 +40,35 @@ const DataTable = ({
     paginationDisabled = false,
     header,
     onRowClick,
+    scrollContainerRef,
+    scrollFooter,
 }) => {
     const alignClass = (align) => ALIGN_CLASSES[align] || ALIGN_CLASSES.left;
+    const stickyHeaderClass = (sticky) =>
+        sticky === "right"
+            ? "sticky right-0 z-20 bg-surface shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.14)]"
+            : sticky === "left"
+              ? "sticky left-0 z-20 bg-surface shadow-[8px_0_12px_-10px_rgb(0_0_0/0.14)]"
+              : "";
+    const stickyCellClass = (sticky) =>
+        sticky === "right"
+            ? "sticky right-0 z-[1] bg-surface-elevated transition-colors duration-150 group-hover:bg-surface-hover shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.08)]"
+            : sticky === "left"
+              ? "sticky left-0 z-[1] bg-surface-elevated transition-colors duration-150 group-hover:bg-surface-hover shadow-[8px_0_12px_-10px_rgb(0_0_0/0.08)]"
+              : "";
 
     return (
         <section
-            className={`flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-canvas ${className}`}
+            className={`isolate flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface-elevated shadow-subtle ${className}`}
         >
             {header ? <div className="shrink-0">{header}</div> : null}
-            <div className="min-h-[220px] min-w-0 flex-1 overflow-auto">
+            <div
+                ref={scrollContainerRef}
+                className="min-h-[220px] min-w-0 flex-1 overflow-auto"
+            >
                 {loading ? (
                     <div className="flex min-h-[220px] items-center justify-center">
-                        <LoadingSpinner fullScreen={false} text={loadingText} />
+                        <PageSkeleton variant="table" compact text={loadingText} />
                     </div>
                 ) : error ? (
                     <div className="flex min-h-[220px] flex-col items-center justify-center px-6 text-center">
@@ -90,10 +107,11 @@ const DataTable = ({
                         ) : null}
                     </div>
                 ) : (
-                    <table
-                        className="w-full table-fixed text-left"
-                        style={{ minWidth }}
-                    >
+                    <>
+                        <table
+                            className="w-full table-fixed text-left"
+                            style={{ minWidth }}
+                        >
                         <colgroup>
                             {columns.map((column) => (
                                 <col
@@ -106,12 +124,12 @@ const DataTable = ({
                                 />
                             ))}
                         </colgroup>
-                        <thead className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
+                        <thead className="sticky top-0 z-[var(--z-sticky,10)] bg-surface/95 backdrop-blur-sm">
                             <tr className="text-caption font-medium text-ink-muted">
                                 {columns.map((column) => (
                                     <th
                                         key={column.key}
-                                        className={`border-b border-border px-3 py-3 sm:px-4 ${alignClass(column.align)} ${column.headerClassName || ""}`}
+                                        className={`border-b border-border-subtle px-3 py-3 sm:px-4 ${alignClass(column.align)} ${stickyHeaderClass(column.sticky)} ${column.headerClassName || ""}`}
                                     >
                                         {column.title}
                                     </th>
@@ -122,7 +140,7 @@ const DataTable = ({
                             {rows.map((row) => (
                                 <tr
                                     key={rowKey(row)}
-                                    className={`border-b border-border/60 last:border-b-0 transition-colors duration-150 hover:bg-surface ${onRowClick ? "cursor-pointer" : ""}`}
+                                    className={`group border-b border-border-subtle last:border-b-0 transition-colors duration-150 hover:bg-surface-hover ${onRowClick ? "cursor-pointer" : ""}`}
                                     onClick={() =>
                                         onRowClick && onRowClick(row)
                                     }
@@ -130,7 +148,7 @@ const DataTable = ({
                                     {columns.map((column) => (
                                         <td
                                             key={column.key}
-                                            className={`px-3 py-3 sm:px-4 ${alignClass(column.align)} ${column.className || ""}`}
+                                            className={`px-3 py-3 sm:px-4 ${alignClass(column.align)} ${stickyCellClass(column.sticky)} ${column.className || ""}`}
                                         >
                                             {column.render
                                                 ? column.render(row)
@@ -141,17 +159,19 @@ const DataTable = ({
                             ))}
                         </tbody>
                     </table>
+                    {scrollFooter || null}
+                    </>
                 )}
             </div>
 
-            <Pagination
+            {Number.isInteger(page) && page > 0 && Number.isInteger(pageSize) && pageSize > 0 && Number.isFinite(total) && total >= 0 && <Pagination
                 page={page}
                 pageSize={pageSize}
                 total={total}
                 disabled={paginationDisabled}
                 onPageChange={onPageChange}
                 onPageSizeChange={onPageSizeChange}
-            />
+            />}
         </section>
     );
 };

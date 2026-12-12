@@ -1,18 +1,46 @@
-import { formInputCls } from "@shared/ui/forms/formStyles";
+import { formInputSmCls } from "@shared/ui/forms/formStyles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Plus, Search, RefreshCw } from "lucide-react";
 import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
 import { useToast } from "@shared/hooks/useToast";
 import { blogService, BLOG_STATUS } from "../services/blogService";
 import ArticleSyncModal from "./manage/ArticleSyncModal";
 import Button from "@shared/ui/primitives/Button";
 import BlogPreviewModal from "./manage/BlogPreviewModal";
 import BlogManageTable from "./BlogManageTable";
+import PlatformArticleList from "./PlatformArticleList";
+import { wechatMpService } from "@features/platformIntegrations";
+import {
+    CollectionViewControls,
+    readStoredPreference,
+    writeStoredPreference,
+} from "./CollectionViewControls";
 
 const DEFAULT_PAGE_SIZE = 10;
+const INFINITE_PAGE_SIZE = 12;
+const PLATFORM_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
+const VIEW_MODE_KEY = "dinqor.articles.viewMode";
+const LOAD_MODE_KEY = "dinqor.articles.loadMode";
+
+// 本站之外的来源直接读平台账号，包含不是本站同步过去的文章。
+const SOURCES = [
+    { id: "local", labelKey: "articleSync.sourceLocal" },
+    { id: "csdn", label: "CSDN" },
+    { id: "juejin", labelKey: "profile.platformConnections.platforms.juejin" },
+    {
+        id: "wechat_mp",
+        labelKey: "profile.platformConnections.platforms.wechat_mp",
+    },
+];
+
+const PLATFORM_KINDS = [
+    { id: "published", labelKey: "articleSync.kindPublished" },
+    { id: "draft", labelKey: "articleSync.kindDraft" },
+];
 
 const FILTERS = [
     { id: "all", status: undefined, key: "contentLibrary.all" },
@@ -40,22 +68,58 @@ const BlogManagePanel = () => {
     const navigate = useNavigate();
 
     const [statusFilter, setStatusFilter] = useState("all");
-
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
+    const [viewMode, setViewMode] = useState(() =>
+        readStoredPreference(VIEW_MODE_KEY, ["list", "grid"], "list"),
+    );
+    const [loadMode, setLoadMode] = useState(() =>
+        readStoredPreference(
+            LOAD_MODE_KEY,
+            ["infinite", "pagination"],
+            "infinite",
+        ),
+    );
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
     const [posts, setPosts] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [loadError, setLoadError] = useState(false);
     const [actionKey, setActionKey] = useState("");
     const [confirmAction, setConfirmAction] = useState(null);
     const [syncPost, setSyncPost] = useState(null);
     const [previewPostId, setPreviewPostId] = useState(null);
+    const [source, setSource] = useState("local");
+    const [platformKind, setPlatformKind] = useState("published");
+    // 未认证公众号没有已发布列表（群发接口不开放），那一栏要禁用。
+    const [wechatVerified, setWechatVerified] = useState(false);
+    const [platform, setPlatform] = useState({
+        records: [],
+        loading: false,
+        loadingMore: false,
+        error: false,
+        cursor: null,
+        hasMore: false,
+    });
 
     const abortRef = useRef(null);
     const requestSeq = useRef(0);
+
+    const effectivePageSize =
+        loadMode === "infinite" ? INFINITE_PAGE_SIZE : pageSize;
+
+    const handleViewModeChange = useCallback((nextMode) => {
+        setViewMode(nextMode);
+        writeStoredPreference(VIEW_MODE_KEY, nextMode);
+    }, []);
+
+    const handleLoadModeChange = useCallback((nextMode) => {
+        setLoadMode(nextMode);
+        writeStoredPreference(LOAD_MODE_KEY, nextMode);
+        setPage(1);
+    }, []);
 
     const activeFilter =
         FILTERS.find((item) => item.id === statusFilter) || FILTERS[0];
@@ -67,8 +131,13 @@ const BlogManagePanel = () => {
             const controller = new AbortController();
             abortRef.current = controller;
             const seq = ++requestSeq.current;
+            const append = loadMode === "infinite" && page > 1;
 
-            if (showLoading) setLoading(true);
+            if (append) {
+                setLoadingMore(true);
+            } else if (showLoading) {
+                setLoading(true);
+            }
             setLoadError(false);
 
             try {
@@ -77,12 +146,20 @@ const BlogManagePanel = () => {
                         status: effectiveStatus,
                         search,
                         page,
-                        size: pageSize,
+                        size: effectivePageSize,
                     },
                     { signal: controller.signal },
                 );
                 if (seq !== requestSeq.current) return;
-                setPosts(getList(result));
+                const incoming = getList(result);
+                setPosts((prev) => {
+                    if (!append) return incoming;
+                    const seen = new Set(prev.map((item) => item.id));
+                    return [
+                        ...prev,
+                        ...incoming.filter((item) => !seen.has(item.id)),
+                    ];
+                });
                 setTotal(
                     Number(result?.total) ||
                         (Array.isArray(result) ? result.length : 0),
@@ -91,15 +168,115 @@ const BlogManagePanel = () => {
                 if (err.name === "CanceledError" || err.code === "ERR_CANCELED")
                     return;
                 if (seq !== requestSeq.current) return;
-                setPosts([]);
-                setTotal(0);
+                if (!append) {
+                    setPosts([]);
+                    setTotal(0);
+                }
                 setLoadError(true);
             } finally {
-                if (seq === requestSeq.current) setLoading(false);
+                if (seq === requestSeq.current) {
+                    setLoading(false);
+                    setLoadingMore(false);
+                }
             }
         },
-        [effectiveStatus, page, pageSize, search],
+        [effectivePageSize, effectiveStatus, loadMode, page, search],
     );
+
+    useEffect(() => {
+        let active = true;
+        wechatMpService
+            .getConfig()
+            .then((data) => {
+                if (active) setWechatVerified(data?.accountType === "verified");
+            })
+            .catch(() => {
+                // 读不到就按未认证处理，已发布列表本来也不对未认证账号开放。
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const handleSourceChange = useCallback((next) => {
+        setSource(next);
+        // 公众号默认看草稿箱，掘金默认看已发布。
+        setPlatformKind(next === "wechat_mp" ? "draft" : "published");
+    }, []);
+
+    const loadPlatformArticles = useCallback(
+        async ({ append = false } = {}) => {
+            if (source === "local") return;
+            setPlatform((current) => ({
+                ...current,
+                loading: !append,
+                loadingMore: append,
+                error: false,
+            }));
+            try {
+                const result = await blogService.getPlatformArticles({
+                    platform: source,
+                    kind: source === "csdn" ? undefined : platformKind,
+                    cursor: append ? platform.cursor : "",
+                    size: PLATFORM_PAGE_SIZE,
+                });
+                const incoming = Array.isArray(result?.records)
+                    ? result.records
+                    : [];
+                setPlatform((current) => ({
+                    records: append
+                        ? [...current.records, ...incoming]
+                        : incoming,
+                    loading: false,
+                    loadingMore: false,
+                    error: false,
+                    cursor: result?.cursor ?? null,
+                    hasMore: Boolean(result?.hasMore),
+                }));
+            } catch {
+                setPlatform((current) => ({
+                    ...current,
+                    loading: false,
+                    loadingMore: false,
+                    error: true,
+                }));
+            }
+        },
+        [platform.cursor, platformKind, source],
+    );
+
+    useEffect(() => {
+        if (source === "local") return;
+        setPlatform({
+            records: [],
+            loading: true,
+            loadingMore: false,
+            error: false,
+            cursor: null,
+            hasMore: false,
+        });
+        loadPlatformArticles();
+        // 只跟着来源与分类切换重新拉取，翻页由按钮触发。
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [source, platformKind]);
+
+    const hasMore = loadMode === "infinite" && posts.length < total;
+    const handleLoadMore = useCallback(() => {
+        if (loading || loadingMore || !hasMore) return;
+        setPage((current) => current + 1);
+    }, [hasMore, loading, loadingMore]);
+
+    const handleRefresh = useCallback(() => {
+        if (source !== "local") {
+            loadPlatformArticles();
+            return;
+        }
+        if (loadMode === "infinite" && page !== 1) {
+            setPage(1);
+            return;
+        }
+        loadPosts();
+    }, [loadMode, loadPlatformArticles, loadPosts, page, source]);
 
     useEffect(() => {
         loadPosts();
@@ -114,13 +291,18 @@ const BlogManagePanel = () => {
         return () => clearTimeout(timer);
     }, [searchInput]);
 
+    const refreshCurrent = useCallback(() => {
+        if (source === "local") return loadPosts({ showLoading: false });
+        return loadPlatformArticles();
+    }, [loadPlatformArticles, loadPosts, source]);
+
     const runAction = async (key, action, successKey) => {
         setActionKey(key);
         try {
             await action();
             toast.success(t(successKey));
             setConfirmAction(null);
-            await loadPosts({ showLoading: false });
+            await refreshCurrent();
         } catch {
             return;
         } finally {
@@ -138,115 +320,266 @@ const BlogManagePanel = () => {
 
     const handleConfirm = async () => {
         if (!confirmAction) return;
-        const { type, post } = confirmAction;
+        const { type, post, platform } = confirmAction;
         if (type === "trash") {
             await runAction(
                 `trash-${post.id}`,
                 () => blogService.softDeleteBlog(post.id),
                 "profile.blogManage.trashed",
             );
-            return;
+        }
+        if (type === "unsync") {
+            await runAction(
+                `unsync-${post.id}-${platform}`,
+                () => blogService.unsyncFrom(post.id, platform),
+                "profile.blogManage.trashed",
+            );
+        }
+        if (type === "deletePlatform") {
+            const { record } = confirmAction;
+            await runAction(
+                `delete-platform-${platform}-${record.externalId}`,
+                () =>
+                    blogService.deletePlatformArticle({
+                        platform,
+                        externalId: record.externalId,
+                        kind: record.kind === "draft" ? "draft" : "published",
+                    }),
+                "articleSync.deletedOnPlatform",
+            );
         }
     };
 
+    // 确认弹窗三种来源（回收站 / 取消同步 / 直接删除平台文章）文案不同。
+    const confirmCopy = (() => {
+        if (confirmAction?.type === "unsync") {
+            return {
+                title: t("articleSync.unsync"),
+                message: t("articleSync.unsyncConfirm"),
+                confirmText: t("articleSync.unsync"),
+            };
+        }
+        if (confirmAction?.type === "deletePlatform") {
+            return {
+                title: t("articleSync.deleteOnPlatform"),
+                message: t("articleSync.deletePlatformConfirm", {
+                    title:
+                        confirmAction.record?.title ||
+                        t("profile.blogManage.untitled"),
+                }),
+                confirmText: t("articleSync.deleteOnPlatform"),
+            };
+        }
+        return {
+            title: t("profile.blogManage.confirmTrashTitle"),
+            message: t("profile.blogManage.confirmTrashMessage", {
+                title:
+                    confirmAction?.post?.title ||
+                    t("profile.blogManage.untitled"),
+            }),
+            confirmText: t("profile.blogManage.actions.trash"),
+        };
+    })();
+
+    const previewedPost = posts.find((item) => item.id === previewPostId) || null;
+
     return (
-        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-canvas">
-            {/* Header */}
-            <div className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-border px-5 py-5 sm:px-8">
-                <div className="min-w-0">
-                    <h1 className="text-heading font-semibold text-ink">
-                        {t("contentLibrary.articles")}
-                    </h1>
-                    <p className="mt-1 text-body text-ink-muted">
-                        {t("contentLibrary.articleDescription")}
-                    </p>
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
+            {/* Compact Single-Row Spatial Toolbar */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <SegmentedTabs
+                        mode="group"
+                        layoutId="blog-manage-source-tabs"
+                        ariaLabel={t("articleSync.sourceLabel")}
+                        value={source}
+                        onChange={handleSourceChange}
+                        items={SOURCES.map((item) => ({
+                            value: item.id,
+                            label: item.label ?? t(item.labelKey),
+                        }))}
+                    />
+                    {source === "local" ? (
+                        <>
+                            <SegmentedTabs
+                                mode="group"
+                                layoutId="blog-manage-status-tabs"
+                                ariaLabel={t(
+                                    "profile.blogManage.statusLabel",
+                                )}
+                                value={statusFilter}
+                                onChange={(nextId) => {
+                                    setStatusFilter(nextId);
+                                    setPage(1);
+                                }}
+                                items={FILTERS.map((filter) => ({
+                                    value: filter.id,
+                                    label: t(filter.key),
+                                }))}
+                            />
+                            <span className="rounded-full bg-surface-muted/80 px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                                {t("contentLibrary.total", { count: total })}
+                            </span>
+                        </>
+                    ) : source === "csdn" ? (
+                        <span className="text-micro font-medium text-ink-faint">
+                            {t("articleSync.sourcePlatformHint")}
+                        </span>
+                    ) : (
+                        <>
+                            <SegmentedTabs
+                                mode="group"
+                                layoutId="blog-manage-platform-kind-tabs"
+                                ariaLabel={t("profile.blogManage.statusLabel")}
+                                value={platformKind}
+                                onChange={setPlatformKind}
+                                items={PLATFORM_KINDS.map((item) => ({
+                                    value: item.id,
+                                    label: t(item.labelKey),
+                                    // 未认证公众号没有群发接口，读不到已发布列表。
+                                    disabled:
+                                        source === "wechat_mp" &&
+                                        item.id === "published" &&
+                                        !wechatVerified,
+                                }))}
+                            />
+                            {source === "wechat_mp" && !wechatVerified ? (
+                                <span className="text-micro font-medium text-ink-faint">
+                                    {t("articleSync.wechatPublishUnsupported")}
+                                </span>
+                            ) : null}
+                        </>
+                    )}
                 </div>
+
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+                    {source === "local" ? (
+                        <>
+                            <div className="relative min-w-0 flex-1 sm:w-52">
+                                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+                                <input
+                                    value={searchInput}
+                                    onChange={(e) =>
+                                        setSearchInput(e.target.value)
+                                    }
+                                    placeholder={t(
+                                        "blogManage.searchPlaceholder",
+                                        "搜索文章标题、内容或标签",
+                                    )}
+                                    className={`${formInputSmCls} rounded-full pl-8`}
+                                />
+                            </div>
+                            <CollectionViewControls
+                                viewMode={viewMode}
+                                onViewModeChange={handleViewModeChange}
+                                loadMode={loadMode}
+                                onLoadModeChange={handleLoadModeChange}
+                                t={t}
+                            />
+                        </>
+                    ) : null}
                     <Button
                         variant="ghost"
+                        size="sm"
                         icon={RefreshCw}
-                        loading={loading}
-                        onClick={() => loadPosts()}
+                        loading={source === "local" ? loading : platform.loading}
+                        onClick={handleRefresh}
                         aria-label={t("contentLibrary.refresh")}
+                        className="rounded-full"
                     />
-                    <div className="relative min-w-0 flex-1 sm:w-64">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-faint" />
-                        <input
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder={t(
-                                "blogManage.searchPlaceholder",
-                                "搜索文章标题、内容或标签",
-                            )}
-                            className={`${formInputCls} pl-10`}
-                        />
-                    </div>
                     <Button
                         variant="ink"
+                        size="sm"
                         icon={Plus}
-                        onClick={() => navigate("/app?view=publish")}
+                        onClick={() => navigate("/creator?tab=publish")}
+                        className="rounded-full px-4"
                     >
                         {t("blogManage.createNew")}
                     </Button>
                 </div>
             </div>
 
-            <div
-                className="flex shrink-0 flex-wrap items-center gap-1 px-5 py-3 sm:px-8"
-                role="group"
-                aria-label={t("profile.blogManage.statusLabel")}
-            >
-                {FILTERS.map((filter) => (
-                    <Button
-                        key={filter.id}
-                        size="sm"
-                        variant={statusFilter === filter.id ? "ink" : "ghost"}
-                        aria-pressed={statusFilter === filter.id}
-                        onClick={() => {
-                            setStatusFilter(filter.id);
+            {/* Single-layer Elevated Table / Grid Surface */}
+            <div className="flex min-h-0 flex-1 flex-col">
+                {source === "local" ? (
+                    <BlogManageTable
+                        t={t}
+                        posts={posts}
+                        loading={loading}
+                        loadingMore={loadingMore}
+                        hasMore={hasMore}
+                        onLoadMore={handleLoadMore}
+                        loadError={loadError}
+                        loadPosts={handleRefresh}
+                        page={page}
+                        pageSize={pageSize}
+                        total={total}
+                        onPageChange={setPage}
+                        onPageSizeChange={(size) => {
+                            setPageSize(size);
                             setPage(1);
                         }}
-                    >
-                        {t(filter.key)}
-                    </Button>
-                ))}
-                <span className="ml-auto text-caption text-ink-faint">
-                    {t("contentLibrary.total", { count: total })}
-                </span>
-            </div>
-            {/* Content Area */}
-            <div className="flex flex-1 min-h-0 min-w-0 px-5 sm:px-8 pb-5">
-                {/* Left Table Area */}
-                <div className="flex flex-1 min-h-0 min-w-0 flex-col bg-canvas rounded-card border border-border overflow-hidden">
-                    {/* Table */}
-                    <div className="flex-1 min-h-0">
-                        <BlogManageTable
-                            t={t}
-                            posts={posts}
-                            loading={loading}
-                            loadError={loadError}
-                            loadPosts={loadPosts}
-                            page={page}
-                            pageSize={pageSize}
-                            total={total}
-                            onPageChange={setPage}
-                            onPageSizeChange={(size) => {
-                                setPageSize(size);
-                                setPage(1);
-                            }}
-                            onPreview={(post) => setPreviewPostId(post.id)}
-                            onEdit={(post) =>
-                                navigate(`/app?view=publish&id=${post.id}`)
-                            }
-                            onStatusChange={handleStatus}
-                            onSync={setSyncPost}
-                            busy={Boolean(actionKey)}
-                            onDelete={(post) =>
-                                setConfirmAction({ type: "trash", post })
-                            }
-                        />
-                    </div>
-                </div>
+                        viewMode={viewMode}
+                        loadMode={loadMode}
+                        onPreview={(post) => setPreviewPostId(post.id)}
+                        onEdit={(post) =>
+                            navigate(`/creator?tab=publish&id=${post.id}`)
+                        }
+                        onStatusChange={handleStatus}
+                        onSync={setSyncPost}
+                        busy={Boolean(actionKey)}
+                        onDelete={(post) =>
+                            setConfirmAction({ type: "trash", post })
+                        }
+                        onUnsync={(post, platform) =>
+                            setConfirmAction({ type: "unsync", post, platform })
+                        }
+                    />
+                ) : (
+                    <PlatformArticleList
+                        t={t}
+                        platform={source}
+                        records={platform.records}
+                        loading={platform.loading}
+                        loadingMore={platform.loadingMore}
+                        error={platform.error}
+                        hasMore={platform.hasMore}
+                        onLoadMore={() =>
+                            loadPlatformArticles({ append: true })
+                        }
+                        onRefresh={() => loadPlatformArticles()}
+                        onOpenPost={(postId) =>
+                            navigate(`/creator?tab=publish&id=${postId}`)
+                        }
+                        onUnsync={
+                            // 公众号的 external_id 可能是草稿 media_id 也可能是发布 id，
+                            // 站内删除无法确定删哪一个，入口只在公众号后台。
+                            source === "wechat_mp"
+                                ? undefined
+                                : (record) =>
+                                      setConfirmAction({
+                                          type: "unsync",
+                                          post: {
+                                              id: record.postId,
+                                              title: record.title,
+                                          },
+                                          platform: source,
+                                      })
+                        }
+                        onDeletePlatform={
+                            // 公众号的 external_id 可能是草稿 media_id 也可能是发布 id，
+                            // 站内删除无法确定删哪一个，入口只在公众号后台。
+                            source === "wechat_mp"
+                                ? undefined
+                                : (record) =>
+                                      setConfirmAction({
+                                          type: "deletePlatform",
+                                          record,
+                                          platform: source,
+                                      })
+                        }
+                    />
+                )}
             </div>
 
             <ConfirmModal
@@ -254,18 +587,27 @@ const BlogManagePanel = () => {
                 onClose={() => !actionKey && setConfirmAction(null)}
                 onConfirm={handleConfirm}
                 confirming={Boolean(actionKey)}
-                title={t("profile.blogManage.confirmTrashTitle")}
-                message={t("profile.blogManage.confirmTrashMessage", {
-                    title:
-                        confirmAction?.post?.title ||
-                        t("profile.blogManage.untitled"),
-                })}
-                confirmText={t("profile.blogManage.actions.trash")}
+                title={confirmCopy.title}
+                message={confirmCopy.message}
+                confirmText={confirmCopy.confirmText}
             />
 
             <BlogPreviewModal
                 postId={previewPostId}
                 onClose={() => setPreviewPostId(null)}
+                onEdit={() => {
+                    const id = previewPostId;
+                    setPreviewPostId(null);
+                    if (id) navigate(`/app?view=publish&id=${id}`);
+                }}
+                onSync={
+                    previewedPost
+                        ? () => {
+                              setPreviewPostId(null);
+                              setSyncPost(previewedPost);
+                          }
+                        : undefined
+                }
             />
 
             {syncPost && (
@@ -275,8 +617,17 @@ const BlogManagePanel = () => {
                     onClose={() => setSyncPost(null)}
                     onSynced={(platform) => {
                         const field = `${platform}Synced`;
-                        setPosts((current) => current.map((post) => post.id === syncPost.id ? { ...post, [field]: true } : post));
-                        setSyncPost((current) => ({ ...current, [field]: true }));
+                        setPosts((current) =>
+                            current.map((post) =>
+                                post.id === syncPost.id
+                                    ? { ...post, [field]: true }
+                                    : post,
+                            ),
+                        );
+                        setSyncPost((current) => ({
+                            ...current,
+                            [field]: true,
+                        }));
                     }}
                     onCompleted={() => loadPosts({ showLoading: false })}
                 />

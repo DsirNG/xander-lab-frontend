@@ -1,7 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import styles from "./index.module.css";
 
 const EMPTY_OPTIONS = [];
+
+const SELECT_SPRING = {
+    type: "spring",
+    stiffness: 520,
+    damping: 36,
+    mass: 0.68,
+};
 
 const DownIcon = () => (
     <svg width="1rem" height="1rem" viewBox="0 0 16 16" fill="none">
@@ -15,23 +24,8 @@ const DownIcon = () => (
     </svg>
 );
 
-/**
- * CustomSelect - 自定义下拉选择组件
- * @param {Array} options - 选项数组 [{value: '', label: ''}]
- * @param {string} value - 当前选中的值
- * @param {function} onChange - 值改变回调
- * @param {string} placeholder - 占位符文字
- * @param {string} className - 额外的类名
- * @param {string} size - 尺寸: 'md'(默认) | 'sm'(紧凑，匹配表单 h-9) | 'xs'(更紧凑，小字号，适合多列表单)
- * @param {string} variant - 样式变体: 'default' | 'outline' (带边框，适合工具栏/筛选器)
- * @param {string} triggerClassName - 触发器按钮自定义类名
- * @param {string} dropdownClassName - 下拉面板自定义类名
- * @param {string} align - [Deprecated] 统一对齐方式，建议使用 textAlign 和 dropdownAlign
- * @param {string} textAlign - 触发器文字对齐方式: 'left' | 'center' | 'right'，默认 'left'
- * @param {string} dropdownAlign - 下拉选项对齐方式: 'left' | 'center' | 'right'，默认 'left'
- * @param {boolean} error - 是否显示错误状态
- */
 const CustomSelect = ({
+    id,
     options = EMPTY_OPTIONS,
     value,
     onChange,
@@ -45,24 +39,26 @@ const CustomSelect = ({
     textAlign,
     dropdownAlign,
     error = false,
+    disabled = false,
+    portal = false,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [isUpward, setIsUpward] = useState(false);
     const [dropdownMaxHeight, setDropdownMaxHeight] = useState(240);
+    const [portalStyle, setPortalStyle] = useState(null);
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
     const selectRef = useRef(null);
     const dropdownRef = useRef(null);
+    const reduceMotion = useReducedMotion();
+    const skipMotion =
+        Boolean(reduceMotion) || import.meta.env.MODE === "test";
 
-    // 确定最终的对齐方式
-    // 如果提供了 textAlign 或 dropdownAlign，则优先使用；否则回退到 align
     const finalTextAlign = textAlign || align;
     const finalDropdownAlign = dropdownAlign || align;
 
-    // 获取当前选中项的显示文本
     const selectedOption = options.find((opt) => opt.value === value);
     const displayText = selectedOption ? selectedOption.label : placeholder;
 
-    // 获取触发器在视口与各 overflow 祖先内的可用上下空间
     const getAvailableSpace = useCallback((triggerEl) => {
         const triggerRect = triggerEl.getBoundingClientRect();
         let topBound = 0;
@@ -91,11 +87,19 @@ const CustomSelect = ({
         };
     }, []);
 
-    // 检测边界并决定下拉框方向（同时考虑视口与 overflow 裁剪祖先）
     const checkBoundary = useCallback(() => {
         if (!selectRef.current || !isOpen) return;
 
-        const { spaceAbove, spaceBelow } = getAvailableSpace(selectRef.current);
+        const { spaceAbove, spaceBelow, triggerRect } = portal
+            ? (() => {
+                  const rect = selectRef.current.getBoundingClientRect();
+                  return {
+                      spaceAbove: Math.max(0, rect.top),
+                      spaceBelow: Math.max(0, window.innerHeight - rect.bottom),
+                      triggerRect: rect,
+                  };
+              })()
+            : getAvailableSpace(selectRef.current);
         const optionHeightPx = size === "xs" ? 28 : size === "sm" ? 32 : 40;
         const measuredHeight =
             dropdownRef.current?.getBoundingClientRect().height;
@@ -107,24 +111,54 @@ const CustomSelect = ({
         const overflowsBelow = spaceBelow < dropdownHeight + 8;
         let shouldUpward = false;
         if (overflowsBelow) {
-            // 下方不够时：上方够就上翻；两边都不够则选更大一侧
             shouldUpward =
                 spaceAbove >= dropdownHeight + 8 || spaceAbove > spaceBelow;
         }
 
         setIsUpward(shouldUpward);
         const availableSpace = shouldUpward ? spaceAbove : spaceBelow;
-        setDropdownMaxHeight(
-            Math.max(optionHeightPx + 8, Math.min(240, availableSpace - 8)),
+        const nextMaxHeight = Math.max(
+            optionHeightPx + 8,
+            Math.min(240, availableSpace - 8),
         );
-    }, [getAvailableSpace, isOpen, options.length, size]);
+        setDropdownMaxHeight(nextMaxHeight);
 
-    // 点击外部关闭下拉框
+        if (portal) {
+            const gap = 6;
+            const dropdownWidth = Math.max(
+                triggerRect.width,
+                dropdownRef.current?.offsetWidth || 0,
+            );
+            const left =
+                finalDropdownAlign === "right"
+                    ? Math.max(8, triggerRect.right - dropdownWidth)
+                    : Math.min(
+                          Math.max(8, triggerRect.left),
+                          Math.max(8, window.innerWidth - dropdownWidth - 8),
+                      );
+            setPortalStyle({
+                left,
+                minWidth: triggerRect.width,
+                ...(shouldUpward
+                    ? { bottom: window.innerHeight - triggerRect.top + gap }
+                    : { top: triggerRect.bottom + gap }),
+            });
+        }
+    }, [
+        finalDropdownAlign,
+        getAvailableSpace,
+        isOpen,
+        options.length,
+        portal,
+        size,
+    ]);
+
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (
                 selectRef.current &&
-                !selectRef.current.contains(event.target)
+                !selectRef.current.contains(event.target) &&
+                !dropdownRef.current?.contains(event.target)
             ) {
                 setIsOpen(false);
                 setHighlightedIndex(-1);
@@ -137,34 +171,28 @@ const CustomSelect = ({
         };
     }, []);
 
-    // 当下拉框打开时检测边界
     useEffect(() => {
         if (isOpen) {
-            // 使用 requestAnimationFrame 确保 DOM 已渲染
             requestAnimationFrame(() => {
                 checkBoundary();
-                // 再次检测，确保使用实际渲染后的尺寸
                 requestAnimationFrame(() => {
                     checkBoundary();
                 });
             });
         } else {
-            // 关闭时重置方向
             setIsUpward(false);
             setDropdownMaxHeight(240);
             setHighlightedIndex(-1);
         }
     }, [isOpen, checkBoundary]);
 
-    // 监听滚动事件，重新检测边界
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) return undefined;
 
         const handleScroll = () => {
             checkBoundary();
         };
 
-        // 监听窗口滚动和容器滚动
         window.addEventListener("scroll", handleScroll, true);
         window.addEventListener("resize", handleScroll);
 
@@ -190,13 +218,10 @@ const CustomSelect = ({
                     highlightedIndex >= 0 &&
                     highlightedIndex < options.length
                 ) {
-                    // Select the highlighted option
                     handleSelect(options[highlightedIndex].value);
                 } else {
-                    // Toggle dropdown
                     setIsOpen(!isOpen);
                     if (!isOpen) {
-                        // When opening, highlight the currently selected option or first option
                         const selectedIdx = options.findIndex(
                             (opt) => opt.value === value,
                         );
@@ -238,7 +263,6 @@ const CustomSelect = ({
         }
     };
 
-    // 生成对齐类名
     const getAlignClass = (alignment) => {
         const validAlign = ["left", "center", "right"].includes(alignment)
             ? alignment
@@ -251,7 +275,6 @@ const CustomSelect = ({
     const textAlignClass = getAlignClass(finalTextAlign);
     const dropdownAlignClass = getAlignClass(finalDropdownAlign);
 
-    // Compute the id of the highlighted option for aria-activedescendant
     const activeDescendantId =
         highlightedIndex >= 0 && highlightedIndex < options.length
             ? `option-${options[highlightedIndex].value}`
@@ -262,21 +285,86 @@ const CustomSelect = ({
         value !== null &&
         (value !== "" || selectedOption !== undefined);
 
+    const dropdownCls = `${styles.selectDropdown} ${portal ? styles.portal : ""} ${isUpward ? styles.upward : ""} ${finalDropdownAlign === "right" ? styles.alignRight : ""} ${dropdownClassName}`;
+    const dropdownStyle = {
+        maxHeight: dropdownMaxHeight,
+        transformOrigin: isUpward ? "bottom center" : "top center",
+        ...(portal ? portalStyle || { visibility: "hidden" } : null),
+    };
+
+    const renderOptions = () => (
+        <div
+            className={styles.optionsList}
+            role="listbox"
+            style={{ maxHeight: dropdownMaxHeight }}
+        >
+            {options.map((option, index) => (
+                <button
+                    type="button"
+                    role="option"
+                    key={option.value}
+                    id={`option-${option.value}`}
+                    aria-selected={option.value === value}
+                    className={`${styles.option} ${value === option.value ? styles.selected : ""} ${dropdownAlignClass} ${index === highlightedIndex ? "bg-surface-hover" : ""}`}
+                    onClick={() => handleSelect(option.value)}
+                    onMouseEnter={() => setHighlightedIndex(index)}
+                >
+                    {option.label}
+                </button>
+            ))}
+        </div>
+    );
+
+    const dropdownNode = skipMotion ? (
+        isOpen ? (
+            <div ref={dropdownRef} className={dropdownCls} style={dropdownStyle}>
+                {renderOptions()}
+            </div>
+        ) : null
+    ) : (
+        <AnimatePresence>
+            {isOpen ? (
+                <motion.div
+                    key="custom-select-dropdown"
+                    ref={dropdownRef}
+                    className={dropdownCls}
+                    style={dropdownStyle}
+                    initial={{
+                        opacity: 0,
+                        scale: 0.96,
+                        y: isUpward ? 4 : -4,
+                    }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{
+                        opacity: 0,
+                        scale: 0.97,
+                        transition: { duration: 0.11 },
+                    }}
+                    transition={SELECT_SPRING}
+                >
+                    {renderOptions()}
+                </motion.div>
+            ) : null}
+        </AnimatePresence>
+    );
+
     return (
         <div
             className={`${styles.customSelect} ${size === "sm" ? styles.sm : ""} ${size === "xs" ? styles.xs : ""} ${variant === "outline" ? styles.outline : ""} ${className}`}
             ref={selectRef}
         >
             <button
+                id={id}
                 type="button"
                 role="combobox"
+                disabled={disabled}
                 aria-expanded={isOpen}
                 aria-haspopup="listbox"
                 aria-label={placeholder || "选择"}
                 aria-activedescendant={activeDescendantId}
                 className={`${styles.selectTrigger} ${isOpen ? styles.active : ""} ${isSelectedVal ? styles.hasValue : ""} ${error ? styles.error : ""} ${textAlignClass} ${triggerClassName}`}
-                onClick={() => setIsOpen(!isOpen)}
-                onKeyDown={handleKeyDown}
+                onClick={() => !disabled && setIsOpen(!isOpen)}
+                onKeyDown={disabled ? undefined : handleKeyDown}
             >
                 <span className={styles.selectText}>{displayText}</span>
                 <span
@@ -286,34 +374,9 @@ const CustomSelect = ({
                 </span>
             </button>
 
-            {isOpen && (
-                <div
-                    ref={dropdownRef}
-                    className={`${styles.selectDropdown} ${isUpward ? styles.upward : ""} ${finalDropdownAlign === "right" ? styles.alignRight : ""} ${dropdownClassName}`}
-                    style={{ maxHeight: dropdownMaxHeight }}
-                >
-                    <div
-                        className={styles.optionsList}
-                        role="listbox"
-                        style={{ maxHeight: dropdownMaxHeight }}
-                    >
-                        {options.map((option, index) => (
-                            <button
-                                type="button"
-                                role="option"
-                                key={option.value}
-                                id={`option-${option.value}`}
-                                aria-selected={option.value === value}
-                                className={`${styles.option} ${value === option.value ? styles.selected : ""} ${dropdownAlignClass} ${index === highlightedIndex ? "bg-accent/10" : ""}`}
-                                onClick={() => handleSelect(option.value)}
-                                onMouseEnter={() => setHighlightedIndex(index)}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            )}
+            {portal && typeof document !== "undefined"
+                ? createPortal(dropdownNode, document.body)
+                : dropdownNode}
         </div>
     );
 };

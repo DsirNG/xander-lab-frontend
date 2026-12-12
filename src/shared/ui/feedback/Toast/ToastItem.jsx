@@ -11,10 +11,10 @@ const defaultIcons = {
 };
 
 const defaultStyles = {
-    success: "bg-canvas border-success/20",
-    error: "bg-canvas border-danger/20",
-    info: "bg-canvas border-info/20",
-    warning: "bg-canvas border-warning/20",
+    success: "bg-surface-elevated border-border",
+    error: "bg-surface-elevated border-danger/30",
+    info: "bg-surface-elevated border-border",
+    warning: "bg-surface-elevated border-warning/30",
 };
 
 const progressStyles = {

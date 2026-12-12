@@ -36,6 +36,8 @@ DinQorAI 由三个服务组成：
 - 用户主动执行的操作保留按钮级 loading，除非该操作本身切换整个页面状态。
 - 长任务的 ID 必须保存在路由中，刷新后单次恢复已保存任务。只有明确需要实时恢复时才加入轮询。
 - 全局 toast 由 `App.jsx` 的 `ToastBridge` 注册；HTTP 拦截器按状态码统一提示，特定请求可传 `config._silent = true`。
+- 操作成功、失败、授权回调及错误提示**统一使用全局 `useToast()`（`toast.success` / `toast.error` / `toast.info`）**，禁止直接修改页面 DOM 在布局中新增内联提示条/横幅。
+- 捕获请求异常时必须用 `isRequestCancelled(err)` 过滤掉 `http.js` 去重取消产生的 `Request cancelled`，不得向用户展示。
 
 ## 国际化与路由
 

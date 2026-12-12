@@ -1,17 +1,18 @@
 import { useTranslation } from "react-i18next";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
+import Button from "@shared/ui/primitives/Button";
 
 const Row = ({ label, children }) => (
-    <div className="flex items-start justify-between gap-6 py-2 text-body">
-        <span className="shrink-0 text-ink-faint">{label}</span>
-        <span className="break-all text-right text-ink-secondary">
+    <div className="flex items-start justify-between gap-6 py-2.5 text-caption">
+        <span className="shrink-0 text-ink-muted">{label}</span>
+        <span className="break-all text-right font-medium tabular-nums text-ink">
             {children || "—"}
         </span>
     </div>
 );
 
 /**
- * 执行记录详情弹窗
+ * 执行记录详情抽屉
  */
 const RunDetailModal = ({ isOpen, run, onClose }) => {
     const { t } = useTranslation();
@@ -21,16 +22,22 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
         run.errorMessage ||
         (run.reviewPass === false ? run.reviewReason : "") ||
         run.csdnErrorMessage ||
-        run.juejinErrorMessage;
+        run.juejinErrorMessage ||
+        run.wechatMpErrorMessage;
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={onClose}
             title={t("blogPlans.runDetailTitle")}
             width="max-w-lg"
+            footer={
+                <Button variant="outline" size="sm" onClick={onClose}>
+                    {t("common.close")}
+                </Button>
+            }
         >
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border-subtle">
                 <Row label={t("blogPlans.status")}>
                     {t(`blogPlans.runStatus.${run.status}`) || run.status}
                 </Row>
@@ -54,7 +61,11 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
                         ? new Date(run.finishedAt).toLocaleString()
                         : "—"}
                 </Row>
-                <Row label={t("blogPlans.agentTaskId")}>{run.agentTaskId}</Row>
+                <Row label={t("blogPlans.agentTaskId")}>
+                    <span className="font-mono text-micro text-ink-secondary">
+                        {run.agentTaskId || "—"}
+                    </span>
+                </Row>
                 <Row label={t("blogPlans.reviewResult")}>
                     {run.reviewPass == null
                         ? "—"
@@ -91,11 +102,24 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
                         {run.juejinErrorCode}
                     </Row>
                 )}
+                <Row label={t("profile.platformConnections.platforms.wechat_mp")}>
+                    {run.wechatMpStatus || "—"}
+                </Row>
+                {run.wechatMpExternalId && (
+                    <Row label={t("blogPlans.wechatMpExternalId")}>
+                        {run.wechatMpExternalId}
+                    </Row>
+                )}
+                {run.wechatMpErrorCode && (
+                    <Row label={t("blogPlans.wechatMpErrorCode")}>
+                        {run.wechatMpErrorCode}
+                    </Row>
+                )}
                 {run.localPostId && (
                     <Row label={t("blogPlans.localPost")}>
                         <a
                             href="/app?view=articles"
-                            className="text-ink-secondary hover:underline"
+                            className="text-ink hover:text-brand hover:underline underline-offset-4"
                         >
                             #{run.localPostId}
                         </a>
@@ -107,7 +131,7 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
                             href={run.csdnUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-ink-secondary hover:underline"
+                            className="text-ink hover:text-brand hover:underline underline-offset-4"
                         >
                             CSDN
                         </a>
@@ -119,21 +143,31 @@ const RunDetailModal = ({ isOpen, run, onClose }) => {
                             href={run.juejinUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-ink-secondary hover:underline"
+                            className="text-ink hover:text-brand hover:underline underline-offset-4"
                         >
                             {t("blogPlans.juejin")}
                         </a>
                     </Row>
                 )}
+                {run.wechatMpUrl && (
+                    <Row label={t("blogPlans.wechatMpLink")}>
+                        <a
+                            href={run.wechatMpUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-ink hover:text-brand hover:underline underline-offset-4"
+                        >
+                            {t("profile.platformConnections.platforms.wechat_mp")}
+                        </a>
+                    </Row>
+                )}
                 {error && (
                     <Row label={t("blogPlans.error")}>
-                        <span className="text-danger">
-                            {error}
-                        </span>
+                        <span className="text-danger-fg">{error}</span>
                     </Row>
                 )}
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

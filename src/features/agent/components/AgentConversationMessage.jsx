@@ -1,14 +1,14 @@
+import FileArtifactIcon from "./FileArtifactIcon";
 import { memo, useState } from "react";
 import {
     ChevronDown,
     ChevronRight,
-    FileText,
     Sparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import AgentMarkdown from "./AgentMarkdown";
 import AgentMessageActions from "./AgentMessageActions";
-import { cleanImageMarkdown } from "./imageResult";
+import { formatImageReplyContent } from "./imageResult";
 import { formatActivityDuration } from "../utils/formatActivityDuration";
 
 const formatMessageTime = (value) => {
@@ -91,7 +91,7 @@ const MessageAttachments = ({ attachments = [] }) =>
                         rel="noreferrer"
                         className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-caption text-ink hover:bg-surface-muted"
                     >
-                        <FileText className="h-5 w-5 shrink-0 text-ink-muted" />
+                        <FileArtifactIcon filename={attachment.name} className="h-10 w-10" />
                         <span className="truncate">{attachment.name}</span>
                     </a>
                 ),
@@ -106,7 +106,7 @@ const MessageAttachments = ({ attachments = [] }) =>
  * historical Markdown message to be parsed again on each render.
  */
 export const AgentConversationMessage = memo(
-    ({ role, content, attachments, imageUrls, isStreaming, createdAt, onEdit, onRegenerate, editing = false, editValue = "", onEditChange, onEditCancel, onEditSubmit }) => (
+    ({ role, children, content, attachments, imageUrls, isStreaming, createdAt, onEdit, onRegenerate, editing = false, editValue = "", onEditChange, onEditCancel, onEditSubmit }) => (
         <div
             className={`flex w-full ${role === "user" ? "justify-end" : "justify-start"}`}
         >
@@ -142,7 +142,7 @@ export const AgentConversationMessage = memo(
                 ) : isStreaming ? (
                     content ? (
                         <AgentMarkdown
-                            content={cleanImageMarkdown(content, imageUrls)}
+                            content={formatImageReplyContent(content, imageUrls)}
                             isStreaming
                         />
                     ) : (
@@ -164,9 +164,10 @@ export const AgentConversationMessage = memo(
                     )
                 ) : (
                     <AgentMarkdown
-                        content={cleanImageMarkdown(content, imageUrls)}
+                        content={formatImageReplyContent(content, imageUrls)}
                     />
                 )}
+                {role === "assistant" && children ? <div className="mt-4 flex min-w-0 flex-col gap-4">{children}</div> : null}
                 <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />
                 {formatMessageTime(createdAt) ? (
                     <div className={`mt-1 text-micro text-ink-faint ${role === "user" ? "text-right" : "text-left"}`}>

@@ -39,4 +39,26 @@ describe("legacy content links", () => {
             screen.getByText("/app?view=plans&planId=22"),
         ).toBeInTheDocument();
     });
+    it("preserves OAuth callback query parameters from legacy /workspace/agent links", () => {
+        render(
+            <MemoryRouter
+                initialEntries={[
+                    "/workspace/agent?view=plugins&oauth=callback&provider=github&state=s1&code=c1",
+                ]}
+            >
+                <Routes>
+                    <Route
+                        path="/workspace/agent"
+                        element={<LegacyContentRedirect />}
+                    />
+                    <Route path="/app" element={<Location />} />
+                </Routes>
+            </MemoryRouter>,
+        );
+        expect(
+            screen.getByText(
+                "/app?view=plugins&oauth=callback&provider=github&state=s1&code=c1",
+            ),
+        ).toBeInTheDocument();
+    });
 });

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check } from "lucide-react";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
 import Button from "@shared/ui/primitives/Button";
 import TimezoneSelect from "@shared/ui/forms/TimezoneSelect";
 import TimeInput from "@shared/ui/forms/TimeInput";
@@ -29,6 +28,7 @@ const initialForm = () => ({
     triggerTime: "09:00",
     syncCsdn: false,
     syncJuejin: false,
+    syncWechatMp: false,
     platforms: ["local"],
     audience: "",
     tone: "",
@@ -114,10 +114,12 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
                           plan.triggerTime || plan.triggerTimes?.[0] || "09:00",
                       syncCsdn: !!plan.syncCsdn,
                       syncJuejin: !!plan.syncJuejin,
+                      syncWechatMp: !!plan.syncWechatMp,
                       platforms: [
                           "local",
                           ...(plan.syncCsdn ? ["csdn"] : []),
                           ...(plan.syncJuejin ? ["juejin"] : []),
+                          ...(plan.syncWechatMp ? ["wechat_mp"] : []),
                       ],
                       audience: plan.audience || "",
                       tone: plan.tone || "",
@@ -168,6 +170,7 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
                 triggerTime: form.triggerTime,
                 syncCsdn: form.platforms.includes("csdn"),
                 syncJuejin: form.platforms.includes("juejin"),
+                syncWechatMp: form.platforms.includes("wechat_mp"),
                 audience: form.audience.trim(),
                 tone: form.tone.trim(),
                 aiOption: form.aiOption,
@@ -225,7 +228,7 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
     ];
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={onClose}
             title={
@@ -233,11 +236,11 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
                     ? t("blogPlans.editTitle")
                     : t("blogPlans.createCustomTitle")
             }
-            width="max-w-4xl"
+            width="max-w-3xl"
             footer={footer}
             closeOnOutsideClick={!saving}
         >
-            <div className="grid min-h-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
+            <div className="grid min-h-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
                 <PlanFormFields
                     t={t}
                     form={form}
@@ -256,7 +259,7 @@ const PlanFormModal = ({ isOpen, plan, onClose, onSaved }) => {
                     planTypes={planTypes}
                 />
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

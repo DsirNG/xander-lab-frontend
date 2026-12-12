@@ -1,0 +1,84 @@
+@reference "../../../styles/index.css";
+
+.page {
+    position: relative;
+    display: flex;
+    min-height: 100dvh;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    overflow: hidden;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    isolation: isolate;
+}
+
+.vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+        ellipse 82% 70% at 50% 42%,
+        transparent 35%,
+        var(--color-canvas) 100%
+    );
+}
+
+.hudCorner {
+    position: absolute;
+    pointer-events: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--color-ink-faint);
+    opacity: 0.8;
+    user-select: none;
+}
+
+.panel {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 460px;
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-surface-elevated) 82%, transparent);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.55),
+        var(--shadow-float);
+}
+
+:root[data-theme="dark"] .panel {
+    background: rgb(20 20 20 / 0.78);
+    border-color: rgb(255 255 255 / 0.1);
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.08),
+        0 24px 60px -16px rgb(0 0 0 / 0.75);
+}
+
+.panelGlow {
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms ease;
+    background: radial-gradient(
+        260px circle at var(--mx, 50%) var(--my, 50%),
+        rgb(128 128 128 / 0.14),
+        transparent 68%
+    );
+}
+
+.panel:hover .panelGlow {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .panelGlow {
+        transition: none;
+    }
+}

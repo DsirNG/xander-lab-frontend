@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { formatPoints } from "@features/account";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Ban, RotateCcw, Search, Users } from "lucide-react";
 import { twMerge } from "tailwind-merge";
@@ -9,6 +11,7 @@ import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
 import { useToast } from "@shared/hooks/useToast";
 import { isRequestCancelled } from "@api";
 import { adminService } from "../services/adminService";
+import { OperationsHeader } from "../components/OperationsUI";
 
 /**
  * 管理台-用户列表：关键字过滤、分页、封禁/解封。
@@ -16,8 +19,19 @@ import { adminService } from "../services/adminService";
  */
 const AdminUsersPage = () => {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const toast = useToast();
     const [keyword, setKeyword] = useState("");
+    const [searchKeyword, setSearchKeyword] = useState("");
+    const request = useRef(null);
+    const mutationLock = useRef(false);
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setSearchKeyword(keyword);
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [keyword]);
     const [users, setUsers] = useState([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -27,28 +41,38 @@ const AdminUsersPage = () => {
     const [busyId, setBusyId] = useState(null);
 
     const loadUsers = useCallback(async () => {
+        request.current?.abort();
+        const controller = new AbortController();
+        request.current = controller;
         try {
             setLoading(true);
-            const data = await adminService.listUsers({
-                keyword: keyword || undefined,
-                page,
-                size: pageSize,
-            }, { _silent: true });
+            const data = await adminService.listUsers(
+                {
+                    keyword: searchKeyword || undefined,
+                    page,
+                    size: pageSize,
+                },
+                { _silent: true, signal: controller.signal },
+            );
+            if (controller.signal.aborted) return;
             setUsers(data?.records || []);
             setTotal(Number(data?.total) || 0);
         } catch (error) {
-            if (isRequestCancelled(error)) return;
+            if (controller.signal.aborted || isRequestCancelled(error)) return;
             toast.error(error?.message || t("admin.users.loadFailed"));
         } finally {
-            setLoading(false);
+            if (!controller.signal.aborted) setLoading(false);
         }
-    }, [toast, t, keyword, page, pageSize]);
+    }, [toast, t, searchKeyword, page, pageSize]);
 
     useEffect(() => {
         loadUsers();
+        return () => request.current?.abort();
     }, [loadUsers]);
 
     const handleToggleStatus = async (user) => {
+        if (mutationLock.current) return;
+        mutationLock.current = true;
         const nextStatus = user.status === 1 ? 0 : 1;
         try {
             setBusyId(user.id);
@@ -62,6 +86,7 @@ const AdminUsersPage = () => {
         } catch {
             // HTTP 层已统一提示
         } finally {
+            mutationLock.current = false;
             setBusyId(null);
             setPendingTarget(null);
         }
@@ -74,12 +99,15 @@ const AdminUsersPage = () => {
         {
             key: "username",
             title: t("admin.users.username"),
-            width: "20%",
+            width: "15%",
             render: (user) => (
                 <div className="min-w-0">
-                    <div className="truncate text-caption font-bold text-ink">
+                    <Link
+                        to={`/admin/users/${user.id}`}
+                        className="block truncate text-caption font-semibold text-ink transition-colors hover:text-brand hover:underline underline-offset-4"
+                    >
                         {user.username}
-                    </div>
+                    </Link>
                     {user.nickname && (
                         <div className="mt-0.5 truncate text-micro text-ink-faint">
                             {user.nickname}
@@ -91,10 +119,10 @@ const AdminUsersPage = () => {
         {
             key: "email",
             title: t("admin.users.email"),
-            width: "24%",
+            width: "17%",
             render: (user) => (
                 <span
-                    className="block truncate text-caption font-medium text-ink-muted"
+                    className="block truncate text-caption text-ink-muted"
                     title={user.email}
                 >
                     {user.email || "—"}
@@ -104,12 +132,12 @@ const AdminUsersPage = () => {
         {
             key: "role",
             title: t("admin.users.role"),
-            width: "10%",
+            width: "8%",
             render: (user) => (
                 <span
                     className={`inline-flex rounded-full px-2 py-0.5 text-micro font-medium ${
                         user.role === "ADMIN"
-                            ? "bg-surface-muted text-ink"
+                            ? "bg-brand-soft text-brand-fg"
                             : "bg-surface-muted text-ink-muted"
                     }`}
                 >
@@ -122,7 +150,7 @@ const AdminUsersPage = () => {
         {
             key: "status",
             title: t("admin.users.status"),
-            width: "10%",
+            width: "8%",
             render: (user) => {
                 const banned = user.status === 0;
                 return (
@@ -141,11 +169,61 @@ const AdminUsersPage = () => {
             },
         },
         {
+            key: "tier",
+            title: t("admin.ops.tier"),
+            width: "10%",
+            render: (user) => (
+                <div className="min-w-0">
+                    <div className="truncate text-caption font-medium text-ink">
+                        {user.tier || "—"}
+                    </div>
+                    <div className="truncate text-micro text-ink-faint">
+                        {formatWhen(user.tierExpiresAt)}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: "balance",
+            title: t("admin.ops.balance"),
+            width: "13%",
+            render: (user) => (
+                <div className="min-w-0 tabular-nums">
+                    <div className="truncate text-caption font-semibold text-ink">
+                        {formatPoints(user.balanceMilli)}
+                    </div>
+                    <div className="truncate text-micro text-ink-muted">
+                        {t("admin.ops.subscriptionPoints")}:{" "}
+                        {formatPoints(user.subscriptionMilli)}
+                    </div>
+                    <div className="truncate text-micro text-ink-faint">
+                        {t("admin.ops.permanentPoints")}:{" "}
+                        {formatPoints(user.permanentMilli)}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: "usage",
+            title: t("admin.ops.usage30Days"),
+            width: "11%",
+            render: (user) => (
+                <div className="min-w-0 tabular-nums">
+                    <div className="truncate text-caption text-ink">
+                        {formatPoints(user.consumedMilli)}
+                    </div>
+                    <div className="truncate text-micro text-ink-faint">
+                        {formatWhen(user.lastBilledAt)}
+                    </div>
+                </div>
+            ),
+        },
+        {
             key: "createdAt",
             title: t("admin.users.createdAt"),
-            width: "22%",
+            width: "11%",
             render: (user) => (
-                <span className="block truncate text-caption font-medium text-ink-muted">
+                <span className="block truncate text-caption text-ink-muted tabular-nums">
                     {formatWhen(user.createdAt)}
                 </span>
             ),
@@ -153,8 +231,9 @@ const AdminUsersPage = () => {
         {
             key: "actions",
             title: t("admin.users.actions"),
-            width: "14%",
-
+            width: "7%",
+            align: "right",
+            sticky: "right",
             render: (user) => {
                 if (user.role === "ADMIN") {
                     return (
@@ -165,6 +244,10 @@ const AdminUsersPage = () => {
                 }
                 const banned = user.status === 0;
                 const items = [
+                    { key: "details", label: t("admin.ops.userDetail"), onClick: () => navigate(`/admin/users/${user.id}`) },
+                    { key: "grant", label: t("admin.ops.grantPoints"), onClick: () => navigate(`/admin/users/${user.id}?action=grant`) },
+                    { key: "deduct", label: t("admin.ops.deductPoints"), danger: true, onClick: () => navigate(`/admin/users/${user.id}?action=deduct`) },
+                    { key: "ledger", label: t("admin.ops.usage"), onClick: () => navigate(`/admin/usage?userId=${user.id}`) },
                     {
                         key: banned ? "unban" : "ban",
                         label: banned
@@ -186,21 +269,14 @@ const AdminUsersPage = () => {
     ];
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden p-4 sm:p-6">
-            <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="flex items-center gap-2 text-title font-semibold text-ink">
-                        <Users
-                            className="h-4 w-4 text-ink"
-                            aria-hidden="true"
-                        />
-                        {t("admin.users.title")}
-                    </h1>
-                    <p className="mt-1 text-caption text-ink-muted">
-                        {t("admin.users.subtitle")}
-                    </p>
-                </div>
-                <div className="relative w-full sm:w-auto">
+        <div className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden">
+            <OperationsHeader
+                title={t("admin.users.title")}
+                description={t("admin.users.subtitle")}
+                reload={loadUsers}
+                loading={loading}
+            >
+                <div className="relative w-full sm:w-64">
                     <Search
                         className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint"
                         aria-hidden="true"
@@ -212,12 +288,15 @@ const AdminUsersPage = () => {
                             setPage(1);
                         }}
                         placeholder={t("admin.users.keywordPlaceholder")}
-                        className={twMerge(formInputSmCls, "w-full rounded-control pl-8 sm:w-64")}
+                        className={twMerge(
+                            formInputSmCls,
+                            "w-full rounded-control pl-8",
+                        )}
                     />
                 </div>
-            </div>
+            </OperationsHeader>
 
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6">
                 <DataTable
                     columns={columns}
                     rows={users}
@@ -225,7 +304,7 @@ const AdminUsersPage = () => {
                     emptyTitle={t("admin.users.empty")}
                     emptyHint={t("admin.users.emptyHint")}
                     emptyIcon={Users}
-                    minWidth="920px"
+                    minWidth="1080px"
                     page={page}
                     pageSize={pageSize}
                     total={total}

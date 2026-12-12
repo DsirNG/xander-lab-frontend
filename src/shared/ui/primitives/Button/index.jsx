@@ -37,19 +37,19 @@ const SQUARE_CLASSES = {
 };
 
 const VARIANT_CLASSES = {
-    primary: "bg-accent text-canvas hover:bg-accent-700",
-    ink: "bg-ink text-canvas hover:bg-ink-secondary",
+    primary: "bg-accent text-brand-contrast shadow-subtle hover:bg-accent-700",
+    ink: "bg-ink text-canvas shadow-subtle hover:bg-ink-secondary",
     outline:
-        "border border-border bg-canvas text-ink-secondary hover:border-border-strong hover:bg-surface hover:text-ink",
-    ghost: "text-ink-muted hover:bg-surface-muted hover:text-ink",
-    danger: "bg-danger text-white shadow-sm hover:bg-danger-fg",
+        "border border-border bg-surface-elevated text-ink-secondary shadow-subtle hover:border-border-strong hover:bg-surface-hover hover:text-ink",
+    ghost: "text-ink-muted hover:bg-surface-hover hover:text-ink",
+    danger: "bg-danger text-white shadow-subtle hover:bg-danger-fg",
     dangerOutline:
-        "border border-danger/40 bg-canvas text-danger hover:bg-danger-soft",
-    link: "text-accent hover:underline underline-offset-4",
+        "border border-danger/30 bg-surface-elevated text-danger hover:border-danger/55 hover:bg-danger-soft",
+    link: "text-accent hover:text-brand hover:underline underline-offset-4",
 };
 
 const BASE =
-    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none focus:outline-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
+    "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 motion-reduce:transition-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50";
 
 const Button = forwardRef(
     (

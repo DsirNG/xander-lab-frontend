@@ -1,5 +1,5 @@
 const DEEP_THINKING_STORAGE_KEY = "agent.deepThinking";
-const IMAGE_TOOL = "image_generate";
+const ACTIVE_IMAGE_TOOLS = new Set(["image_generate", "image_edit"]);
 
 export const readDeepThinkingPreference = () => {
     try {
@@ -117,26 +117,35 @@ export const getActiveImageGeneration = (steps = []) => {
     let message = "";
     let progress;
     let previewed = false;
+    let requestedCount = 1;
+    let currentIndex = 1;
+    let completedCount = 0;
 
     steps.forEach((step) => {
         if (step.type === "error") { active = false; return; }
         if (step.type === "image_preview") { previewed = true; active = false; return; }
-        if (step.type !== "tool" || step.tool !== IMAGE_TOOL) return;
+        if (step.type !== "tool" || !ACTIVE_IMAGE_TOOLS.has(step.tool)) return;
         if (step.phase === "start") {
             active = true;
             previewed = false;
             message = "";
             progress = undefined;
+            requestedCount = step.requestedCount || 1;
+            currentIndex = 1;
+            completedCount = 0;
         } else if (step.phase === "progress") {
             active = !previewed;
             message = step.message || message;
+            requestedCount = step.requestedCount || requestedCount;
+            currentIndex = step.currentIndex || currentIndex;
+            completedCount = step.completedCount ?? completedCount;
             if (Number.isFinite(step.progress)) progress = Math.max(progress ?? 0, Math.min(100, Math.max(0, step.progress)));
         } else if (step.phase === "end" || step.phase === "error") {
             active = false;
         }
     });
 
-    return active ? { message, ...(progress === undefined ? {} : { progress }) } : null;
+    return active ? { message, requestedCount, currentIndex, completedCount, ...(progress === undefined ? {} : { progress }) } : null;
 };
 
 export const abortableDelay = (delay, signal) =>

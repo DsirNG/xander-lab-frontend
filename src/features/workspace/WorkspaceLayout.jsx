@@ -2,7 +2,6 @@ import {
     Suspense,
     useCallback,
     useEffect,
-    useLayoutEffect,
     useMemo,
     useState,
 } from "react";
@@ -13,28 +12,35 @@ import {
     useParams,
     useSearchParams,
 } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ProtectedRoute, useAuthSession } from "@features/auth";
 import { useToast } from "@shared/hooks/useToast";
-import { agentPluginService, useAgentConversation } from "@features/agent";
-import { BlogManagePage, BlogPlansPage, BlogPlanDetailPage, BlogPublishPage } from "@features/blog";
+import {
+    agentPluginService,
+    getCachedAgentConfig,
+    getPluginName,
+    getPluginText,
+    prefetchAgentConfig,
+    useAgentConversation,
+    AgentImagesPage,
+} from "@features/agent";
+import {
+    BlogManagePage,
+    BlogPlansPage,
+    BlogPlanDetailPage,
+    BlogPublishPage,
+} from "@features/blog";
+import { WorkspaceAuthenticatorPage } from "@features/authenticator";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import ProfileModal from "./components/ProfileModal";
 import WorkspaceShell from "./components/WorkspaceShell";
 import WorkspaceSidebar from "./components/WorkspaceSidebar";
-import { AgentImagesPage } from "@features/agent";
 import WorkspacePluginsPage from "./pages/WorkspacePluginsPage";
-
-const THEME_STORAGE_KEY = "dinqor.workspace.theme";
-const readThemePreference = () => {
-    try {
-        const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-        return ["light", "dark", "system"].includes(stored) ? stored : "system";
-    } catch {
-        return "system";
-    }
-};
+import { useWorkspaceTheme } from "./hooks/useWorkspaceTheme";
 
 const WorkspaceLayoutInner = () => {
+    const { t } = useTranslation();
     const { userInfo } = useAuthSession();
     const navigate = useNavigate();
     const location = useLocation();
@@ -45,6 +51,7 @@ const WorkspaceLayoutInner = () => {
     const activeView = [
         "images",
         "plugins",
+        "authenticator",
         "writing",
         "documents",
         "memory",
@@ -55,43 +62,36 @@ const WorkspaceLayoutInner = () => {
         ? requestedView
         : null;
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const [themeMode, setThemeMode] = useState(readThemePreference);
-    const [systemPrefersDark, setSystemPrefersDark] = useState(
-        () =>
-            window.matchMedia?.("(prefers-color-scheme: dark)").matches ??
-            false,
-    );
+    const [settingsTab, setSettingsTab] = useState("account");
+    const {
+        themeMode,
+        resolvedTheme,
+        accentColor,
+        handleThemeModeChange,
+        handleAccentColorChange,
+    } = useWorkspaceTheme();
+    const [catalogPlugins, setCatalogPlugins] = useState([]);
     const [skills, setSkills] = useState([]);
     const [mcpServers, setMcpServers] = useState([]);
-    const agent = useAgentConversation({ conversationId });
-    const resolvedTheme =
-        themeMode === "system"
-            ? systemPrefersDark
-                ? "dark"
-                : "light"
-            : themeMode;
-
-    useEffect(() => {
-        try {
-            window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
-        } catch {
-            // Keep the current selection for this session if storage is unavailable.
-        }
-    }, [themeMode]);
-
-    useEffect(() => {
-        const media = window.matchMedia?.("(prefers-color-scheme: dark)");
-        if (!media) return undefined;
-        const updateSystemTheme = () => setSystemPrefersDark(media.matches);
-        updateSystemTheme();
-        media.addEventListener?.("change", updateSystemTheme);
-        return () => media.removeEventListener?.("change", updateSystemTheme);
-    }, []);
-
-    useLayoutEffect(() => {
-        document.documentElement.dataset.theme = resolvedTheme;
-        document.documentElement.style.colorScheme = resolvedTheme;
-    }, [resolvedTheme]);
+    const initialAgentConfig = getCachedAgentConfig();
+    const [chatEnabled, setChatEnabled] = useState(() =>
+        initialAgentConfig
+            ? Boolean(
+                  initialAgentConfig.webChatEnabled ??
+                      initialAgentConfig.chatEnabled,
+              )
+            : false,
+    );
+    const [chatConfigLoading, setChatConfigLoading] = useState(
+        () => initialAgentConfig === null,
+    );
+    const isChatOnlyView =
+        activeView === null ||
+        ["writing", "documents", "memory"].includes(activeView);
+    const agent = useAgentConversation({
+        conversationId,
+        enabled: chatEnabled,
+    });
 
     const hasMcpOAuthRequest = useMemo(
         () =>
@@ -106,12 +106,68 @@ const WorkspaceLayoutInner = () => {
     }, [hasMcpOAuthRequest]);
 
     useEffect(() => {
+        if (activeView === "authenticator") {
+            setSettingsTab("authenticator");
+            setSettingsOpen(true);
+            setSearchParams(
+                (current) => {
+                    const next = new URLSearchParams(current);
+                    next.delete("view");
+                    return next;
+                },
+                { replace: true },
+            );
+        }
+    }, [activeView, setSearchParams]);
+
+    useEffect(() => {
+        let active = true;
+        prefetchAgentConfig()
+            .then((config) => {
+                if (!active) return;
+                setChatEnabled(
+                    Boolean(config?.webChatEnabled ?? config?.chatEnabled),
+                );
+            })
+            .catch(() => {
+                if (!active) return;
+                setChatEnabled(false);
+            })
+            .finally(() => {
+                if (active) setChatConfigLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!chatConfigLoading && !chatEnabled && isChatOnlyView) {
+            navigate("/app?view=articles", { replace: true });
+        }
+    }, [chatConfigLoading, chatEnabled, isChatOnlyView, navigate]);
+
+    useEffect(() => {
+        if (
+            activeView === "plugins" ||
+            (isChatOnlyView && (chatConfigLoading || !chatEnabled))
+        ) {
+            return undefined;
+        }
         let active = true;
         Promise.allSettled([
+            agentPluginService.listCatalog(),
             agentPluginService.listSkills(),
             agentPluginService.listMcpServers(),
-        ]).then(([skillsResult, serversResult]) => {
+        ]).then(([catalogResult, skillsResult, serversResult]) => {
             if (!active) return;
+            if (catalogResult.status === "fulfilled") {
+                setCatalogPlugins(
+                    Array.isArray(catalogResult.value)
+                        ? catalogResult.value
+                        : [],
+                );
+            }
             if (skillsResult.status === "fulfilled") {
                 setSkills(
                     Array.isArray(skillsResult.value) ? skillsResult.value : [],
@@ -128,10 +184,21 @@ const WorkspaceLayoutInner = () => {
         return () => {
             active = false;
         };
-    }, []);
+    }, [activeView, chatConfigLoading, chatEnabled, isChatOnlyView]);
 
     const plugins = useMemo(
         () => [
+            ...catalogPlugins
+                .filter((item) => item.installed)
+                .map((item) => ({
+                    id: `catalog:${item.key}`,
+                    key: item.key,
+                    pluginKey: item.key,
+                    name: getPluginName(t, item),
+                    description: getPluginText(t, item.key, "description") || "",
+                    type: "catalog",
+                    enabled: true,
+                })),
             ...skills.map((skill) => ({
                 id: `skill:${skill.skillKey || skill.id}`,
                 key: skill.skillKey || skill.id,
@@ -158,7 +225,7 @@ const WorkspaceLayoutInner = () => {
                     enabled: true,
                 })),
         ],
-        [mcpServers, skills],
+        [catalogPlugins, mcpServers, skills, t],
     );
 
     const handleNewConversation = useCallback(() => {
@@ -196,6 +263,43 @@ const WorkspaceLayoutInner = () => {
         [agent, toast],
     );
 
+    const contentFallbackVariant =
+        activeView === "publish"
+            ? "editor"
+            : activeView === "plans" && searchParams.get("planId")
+              ? "detail"
+              : "table";
+
+    const secondaryView = ["articles", "plans", "publish"].includes(
+        activeView,
+    ) ? (
+        <Suspense fallback={<PageSkeleton variant={contentFallbackVariant} />}>
+            {activeView === "articles" ? (
+                <BlogManagePage />
+            ) : activeView === "publish" ? (
+                <BlogPublishPage />
+            ) : searchParams.get("planId") ? (
+                <BlogPlanDetailPage key={searchParams.get("planId")} />
+            ) : (
+                <BlogPlansPage />
+            )}
+        </Suspense>
+    ) : activeView === "images" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <AgentImagesPage />
+        </Suspense>
+    ) : activeView === "authenticator" ? (
+        <Suspense fallback={<PageSkeleton variant="cards" />}>
+            <WorkspaceAuthenticatorPage />
+        </Suspense>
+    ) : activeView === "plugins" ? (
+        <WorkspacePluginsPage />
+    ) : null;
+
+    if (isChatOnlyView && (chatConfigLoading || !chatEnabled)) {
+        return <LoadingSpinner fullScreen />;
+    }
+
     return (
         <>
             <WorkspaceShell
@@ -212,46 +316,49 @@ const WorkspaceLayoutInner = () => {
                         onNewConversation={handleNewConversation}
                         onSelectConversation={handleSelectConversation}
                         onTogglePin={handleTogglePin}
+                        onRenameConversation={agent.renameConversation}
                         onLoadSessions={agent.loadSessions}
                         onLoadMoreSessions={agent.loadMoreSessions}
-                        onOpenSettings={() => setSettingsOpen(true)}
+                        onOpenSettings={(tab = "account") => {
+                            setSettingsTab(tab);
+                            setSettingsOpen(true);
+                        }}
                         activeView={
                             activeView === "publish" ? "articles" : activeView
                         }
                         onSelectView={handleSelectView}
+                        chatEnabled={chatEnabled}
                     />
                 }
             >
-                {["articles", "plans", "publish"].includes(activeView) ? (
-                    <Suspense fallback={<LoadingSpinner fullScreen />}>
-                        {activeView === "articles" ? (
-                            <BlogManagePage />
-                        ) : activeView === "publish" ? (
-                            <BlogPublishPage />
-                        ) : searchParams.get("planId") ? (
-                            <BlogPlanDetailPage
-                                key={searchParams.get("planId")}
-                            />
-                        ) : (
-                            <BlogPlansPage />
-                        )}
-                    </Suspense>
-                ) : activeView === "images" ? (
-                    <Suspense fallback={<LoadingSpinner fullScreen />}><AgentImagesPage /></Suspense>
-                ) : activeView === "plugins" ? (
-                    <WorkspacePluginsPage />
-                ) : (
-                    <Outlet context={{ ...agent, plugins }} />
-                )}
+                {chatEnabled ? (
+                    <div
+                        className={
+                            isChatOnlyView
+                                ? "flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+                                : "hidden"
+                        }
+                        aria-hidden={!isChatOnlyView}
+                    >
+                        <Outlet context={{ ...agent, plugins }} />
+                    </div>
+                ) : null}
+                {secondaryView ? (
+                    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+                        {secondaryView}
+                    </div>
+                ) : null}
             </WorkspaceShell>
 
             <ProfileModal
                 open={settingsOpen}
                 onClose={() => setSettingsOpen(false)}
-                initialTab={hasMcpOAuthRequest ? "mcp" : "account"}
+                initialTab={hasMcpOAuthRequest ? "mcp" : settingsTab}
                 themeMode={themeMode}
                 resolvedTheme={resolvedTheme}
-                onThemeModeChange={setThemeMode}
+                onThemeModeChange={handleThemeModeChange}
+                accentColor={accentColor}
+                onAccentColorChange={handleAccentColorChange}
             />
         </>
     );

@@ -31,7 +31,7 @@ const ConfirmModal = ({
             }}
             title={title}
             width="max-w-sm"
-            height={320}
+            height={280}
             closeOnOutsideClick={closeOnOutsideClick && !confirming}
             hideCloseButton={confirming}
             footer={
@@ -40,7 +40,8 @@ const ConfirmModal = ({
                         onClick={onClose}
                         disabled={confirming}
                         variant="ghost"
-                        size="lg"
+                        size="md"
+                        className="rounded-full"
                     >
                         {resolvedCancel}
                     </Button>
@@ -48,7 +49,8 @@ const ConfirmModal = ({
                         onClick={onConfirm}
                         loading={confirming}
                         variant={danger ? "danger" : "ink"}
-                        size="lg"
+                        size="md"
+                        className="rounded-full px-5"
                     >
                         {resolvedConfirm}
                     </Button>
@@ -56,7 +58,7 @@ const ConfirmModal = ({
             }
         >
             {children || (
-                <div className="text-body font-medium leading-relaxed text-ink-muted">
+                <div className="text-body leading-relaxed text-ink-muted">
                     {message}
                 </div>
             )}

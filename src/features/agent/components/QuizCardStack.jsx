@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, Send } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -32,7 +32,7 @@ const normalizeQuiz = (payload) => {
     };
 };
 
-export const QuizCardStack = ({ payload, onSubmit }) => {
+export const QuizCardStack = ({ payload, onSubmit, disabled = false, answered = false, submission }) => {
     const { t } = useTranslation();
     const quiz = useMemo(() => normalizeQuiz(payload), [payload]);
     const [current, setCurrent] = useState(0);
@@ -40,6 +40,8 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
     const [submitted, setSubmitted] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [submitFailed, setSubmitFailed] = useState(false);
+    const submitLock = useRef(false);
+    const frozen = disabled || answered || submitted || submitting;
 
     if (!quiz.questions.length) return null;
 
@@ -47,12 +49,20 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
     const question =
         quiz.questions[Math.min(current, quiz.questions.length - 1)];
     if (!question) return null;
-    const answer = answers[question.id];
-    const answeredCount = Object.keys(answers).length;
+    const restoredAnswers = submission?.answers?.reduce((result, item) => {
+        result[item.question_id] = item.answer;
+        return result;
+    }, {}) || {};
+    const displayedAnswers = submission ? restoredAnswers : answers;
+    const answer = displayedAnswers[question.id];
+    const answeredCount = quiz.questions.filter(item => {
+        const value = displayedAnswers[item.id];
+        return Array.isArray(value) ? value.length > 0 : value != null && String(value).trim() !== "";
+    }).length;
     const isLast = current === quiz.questions.length - 1;
 
     const updateAnswer = (value) => {
-        if (submitted) return;
+        if (frozen) return;
         setAnswers((existing) => ({ ...existing, [question.id]: value }));
     };
 
@@ -66,7 +76,8 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
     };
 
     const submit = async () => {
-        if (submitted || submitting) return;
+        if (frozen || submitLock.current || !onSubmit) return;
+        submitLock.current = true;
         setSubmitting(true);
         setSubmitFailed(false);
         try {
@@ -88,6 +99,7 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
         } catch {
             setSubmitFailed(true);
         } finally {
+            submitLock.current = false;
             setSubmitting(false);
         }
     };
@@ -118,7 +130,7 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
             </div>
 
             <div className="relative min-h-[22rem] overflow-hidden rounded-2xl border border-border bg-canvas p-4 sm:p-6">
-                <div className="pointer-events-none absolute inset-x-5 top-0 h-1 rounded-b-full bg-accent/70" />
+                <div className="pointer-events-none absolute inset-x-5 top-0 h-1 overflow-hidden rounded-b-full bg-surface-muted"><div className="h-full bg-accent/70" style={{ width: `${answeredCount / quiz.questions.length * 100}%` }} /></div>
                 <div className="flex items-start gap-3">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-caption font-semibold text-accent-fg">
                         {String(current + 1).padStart(2, "0")}
@@ -138,7 +150,7 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
                                 <button
                                     key={`${question.id}-${option.value}`}
                                     type="button"
-                                    disabled={submitted}
+                                    disabled={frozen}
                                     onClick={() =>
                                         question.type === "multiple"
                                             ? toggleMultiple(option.value)
@@ -165,14 +177,14 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
                 ) : (
                     <textarea
                         value={answer || ""}
-                        disabled={submitted}
+                        disabled={frozen}
                         onChange={(event) => updateAnswer(event.target.value)}
                         placeholder={t("blog.agentChat.quizAnswerPlaceholder")}
                         className="mt-7 min-h-28 w-full resize-y rounded-xl border border-border bg-canvas p-3 text-body text-ink outline-none"
                     />
                 )}
 
-                {submitted ? (
+                {submitted || answered ? (
                     <div className="mt-6 flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2 text-caption font-semibold text-success-fg">
                         <Check className="h-4 w-4" />
                         {t("blog.agentChat.quizSubmitted")}
@@ -203,7 +215,7 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
                     <button
                         type="button"
                         onClick={submit}
-                        disabled={submitted || submitting}
+                        disabled={frozen}
                         className="inline-flex h-10 items-center gap-2 rounded-xl bg-ink px-4 text-body font-semibold text-white hover:bg-ink-secondary disabled:opacity-50"
                     >
                         <Send className="h-4 w-4" />{" "}
@@ -224,7 +236,7 @@ export const QuizCardStack = ({ payload, onSubmit }) => {
                     </button>
                 )}
             </div>
-            {answeredCount < quiz.questions.length && !submitted ? (
+            {answeredCount < quiz.questions.length && !submitted && !answered ? (
                 <div className="mt-2 flex items-center justify-end gap-1 text-micro text-ink-muted">
                     <CircleAlert className="h-3.5 w-3.5" />{" "}
                     {t("blog.agentChat.quizUnanswered", {

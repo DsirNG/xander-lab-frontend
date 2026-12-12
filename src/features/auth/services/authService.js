@@ -21,7 +21,26 @@ const persistTokenResponse = (res) => {
     return res;
 };
 
+const smsRequestConfig = { _sensitive: true, _silent: true, _retry: 0, _skipRetry: true, _skipAuthRecovery: true, dedupe: false };
+
 export const authService = {
+    smsConfig: (config) => get(`${BASE}/sms/config`, undefined, { ...smsRequestConfig, ...config }),
+    smsSend: (data, config) => post(`${BASE}/sms/send`, data, { ...smsRequestConfig, ...config }),
+    smsLogin: async (data, config) => {
+        const response = await post(`${BASE}/sms/login`, data, { ...smsRequestConfig, ...config });
+        if (config?.signal?.aborted) return null;
+        return persistTokenResponse(response);
+    },
+    phoneBind: async (data, config) => {
+        const response = await post(`${BASE}/phone/bind`, data, { ...smsRequestConfig, ...config });
+        if (config?.signal?.aborted) return null;
+        return persistTokenResponse(response);
+    },
+    phoneConfirmLink: async (data, config) => {
+        const response = await post(`${BASE}/phone/confirm-link`, data, { ...smsRequestConfig, ...config });
+        if (config?.signal?.aborted) return null;
+        return persistTokenResponse(response);
+    },
     qrCreate: () => post(`${BASE}/qr/create`, undefined, { _silent: true, _sensitive: true }),
     qrStatus: (ticket) =>
         get(`${BASE}/qr/status`, { ticket }, { _silent: true, _sensitive: true, dedupe: false }),

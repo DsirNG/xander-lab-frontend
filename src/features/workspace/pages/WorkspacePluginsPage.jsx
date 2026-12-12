@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Blocks,
+    Brain,
     Check,
     CircleCheck,
     CircleX,
-    Loader2,
     Pencil,
     PlugZap,
     Plus,
@@ -15,9 +15,24 @@ import {
     Wifi,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
-import { agentPluginService } from "@features/agent";
-import Modal from "@shared/ui/overlays/Modal";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { isRequestCancelled } from "@api";
+import { useToast } from "@shared/hooks/useToast";
+import {
+    agentPluginService,
+    PluginDetail,
+    PluginGallery,
+    getPluginName,
+    isPluginOAuthCallback,
+    usePluginOAuthCallback,
+} from "@features/agent";
+import Button from "@shared/ui/primitives/Button";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
+import Drawer from "@shared/ui/overlays/Drawer";
+import ConfirmModal from "@shared/ui/overlays/ConfirmModal";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
+import FormField from "@shared/ui/forms/FormField";
+import { formInputCls, formInputSmCls } from "@shared/ui/forms/formStyles";
 
 const emptyForm = {
     serverKey: "",
@@ -27,17 +42,43 @@ const emptyForm = {
     enabled: true,
 };
 
-const getPluginRows = (skills, servers) => [
+const emptySkillForm = {
+    skillKey: "",
+    name: "",
+    description: "",
+    instructions: "",
+    toolNames: [],
+};
+
+const emptyMemoryForm = {
+    memoryKey: "",
+    kind: "PREFERENCE",
+    content: "",
+    tags: "",
+};
+
+const MEMORY_KIND_I18N = {
+    PROFILE: "workspace.pluginsPage.kindProfile",
+    PREFERENCE: "workspace.pluginsPage.kindPreference",
+    LESSON: "workspace.pluginsPage.kindLesson",
+    FACT: "workspace.pluginsPage.kindFact",
+    PROJECT: "workspace.pluginsPage.kindProject",
+};
+
+const getPluginRows = (skills, servers, memories) => [
     ...skills.map((skill) => ({
-        id: `skill:${skill.id ?? skill.skillKey}`,
+        id: `skill:${skill.id > 0 ? skill.id : skill.skillKey}`,
+        rawId: skill.id,
         name: skill.name || skill.skillKey,
         key: skill.skillKey,
         description: skill.description || "",
+        source: skill.source,
         type: "skill",
         icon: Blocks,
     })),
     ...servers.map((server) => ({
         id: `mcp:${server.id ?? server.serverKey}`,
+        rawId: server.id,
         name: server.displayName || server.serverKey,
         key: server.serverKey,
         description: server.lastError || `${server.tools?.length || 0} tools`,
@@ -45,55 +86,150 @@ const getPluginRows = (skills, servers) => [
         status: server.lastStatus,
         icon: Server,
     })),
+    ...memories.map((memory) => ({
+        id: `memory:${memory.memoryKey}`,
+        rawId: memory.id,
+        name: memory.memoryKey,
+        key: memory.memoryKey,
+        kind: memory.kind || "FACT",
+        tags: memory.tags || "",
+        description: memory.content || "",
+        type: "memory",
+        icon: Brain,
+    })),
 ];
+
+let pluginsPageCache = null;
+
+const getInitialPluginsCache = () =>
+    import.meta.env.MODE === "test" ? null : pluginsPageCache;
 
 const WorkspacePluginsPage = () => {
     const { t } = useTranslation();
+    const toast = useToast();
+    const toastRef = useRef(toast);
+    toastRef.current = toast;
     const [searchParams, setSearchParams] = useSearchParams();
-    const [skills, setSkills] = useState([]);
-    const [servers, setServers] = useState([]);
+    const navigate = useNavigate();
+    const initialCache = getInitialPluginsCache();
+    const [catalog, setCatalog] = useState(() => initialCache?.catalog || []);
+    const [selectedKey, setSelectedKey] = useState(null);
+    const [skills, setSkills] = useState(() => initialCache?.skills || []);
+    const [servers, setServers] = useState(() => initialCache?.servers || []);
+    const [memories, setMemories] = useState(
+        () => initialCache?.memories || [],
+    );
     const [query, setQuery] = useState("");
-    const [activeTab, setActiveTab] = useState("all");
-    const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState("catalog");
+    const [loading, setLoading] = useState(() => !initialCache);
+    const [refreshing, setRefreshing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [formOpen, setFormOpen] = useState(false);
     const [form, setForm] = useState(emptyForm);
     const [editingServer, setEditingServer] = useState(null);
-    const [error, setError] = useState("");
+    const [skillFormOpen, setSkillFormOpen] = useState(false);
+    const [skillForm, setSkillForm] = useState(emptySkillForm);
+    const [toolOptions, setToolOptions] = useState([]);
+    const [memoryFormOpen, setMemoryFormOpen] = useState(false);
+    const [memoryForm, setMemoryForm] = useState(emptyMemoryForm);
+    const [editingMemory, setEditingMemory] = useState(null);
+    const [pendingRemove, setPendingRemove] = useState(null);
+    const [removing, setRemoving] = useState(false);
     const [testingId, setTestingId] = useState(null);
     const loadRequestRef = useRef(0);
 
     const loadPlugins = useCallback(async () => {
         const requestId = ++loadRequestRef.current;
-        setLoading(true);
-        setError("");
-        const [skillsResult, serversResult] = await Promise.allSettled([
-            agentPluginService.listSkills(),
-            agentPluginService.listMcpServers(),
-        ]);
+        const hasWarmCache = Boolean(getInitialPluginsCache());
+        if (!hasWarmCache) setLoading(true);
+        setRefreshing(true);
+
+        const nextSnapshot = {
+            catalog: getInitialPluginsCache()?.catalog || [],
+            skills: getInitialPluginsCache()?.skills || [],
+            servers: getInitialPluginsCache()?.servers || [],
+            memories: getInitialPluginsCache()?.memories || [],
+        };
+
+        const commitCache = () => {
+            if (import.meta.env.MODE !== "test") {
+                pluginsPageCache = { ...nextSnapshot };
+            }
+        };
+
+        const catalogPromise = agentPluginService.listCatalog().then((value) => {
+            if (requestId !== loadRequestRef.current) return value;
+            const list = Array.isArray(value) ? value : [];
+            nextSnapshot.catalog = list;
+            setCatalog(list);
+            setLoading(false);
+            commitCache();
+            return value;
+        });
+        const skillsPromise = agentPluginService.listSkills().then((value) => {
+            if (requestId !== loadRequestRef.current) return value;
+            const list = Array.isArray(value) ? value : [];
+            nextSnapshot.skills = list;
+            setSkills(list);
+            commitCache();
+            return value;
+        });
+        const serversPromise = agentPluginService
+            .listMcpServers()
+            .then((value) => {
+                if (requestId !== loadRequestRef.current) return value;
+                const list = Array.isArray(value) ? value : [];
+                nextSnapshot.servers = list;
+                setServers(list);
+                commitCache();
+                return value;
+            });
+        const memoriesPromise = agentPluginService
+            .listMemories()
+            .then((value) => {
+                if (requestId !== loadRequestRef.current) return value;
+                const list = Array.isArray(value) ? value : [];
+                nextSnapshot.memories = list;
+                setMemories(list);
+                commitCache();
+                return value;
+            });
+
+        const [skillsResult, serversResult, memoriesResult, catalogResult] =
+            await Promise.allSettled([
+                skillsPromise,
+                serversPromise,
+                memoriesPromise,
+                catalogPromise,
+            ]);
         if (requestId !== loadRequestRef.current) return;
-        if (skillsResult.status === "fulfilled") {
-            setSkills(
-                Array.isArray(skillsResult.value) ? skillsResult.value : [],
-            );
-        }
-        if (serversResult.status === "fulfilled") {
-            setServers(
-                Array.isArray(serversResult.value) ? serversResult.value : [],
-            );
-        }
+        const failureMessage = (result, fallbackKey) => {
+            if (
+                result.status !== "rejected" ||
+                isRequestCancelled(result.reason)
+            ) {
+                return null;
+            }
+            return result.reason?.message || t(fallbackKey);
+        };
         const failures = [
-            skillsResult.status === "rejected"
-                ? skillsResult.reason?.message ||
-                  t("workspace.pluginsPage.skillsLoadFailed", "技能加载失败")
-                : null,
-            serversResult.status === "rejected"
-                ? serversResult.reason?.message ||
-                  t("workspace.pluginsPage.serversLoadFailed", "MCP 服务加载失败")
-                : null,
+            failureMessage(skillsResult, "workspace.pluginsPage.skillsLoadFailed"),
+            failureMessage(
+                serversResult,
+                "workspace.pluginsPage.serversLoadFailed",
+            ),
+            failureMessage(
+                memoriesResult,
+                "workspace.pluginsPage.memoriesLoadFailed",
+            ),
+            failureMessage(
+                catalogResult,
+                "workspace.pluginsPage.catalog.loadFailed",
+            ),
         ].filter(Boolean);
-        if (failures.length) setError(failures.join("；"));
+        if (failures.length) toastRef.current.error(failures.join("；"));
         setLoading(false);
+        setRefreshing(false);
     }, [t]);
 
     useEffect(() => {
@@ -107,7 +243,6 @@ const WorkspacePluginsPage = () => {
         async (server) => {
             if (!server?.id || testingId) return;
             setTestingId(server.id);
-            setError("");
             try {
                 const updated = await agentPluginService.probeMcpServer(
                     server.id,
@@ -129,36 +264,26 @@ const WorkspacePluginsPage = () => {
                                 authorization.authorizationUrl,
                             );
                         } else {
-                            setError(
-                                t(
-                                    "workspace.pluginsPage.oauthUnavailable",
-                                    "当前 API 未提供 MCP OAuth 授权接口，请使用静态请求头或部署 OAuth 接口。",
-                                ),
+                            toastRef.current.error(
+                                t("workspace.pluginsPage.oauthUnavailable"),
                             );
                         }
                     } catch (oauthStartError) {
-                        setError(
+                        toastRef.current.error(
                             oauthStartError.status === 404
-                                ? t(
-                                      "workspace.pluginsPage.oauthUnavailable",
-                                      "当前 API 未提供 MCP OAuth 授权接口，请使用静态请求头或部署 OAuth 接口。",
-                                  )
+                                ? t("workspace.pluginsPage.oauthUnavailable")
                                 : oauthStartError.message ||
-                                      t(
-                                          "workspace.pluginsPage.oauthFailed",
-                                          "MCP OAuth 授权失败，请重试",
-                                      ),
+                                      t("workspace.pluginsPage.oauthFailed"),
                         );
                     }
                 }
             } catch (probeError) {
-                setError(
-                    probeError.message ||
-                        t(
-                            "workspace.pluginsPage.testFailed",
-                            "MCP 连接测试失败，请重试",
-                        ),
-                );
+                if (!isRequestCancelled(probeError)) {
+                    toastRef.current.error(
+                        probeError.message ||
+                            t("workspace.pluginsPage.testFailed"),
+                    );
+                }
             } finally {
                 setTestingId(null);
             }
@@ -167,6 +292,7 @@ const WorkspacePluginsPage = () => {
     );
 
     useEffect(() => {
+        if (isPluginOAuthCallback(searchParams)) return undefined;
         const state = searchParams.get("state");
         const code = searchParams.get("code");
         if (!state || !code) return undefined;
@@ -196,45 +322,94 @@ const WorkspacePluginsPage = () => {
                 clearOAuthParams();
                 if (server?.enabled !== false) await probeServer(server);
             })
-            .catch(
-                (oauthError) => {
-                    if (!active) return;
-                    clearOAuthParams();
-                    setError(
+            .catch((oauthError) => {
+                if (!active) return;
+                clearOAuthParams();
+                if (!isRequestCancelled(oauthError)) {
+                    toastRef.current.error(
                         oauthError.status === 404
-                            ? t(
-                                  "workspace.pluginsPage.oauthUnavailable",
-                                  "当前 API 未提供 MCP OAuth 授权接口，请使用静态请求头或部署 OAuth 接口。",
-                              )
+                            ? t("workspace.pluginsPage.oauthUnavailable")
                             : oauthError.message ||
-                            t(
-                                "workspace.pluginsPage.oauthFailed",
-                                "MCP OAuth 授权失败，请重试",
-                            ),
+                                  t("workspace.pluginsPage.oauthFailed"),
                     );
-                },
-            );
+                }
+            });
         return () => {
             active = false;
         };
     }, [probeServer, searchParams, setSearchParams, t]);
 
+    // Return trip of a catalog plugin OAuth flow (GitHub / Gmail), completed
+    // with the user's token. Distinct from the MCP code+state flow above.
+    const handlePluginOAuthComplete = useCallback(
+        ({ ok, pluginKey, reason }) => {
+            const name = pluginKey
+                ? getPluginName(t, { key: pluginKey })
+                : "";
+            setActiveTab("catalog");
+            if (pluginKey) setSelectedKey(pluginKey);
+            if (ok) {
+                toastRef.current.success(
+                    t("workspace.pluginsPage.catalog.oauthSuccess", { name }),
+                );
+            } else {
+                toastRef.current.error(
+                    t(`workspace.pluginsPage.catalog.oauthErrors.${reason}`, {
+                        name,
+                    }),
+                );
+            }
+            loadPlugins();
+        },
+        [loadPlugins, t],
+    );
+    usePluginOAuthCallback({
+        searchParams,
+        setSearchParams,
+        onComplete: handlePluginOAuthComplete,
+    });
+
+    const allRows = useMemo(
+        () => getPluginRows(skills, servers, memories),
+        [memories, servers, skills],
+    );
+
     const rows = useMemo(
         () =>
-            getPluginRows(skills, servers).filter((plugin) => {
-                const matchesTab =
-                    activeTab === "all" || plugin.type === activeTab;
+            allRows.filter((plugin) => {
+                const matchesTab = plugin.type === activeTab;
                 const text =
-                    `${plugin.name} ${plugin.key} ${plugin.description}`.toLowerCase();
+                    `${plugin.name} ${plugin.key} ${plugin.description} ${plugin.tags || ""}`.toLowerCase();
                 return matchesTab && text.includes(query.trim().toLowerCase());
             }),
-        [activeTab, query, servers, skills],
+        [activeTab, allRows, query],
     );
+
+    const handlePluginChanged = useCallback((key, patch) => {
+        setCatalog((current) =>
+            current.map((item) =>
+                item.key === key ? { ...item, ...patch } : item,
+            ),
+        );
+    }, []);
+
+    const tryPlugin = useCallback(
+        (prompt) => {
+            const params = new URLSearchParams({ draft: prompt });
+            if (selectedKey) params.set("plugin", selectedKey);
+            navigate(`/app?${params.toString()}`);
+        },
+        [navigate, selectedKey],
+    );
+
+    const selectedPlugin = selectedKey
+        ? catalog.find((item) => item.key === selectedKey)
+        : null;
+    const isCatalogTab = activeTab === "catalog";
 
     const submitMcp = async (event) => {
         event.preventDefault();
         setSaving(true);
-        setError("");
         try {
             const payload = {
                 serverKey: form.serverKey,
@@ -249,12 +424,7 @@ const WorkspacePluginsPage = () => {
                     Array.isArray(headers) ||
                     typeof headers !== "object"
                 ) {
-                    throw new Error(
-                        t(
-                            "workspace.pluginsPage.headersInvalid",
-                            "请求头必须是 JSON 对象",
-                        ),
-                    );
+                    throw new Error(t("workspace.pluginsPage.headersInvalid"));
                 }
                 payload.headers = headers;
             }
@@ -270,9 +440,97 @@ const WorkspacePluginsPage = () => {
             await loadPlugins();
             if (saved?.enabled !== false) await probeServer(saved);
         } catch (submitError) {
-            setError(
-                submitError.message || t("workspace.pluginsPage.saveFailed"),
-            );
+            if (!isRequestCancelled(submitError)) {
+                toastRef.current.error(
+                    submitError.message || t("workspace.pluginsPage.saveFailed"),
+                );
+            }
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const submitMemory = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            const payload = {
+                memoryKey: memoryForm.memoryKey.trim(),
+                kind: memoryForm.kind,
+                content: memoryForm.content.trim(),
+                tags: memoryForm.tags.trim(),
+            };
+            if (editingMemory) {
+                await agentPluginService.updateMemory(
+                    editingMemory.memoryKey,
+                    payload,
+                );
+            } else {
+                await agentPluginService.createMemory(payload);
+            }
+            setMemoryForm(emptyMemoryForm);
+            setMemoryFormOpen(false);
+            setEditingMemory(null);
+            await loadPlugins();
+        } catch (submitError) {
+            if (!isRequestCancelled(submitError)) {
+                toastRef.current.error(
+                    submitError.message ||
+                        t("workspace.pluginsPage.memorySaveFailed"),
+                );
+            }
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const openSkillForm = useCallback(async () => {
+        setSkillForm(emptySkillForm);
+        setSkillFormOpen(true);
+        try {
+            const options = await agentPluginService.listSkillTools();
+            setToolOptions(Array.isArray(options) ? options : []);
+        } catch {
+            setToolOptions([]);
+        }
+    }, []);
+
+    const closeSkillForm = () => {
+        if (saving) return;
+        setSkillFormOpen(false);
+        setSkillForm(emptySkillForm);
+    };
+
+    const toggleSkillTool = (name) => {
+        setSkillForm((current) => ({
+            ...current,
+            toolNames: current.toolNames.includes(name)
+                ? current.toolNames.filter((item) => item !== name)
+                : [...current.toolNames, name],
+        }));
+    };
+
+    const submitSkill = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            await agentPluginService.createSkill({
+                skillKey: skillForm.skillKey.trim(),
+                name: skillForm.name.trim(),
+                description: skillForm.description.trim(),
+                instructions: skillForm.instructions.trim(),
+                toolNames: skillForm.toolNames,
+            });
+            setSkillForm(emptySkillForm);
+            setSkillFormOpen(false);
+            await loadPlugins();
+        } catch (submitError) {
+            if (!isRequestCancelled(submitError)) {
+                toastRef.current.error(
+                    submitError.message ||
+                        t("workspace.pluginsPage.skillSaveFailed"),
+                );
+            }
         } finally {
             setSaving(false);
         }
@@ -288,55 +546,85 @@ const WorkspacePluginsPage = () => {
             enabled: server.enabled !== false,
         });
         setFormOpen(true);
-        setError("");
+    };
+
+    const openEditMemory = (memory) => {
+        setEditingMemory(memory);
+        setMemoryForm({
+            memoryKey: memory.memoryKey || "",
+            kind: memory.kind || "FACT",
+            content: memory.content || "",
+            tags: memory.tags || "",
+        });
+        setMemoryFormOpen(true);
     };
 
     const closeForm = () => {
+        if (saving) return;
         setFormOpen(false);
         setEditingServer(null);
         setForm(emptyForm);
     };
 
-    const removeServer = async (server) => {
-        if (
-            !server ||
-            !window.confirm(
-                t(
-                    "workspace.pluginsPage.removeConfirm",
-                    "确定移除此 MCP 服务吗？",
-                ),
-            )
-        )
-            return;
+    const closeMemoryForm = () => {
+        if (saving) return;
+        setMemoryFormOpen(false);
+        setEditingMemory(null);
+        setMemoryForm(emptyMemoryForm);
+    };
+
+    const confirmRemoveItem = async () => {
+        if (!pendingRemove || removing) return;
+        setRemoving(true);
         try {
-            await agentPluginService.deleteMcpServer(server.id);
+            if (pendingRemove.removeType === "memory") {
+                await agentPluginService.deleteMemory(pendingRemove.memoryKey);
+            } else if (pendingRemove.removeType === "skill") {
+                await agentPluginService.archiveSkill(pendingRemove.id);
+            } else {
+                await agentPluginService.deleteMcpServer(pendingRemove.id);
+            }
+            setPendingRemove(null);
             await loadPlugins();
         } catch (removeError) {
-            setError(
-                removeError.message || t("workspace.pluginsPage.saveFailed"),
-            );
+            if (!isRequestCancelled(removeError)) {
+                toastRef.current.error(
+                    removeError.message || t("workspace.pluginsPage.saveFailed"),
+                );
+            }
+            setPendingRemove(null);
+        } finally {
+            setRemoving(false);
         }
     };
 
+    const removeConfirmMessage =
+        pendingRemove?.removeType === "memory"
+            ? t("workspace.pluginsPage.removeMemoryConfirm")
+            : pendingRemove?.removeType === "skill"
+              ? t("workspace.pluginsPage.removeSkillConfirm")
+              : t("workspace.pluginsPage.removeConfirm");
+
     return (
-        <div className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas">
-            <header className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-border px-4 py-6 sm:px-8">
-                <div>
-                    <div className="flex items-center gap-2 text-heading text-ink">
-                        <Blocks
-                            className="h-5 w-5 text-ink-secondary"
-                            aria-hidden="true"
-                        />
-                        <span>{t("workspace.pluginsPage.title")}</span>
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden bg-canvas px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
+            <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 pb-4">
+                <div className="min-w-0">
+                    <div className="flex items-center gap-2.5">
+                        <div className="text-display font-semibold tracking-tight text-ink">
+                            {t("workspace.pluginsPage.title")}
+                        </div>
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
+                            {isCatalogTab ? catalog.length : rows.length}
+                        </span>
                     </div>
-                    <div className="mt-1 text-body text-ink-muted">
+                    <div className="mt-1 text-caption text-ink-muted">
                         {t("workspace.pluginsPage.subtitle")}
                     </div>
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-                    <label className="relative flex h-10 min-w-0 flex-1 items-center sm:w-56 sm:flex-none">
+                    <label className="relative flex min-w-0 flex-1 items-center sm:w-56 sm:flex-none">
                         <Search
-                            className="pointer-events-none absolute left-3 h-4 w-4 text-ink-faint"
+                            className="pointer-events-none absolute left-3.5 h-3.5 w-3.5 text-ink-faint"
                             aria-hidden="true"
                         />
                         <input
@@ -344,234 +632,102 @@ const WorkspacePluginsPage = () => {
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder={t("workspace.pluginsPage.search")}
                             aria-label={t("workspace.pluginsPage.search")}
-                            className="h-full w-full rounded-lg border border-border bg-canvas pl-9 pr-3 text-caption text-ink outline-none transition"
+                            className={`${formInputSmCls} rounded-full pl-9`}
                         />
                     </label>
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={RefreshCw}
+                        loading={loading || refreshing}
                         onClick={loadPlugins}
-                        disabled={loading}
-                        className="grid h-9 w-9 place-items-center rounded-lg text-ink-muted transition hover:bg-surface-muted hover:text-ink disabled:opacity-50"
-                        title={t("common.refresh", "刷新")}
-                        aria-label={t("common.refresh", "刷新")}
-                    >
-                        <RefreshCw
-                            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-                            aria-hidden="true"
-                        />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (formOpen) closeForm();
-                            else {
-                                setEditingServer(null);
-                                setForm(emptyForm);
-                                setFormOpen(true);
-                            }
-                        }}
-                        className="flex h-9 items-center gap-2 rounded-lg bg-ink px-3 text-caption font-semibold text-canvas transition hover:bg-ink-secondary"
-                    >
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                        <span>{t("workspace.pluginsPage.add")}</span>
-                    </button>
+                        title={t("common.refresh")}
+                        aria-label={t("common.refresh")}
+                        className="rounded-full"
+                    />
+                    {isCatalogTab ? null : (
+                        <Button
+                            variant="ink"
+                            size="sm"
+                            icon={Plus}
+                            className="rounded-full px-4"
+                            onClick={() => {
+                                if (activeTab === "skill") {
+                                    if (skillFormOpen) closeSkillForm();
+                                    else openSkillForm();
+                                } else if (activeTab === "memory") {
+                                    if (memoryFormOpen) closeMemoryForm();
+                                    else {
+                                        setEditingMemory(null);
+                                        setMemoryForm(emptyMemoryForm);
+                                        setMemoryFormOpen(true);
+                                    }
+                                } else if (formOpen) {
+                                    closeForm();
+                                } else {
+                                    setEditingServer(null);
+                                    setForm(emptyForm);
+                                    setFormOpen(true);
+                                }
+                            }}
+                        >
+                            {activeTab === "memory"
+                                ? t("workspace.pluginsPage.addMemory")
+                                : activeTab === "skill"
+                                  ? t("workspace.pluginsPage.addSkill")
+                                  : t("workspace.pluginsPage.add")}
+                        </Button>
+                    )}
                 </div>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-                {formOpen ? (
-                    <Modal
-                        isOpen={formOpen}
-                        className="rounded-dialog"
-                        onClose={closeForm}
-                        title={
-                            editingServer
-                                ? t(
-                                      "workspace.pluginsPage.edit",
-                                      "编辑 MCP 服务",
-                                  )
-                                : t(
-                                      "workspace.pluginsPage.add",
-                                      "添加 MCP 服务",
-                                  )
-                        }
-                        width="max-w-xl"
-                    >
-                        <form
-                            onSubmit={submitMcp}
-                            className="grid gap-4 sm:grid-cols-2"
-                        >
-                            <input
-                                required
-                                pattern="^[a-z][a-z0-9-]{1,19}$"
-                                disabled={Boolean(editingServer)}
-                                aria-label={t(
-                                    "workspace.pluginsPage.serverKey",
-                                )}
-                                value={form.serverKey}
-                                onChange={(event) =>
-                                    setForm({
-                                        ...form,
-                                        serverKey: event.target.value,
-                                    })
-                                }
-                                placeholder={t(
-                                    "workspace.pluginsPage.serverKey",
-                                )}
-                                className="h-9 rounded-lg border border-border bg-canvas px-3 text-caption text-ink outline-none disabled:opacity-60"
-                            />
-                            <input
-                                required
-                                aria-label={t(
-                                    "workspace.pluginsPage.displayName",
-                                )}
-                                value={form.displayName}
-                                onChange={(event) =>
-                                    setForm({
-                                        ...form,
-                                        displayName: event.target.value,
-                                    })
-                                }
-                                placeholder={t(
-                                    "workspace.pluginsPage.displayName",
-                                )}
-                                className="h-9 rounded-lg border border-border bg-canvas px-3 text-caption text-ink outline-none"
-                            />
-                            <input
-                                required
-                                type="url"
-                                aria-label={t(
-                                    "workspace.pluginsPage.endpointUrl",
-                                )}
-                                value={form.endpointUrl}
-                                onChange={(event) =>
-                                    setForm({
-                                        ...form,
-                                        endpointUrl: event.target.value,
-                                    })
-                                }
-                                placeholder={t(
-                                    "workspace.pluginsPage.endpointUrl",
-                                )}
-                                className="h-9 rounded-lg border border-border bg-canvas px-3 text-caption text-ink outline-none sm:col-span-2"
-                            />
-                            <details className="sm:col-span-2">
-                                <summary className="cursor-pointer text-caption font-semibold text-ink-muted">
-                                    {t(
-                                        "workspace.pluginsPage.advancedHeaders",
-                                        "高级兼容：手动请求头（仅用于静态 Token 服务）",
-                                    )}
-                                </summary>
-                                <div className="mt-2">
-                                    <textarea
-                                        value={form.headers}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                headers: event.target.value,
-                                            })
-                                        }
-                                        rows={3}
-                                        spellCheck={false}
-                                        placeholder={
-                                            '{"Authorization":"Bearer ..."}'
-                                        }
-                                        className="w-full resize-y rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-caption text-ink outline-none"
-                                    />
-                                    <span className="mt-1 block text-micro text-ink-muted">
-                                        {t(
-                                            "workspace.pluginsPage.headersHint",
-                                            editingServer
-                                                ? "留空保留现有请求头；OAuth 服务不应在这里填写 Token。"
-                                                : "OAuth 服务请使用授权流程；只有明确要求静态请求头的服务才使用此项。",
-                                        )}
-                                    </span>
-                                </div>
-                            </details>
-                            <label className="flex items-center gap-2 text-caption text-ink sm:col-span-2">
-                                <input
-                                    type="checkbox"
-                                    checked={form.enabled}
-                                    onChange={(event) =>
-                                        setForm({
-                                            ...form,
-                                            enabled: event.target.checked,
-                                        })
-                                    }
-                                    className="h-4 w-4 rounded border-border accent-accent"
-                                />
-                                <span>
-                                    {t(
-                                        "workspace.pluginsPage.enabled",
-                                        "启用此 MCP 服务",
-                                    )}
-                                </span>
-                            </label>
-                            <div className="flex justify-end gap-2 sm:col-span-2">
-                                <button
-                                    type="button"
-                                    onClick={closeForm}
-                                    className="h-9 rounded-lg border border-border px-3 text-caption font-semibold text-ink-muted"
-                                >
-                                    {t("common.cancel", "取消")}
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={saving}
-                                    className="flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-caption font-semibold text-white disabled:opacity-50"
-                                >
-                                    {saving ? (
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : (
-                                        <Check className="h-4 w-4" />
-                                    )}
-                                    <span>{t("common.save", "保存")}</span>
-                                </button>
-                            </div>
-                        </form>
-                    </Modal>
-                ) : null}
-                {error ? (
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-caption text-danger">
-                        {error}
-                        {rows.length === 0 ? (
-                            <button
-                                type="button"
-                                onClick={loadPlugins}
-                                className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-danger/20 bg-canvas px-3 font-semibold text-danger transition hover:bg-danger/5"
-                            >
-                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                                {t("blog.agentImages.retry", "重新加载")}
-                            </button>
-                        ) : null}
-                    </div>
-                ) : null}
-                <div className="flex items-center gap-2">
-                    {["all", "skill", "mcp"].map((tab) => (
-                        <button
-                            key={tab}
-                            type="button"
-                            onClick={() => setActiveTab(tab)}
-                            className={`rounded-full px-4 py-2 text-caption font-semibold transition-colors ${activeTab === tab ? "bg-ink text-canvas" : "bg-surface-muted text-ink-muted hover:text-ink"}`}
-                        >
-                            {t(`workspace.pluginsPage.${tab}`)}
-                        </button>
-                    ))}
-                </div>
-                <div className="mt-8">
-                    <div className="flex items-center justify-between border-b border-border pb-3">
-                        <div className="text-title text-ink">
-                            {t("workspace.pluginsPage.installed")}
-                        </div>
-                        <div className="text-caption text-ink-faint">
-                            {rows.length}
-                        </div>
-                    </div>
+
+            <div className="flex shrink-0 items-center justify-between pb-4">
+                <SegmentedTabs
+                    layoutId="workspace-plugins-tabs"
+                    value={activeTab}
+                    onChange={setActiveTab}
+                    items={[
+                        {
+                            value: "catalog",
+                            label: t("workspace.pluginsPage.catalog.tab"),
+                            count: catalog.length,
+                        },
+                        {
+                            value: "mcp",
+                            label: t("workspace.pluginsPage.mcp"),
+                            count: servers.length,
+                        },
+                        {
+                            value: "skill",
+                            label: t("workspace.pluginsPage.skill"),
+                            count: skills.length,
+                        },
+                        {
+                            value: "memory",
+                            label: t("workspace.pluginsPage.memory"),
+                            count: memories.length,
+                        },
+                    ]}
+                />
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+
+                <div>
                     {loading ? (
-                        <div className="flex min-h-48 items-center justify-center text-ink-muted">
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                        </div>
+                        <PageSkeleton
+                            variant="cards"
+                            compact
+                            className="pt-4"
+                        />
+                    ) : isCatalogTab ? (
+                        <PluginGallery
+                            plugins={catalog}
+                            query={query}
+                            onOpen={setSelectedKey}
+                        />
                     ) : rows.length ? (
-                        <div className="grid grid-cols-1 gap-4 pt-4 xl:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-3.5 pt-4 xl:grid-cols-2">
                             {rows.map((plugin) => {
                                 const Icon = plugin.icon;
                                 const server =
@@ -579,6 +735,22 @@ const WorkspacePluginsPage = () => {
                                         ? servers.find(
                                               (item) =>
                                                   `mcp:${item.id ?? item.serverKey}` ===
+                                                  plugin.id,
+                                          )
+                                        : null;
+                                const memory =
+                                    plugin.type === "memory"
+                                        ? memories.find(
+                                              (item) =>
+                                                  `memory:${item.memoryKey}` ===
+                                                  plugin.id,
+                                          )
+                                        : null;
+                                const skill =
+                                    plugin.type === "skill"
+                                        ? skills.find(
+                                              (item) =>
+                                                  `skill:${item.id > 0 ? item.id : item.skillKey}` ===
                                                   plugin.id,
                                           )
                                         : null;
@@ -595,28 +767,25 @@ const WorkspacePluginsPage = () => {
                                           : Wifi;
                                 const statusLabel =
                                     status === "OK"
-                                        ? t(
-                                              "workspace.pluginsPage.connected",
-                                              "已连接",
-                                          )
+                                        ? t("workspace.pluginsPage.connected")
                                         : status === "FAILED"
                                           ? t(
                                                 "workspace.pluginsPage.connectionFailed",
-                                                "连接失败",
                                             )
                                           : status === "DISABLED"
                                             ? t(
                                                   "workspace.pluginsPage.disabled",
-                                                  "已停用",
                                               )
                                             : t(
-                                                "workspace.pluginsPage.notTested",
-                                                "未测试",
-                                            );
+                                                  "workspace.pluginsPage.notTested",
+                                              );
+                                const memoryKindKey =
+                                    MEMORY_KIND_I18N[plugin.kind] ||
+                                    "workspace.pluginsPage.kindFact";
                                 return (
                                     <div
                                         key={plugin.id}
-                                        className="flex min-h-28 min-w-0 flex-wrap items-center gap-4 rounded-card border border-border bg-surface p-4"
+                                        className="flex min-h-24 min-w-0 flex-wrap items-center gap-4 rounded-card border border-border bg-surface-elevated p-4 shadow-subtle transition-colors duration-150 hover:border-border-strong"
                                     >
                                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-control bg-surface-muted text-ink-secondary">
                                             <Icon
@@ -629,27 +798,42 @@ const WorkspacePluginsPage = () => {
                                                 <span className="min-w-0 truncate text-body font-semibold text-ink">
                                                     {plugin.name}
                                                 </span>
-                                                <span className="rounded bg-surface-muted px-1.5 py-0.5 text-micro uppercase text-ink-faint">
-                                                    {plugin.type}
+                                                <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-micro uppercase text-ink-faint">
+                                                    {plugin.type === "memory"
+                                                        ? t(memoryKindKey)
+                                                        : plugin.type === "mcp"
+                                                          ? t(
+                                                                "workspace.pluginsPage.mcp",
+                                                            )
+                                                          : t(
+                                                                "workspace.pluginsPage.skill",
+                                                            )}
                                                 </span>
+                                                {plugin.type === "skill" &&
+                                                skill?.source === "BUILTIN" ? (
+                                                    <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-micro font-medium text-brand-fg">
+                                                        {t(
+                                                            "workspace.pluginsPage.builtin",
+                                                        )}
+                                                    </span>
+                                                ) : null}
                                                 {plugin.type === "mcp" ? (
                                                     <span
-                                                        className={`rounded px-1.5 py-0.5 text-micro ${server?.enabled === false ? "bg-surface-muted text-ink-faint" : "bg-success/10 text-success"}`}
+                                                        className={`rounded-md px-1.5 py-0.5 text-micro font-medium ${server?.enabled === false ? "bg-surface-muted text-ink-faint" : "bg-success-soft text-success-fg"}`}
                                                     >
-                                                        {server?.enabled === false
+                                                        {server?.enabled ===
+                                                        false
                                                             ? t(
                                                                   "workspace.pluginsPage.disabled",
-                                                                  "已停用",
                                                               )
                                                             : t(
                                                                   "workspace.pluginsPage.enabledShort",
-                                                                  "已启用",
                                                               )}
                                                     </span>
                                                 ) : null}
                                             </div>
                                             <div
-                                                className={`mt-1 truncate text-caption ${status === "FAILED" ? "text-danger" : "text-ink-muted"}`}
+                                                className={`mt-1 truncate text-caption ${status === "FAILED" ? "text-danger-fg" : "text-ink-muted"}`}
                                                 title={
                                                     plugin.description ||
                                                     plugin.key
@@ -660,7 +844,7 @@ const WorkspacePluginsPage = () => {
                                             </div>
                                             {plugin.type === "mcp" ? (
                                                 <div
-                                                    className={`mt-1 inline-flex items-center gap-1 text-micro font-semibold ${status === "OK" ? "text-success" : status === "FAILED" ? "text-danger" : "text-ink-faint"}`}
+                                                    className={`mt-1 inline-flex items-center gap-1 text-micro font-medium ${status === "OK" ? "text-success-fg" : status === "FAILED" ? "text-danger-fg" : "text-ink-faint"}`}
                                                 >
                                                     <StatusIcon
                                                         className="h-3.5 w-3.5"
@@ -669,7 +853,6 @@ const WorkspacePluginsPage = () => {
                                                     {isTesting
                                                         ? t(
                                                               "workspace.pluginsPage.testing",
-                                                              "测试中…",
                                                           )
                                                         : statusLabel}
                                                 </div>
@@ -677,69 +860,125 @@ const WorkspacePluginsPage = () => {
                                         </div>
                                         {plugin.type === "mcp" ? (
                                             <div className="flex shrink-0 items-center gap-1">
-                                                <button
-                                                    type="button"
+                                                <Button
+                                                    variant="outline"
+                                                    size="xs"
+                                                    icon={PlugZap}
+                                                    loading={isTesting}
+                                                    disabled={
+                                                        Boolean(testingId) ||
+                                                        server?.enabled ===
+                                                            false
+                                                    }
                                                     onClick={() =>
                                                         probeServer(server)
                                                     }
-                                                    disabled={
-                                                        isTesting ||
-                                                        Boolean(testingId) ||
-                                                        server?.enabled === false
-                                                    }
-                                                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-micro font-semibold text-ink-muted hover:border-border-strong hover:text-ink disabled:opacity-50"
                                                     title={t(
                                                         "workspace.pluginsPage.testConnection",
-                                                        "测试连接",
                                                     )}
                                                     aria-label={t(
                                                         "workspace.pluginsPage.testConnection",
-                                                        "测试连接",
                                                     )}
                                                 >
-                                                    <PlugZap
-                                                        className={`h-3.5 w-3.5 ${isTesting ? "animate-pulse" : ""}`}
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>
-                                                        {t(
-                                                            "workspace.pluginsPage.test",
-                                                            "测试",
-                                                        )}
-                                                    </span>
-                                                </button>
-                                                <button
-                                                    type="button"
+                                                    {t(
+                                                        "workspace.pluginsPage.test",
+                                                    )}
+                                                </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Pencil}
                                                     onClick={() =>
                                                         openEditForm(server)
                                                     }
-                                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-surface-muted hover:text-ink"
                                                     title={t(
                                                         "workspace.pluginsPage.edit",
-                                                        "编辑",
                                                     )}
                                                     aria-label={t(
                                                         "workspace.pluginsPage.edit",
-                                                        "编辑",
                                                     )}
-                                                >
-                                                    <Pencil className="h-3.5 w-3.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Trash2}
+                                                    className="text-ink-muted hover:bg-danger-soft hover:text-danger"
                                                     onClick={() =>
-                                                        removeServer(server)
+                                                        setPendingRemove({
+                                                            ...server,
+                                                            removeType: "mcp",
+                                                        })
                                                     }
-                                                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink-faint hover:bg-danger/5 hover:text-danger"
                                                     title={t(
                                                         "workspace.pluginsPage.remove",
                                                     )}
                                                     aria-label={t(
                                                         "workspace.pluginsPage.remove",
                                                     )}
-                                                >
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                </button>
+                                                />
+                                            </div>
+                                        ) : plugin.type === "memory" &&
+                                          memory ? (
+                                            <div className="flex shrink-0 items-center gap-1">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Pencil}
+                                                    onClick={() =>
+                                                        openEditMemory(memory)
+                                                    }
+                                                    title={t(
+                                                        "workspace.pluginsPage.editMemory",
+                                                    )}
+                                                    aria-label={t(
+                                                        "workspace.pluginsPage.editMemory",
+                                                    )}
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Trash2}
+                                                    className="text-ink-muted hover:bg-danger-soft hover:text-danger"
+                                                    onClick={() =>
+                                                        setPendingRemove({
+                                                            ...memory,
+                                                            removeType:
+                                                                "memory",
+                                                        })
+                                                    }
+                                                    title={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                    aria-label={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                />
+                                            </div>
+                                        ) : skill?.id > 0 &&
+                                          skill.source !== "BUILTIN" ? (
+                                            <div className="flex shrink-0 items-center gap-1">
+                                                <Check
+                                                    className="h-4 w-4 shrink-0 text-ink-faint"
+                                                    aria-hidden="true"
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    icon={Trash2}
+                                                    className="text-ink-muted hover:bg-danger-soft hover:text-danger"
+                                                    onClick={() =>
+                                                        setPendingRemove({
+                                                            ...skill,
+                                                            removeType: "skill",
+                                                        })
+                                                    }
+                                                    title={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                    aria-label={t(
+                                                        "workspace.pluginsPage.remove",
+                                                    )}
+                                                />
                                             </div>
                                         ) : (
                                             <Check
@@ -751,7 +990,7 @@ const WorkspacePluginsPage = () => {
                                 );
                             })}
                         </div>
-                    ) : error ? null : (
+                    ) : (
                         <div className="flex min-h-48 flex-col items-center justify-center text-center">
                             <Blocks
                                 className="h-8 w-8 text-ink-faint"
@@ -767,6 +1006,477 @@ const WorkspacePluginsPage = () => {
                     )}
                 </div>
             </div>
+
+            <Drawer
+                isOpen={formOpen}
+                onClose={closeForm}
+                title={
+                    editingServer
+                        ? t("workspace.pluginsPage.edit")
+                        : t("workspace.pluginsPage.add")
+                }
+                width="max-w-lg"
+                footer={
+                    <>
+                        <Button
+                            variant="ghost"
+                            disabled={saving}
+                            onClick={closeForm}
+                        >
+                            {t("common.cancel")}
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="workspace-mcp-form"
+                            variant="ink"
+                            icon={Check}
+                            loading={saving}
+                        >
+                            {t("common.save")}
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="workspace-mcp-form"
+                    onSubmit={submitMcp}
+                    className="space-y-4"
+                >
+                    <FormField
+                        label={t("workspace.pluginsPage.serverKey")}
+                        htmlFor="mcp-server-key"
+                    >
+                        <input
+                            id="mcp-server-key"
+                            required
+                            pattern="^[a-z][a-z0-9-]{1,19}$"
+                            disabled={Boolean(editingServer) || saving}
+                            value={form.serverKey}
+                            onChange={(event) =>
+                                setForm({
+                                    ...form,
+                                    serverKey: event.target.value,
+                                })
+                            }
+                            placeholder={t("workspace.pluginsPage.serverKey")}
+                            className={formInputCls}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.displayName")}
+                        htmlFor="mcp-display-name"
+                    >
+                        <input
+                            id="mcp-display-name"
+                            required
+                            disabled={saving}
+                            value={form.displayName}
+                            onChange={(event) =>
+                                setForm({
+                                    ...form,
+                                    displayName: event.target.value,
+                                })
+                            }
+                            placeholder={t("workspace.pluginsPage.displayName")}
+                            className={formInputCls}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.endpointUrl")}
+                        htmlFor="mcp-endpoint-url"
+                    >
+                        <input
+                            id="mcp-endpoint-url"
+                            required
+                            type="url"
+                            disabled={saving}
+                            value={form.endpointUrl}
+                            onChange={(event) =>
+                                setForm({
+                                    ...form,
+                                    endpointUrl: event.target.value,
+                                })
+                            }
+                            placeholder={t("workspace.pluginsPage.endpointUrl")}
+                            className={formInputCls}
+                        />
+                    </FormField>
+
+                    <details className="rounded-card border border-border-subtle bg-surface p-3.5">
+                        <summary className="cursor-pointer text-caption font-semibold text-ink-secondary">
+                            {t("workspace.pluginsPage.advancedHeaders")}
+                        </summary>
+                        <div className="mt-3">
+                            <textarea
+                                value={form.headers}
+                                disabled={saving}
+                                onChange={(event) =>
+                                    setForm({
+                                        ...form,
+                                        headers: event.target.value,
+                                    })
+                                }
+                                rows={3}
+                                spellCheck={false}
+                                placeholder={'{"Authorization":"Bearer ..."}'}
+                                className={`${formInputCls} resize-y font-mono text-caption`}
+                            />
+                            <span className="mt-1.5 block text-micro text-ink-muted">
+                                {t("workspace.pluginsPage.headersHint")}
+                            </span>
+                        </div>
+                    </details>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-caption font-medium text-ink">
+                        <input
+                            type="checkbox"
+                            checked={form.enabled}
+                            disabled={saving}
+                            onChange={(event) =>
+                                setForm({
+                                    ...form,
+                                    enabled: event.target.checked,
+                                })
+                            }
+                            className="h-4 w-4 rounded border-border accent-accent"
+                        />
+                        <span>{t("workspace.pluginsPage.enabled")}</span>
+                    </label>
+                </form>
+            </Drawer>
+
+            <Drawer
+                isOpen={skillFormOpen}
+                onClose={closeSkillForm}
+                title={t("workspace.pluginsPage.addSkill")}
+                width="max-w-lg"
+                footer={
+                    <>
+                        <Button
+                            variant="ghost"
+                            disabled={saving}
+                            onClick={closeSkillForm}
+                        >
+                            {t("common.cancel")}
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="workspace-skill-form"
+                            variant="ink"
+                            icon={Check}
+                            loading={saving}
+                        >
+                            {t("common.save")}
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="workspace-skill-form"
+                    onSubmit={submitSkill}
+                    className="space-y-4"
+                >
+                    <FormField
+                        label={t("workspace.pluginsPage.skillKey")}
+                        htmlFor="agent-skill-key"
+                    >
+                        <input
+                            id="agent-skill-key"
+                            required
+                            pattern="^[a-z][a-z0-9-]{1,79}$"
+                            maxLength={80}
+                            disabled={saving}
+                            value={skillForm.skillKey}
+                            onChange={(event) =>
+                                setSkillForm({
+                                    ...skillForm,
+                                    skillKey: event.target.value,
+                                })
+                            }
+                            placeholder="weekly-review"
+                            className={formInputCls}
+                        />
+                        <span className="mt-1.5 block text-micro text-ink-muted">
+                            {t("workspace.pluginsPage.skillKeyHint")}
+                        </span>
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.skillName")}
+                        htmlFor="agent-skill-name"
+                    >
+                        <input
+                            id="agent-skill-name"
+                            required
+                            maxLength={120}
+                            disabled={saving}
+                            value={skillForm.name}
+                            onChange={(event) =>
+                                setSkillForm({
+                                    ...skillForm,
+                                    name: event.target.value,
+                                })
+                            }
+                            className={formInputCls}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.skillDescription")}
+                        htmlFor="agent-skill-description"
+                    >
+                        <textarea
+                            id="agent-skill-description"
+                            required
+                            rows={2}
+                            maxLength={500}
+                            disabled={saving}
+                            value={skillForm.description}
+                            onChange={(event) =>
+                                setSkillForm({
+                                    ...skillForm,
+                                    description: event.target.value,
+                                })
+                            }
+                            placeholder={t(
+                                "workspace.pluginsPage.skillDescriptionHint",
+                            )}
+                            className={`${formInputCls} resize-y`}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.skillInstructions")}
+                        htmlFor="agent-skill-instructions"
+                    >
+                        <textarea
+                            id="agent-skill-instructions"
+                            required
+                            rows={8}
+                            maxLength={12000}
+                            disabled={saving}
+                            value={skillForm.instructions}
+                            onChange={(event) =>
+                                setSkillForm({
+                                    ...skillForm,
+                                    instructions: event.target.value,
+                                })
+                            }
+                            className={`${formInputCls} resize-y`}
+                        />
+                    </FormField>
+
+                    {toolOptions.length ? (
+                        <fieldset className="rounded-card border border-border-subtle bg-surface p-3.5">
+                            <legend className="px-1 text-caption font-semibold text-ink-secondary">
+                                {t("workspace.pluginsPage.skillTools")}
+                            </legend>
+                            <div className="mt-1 max-h-48 space-y-2 overflow-y-auto">
+                                {toolOptions.map((option) => (
+                                    <label
+                                        key={option.name}
+                                        className="flex cursor-pointer items-start gap-2 text-caption text-ink"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={skillForm.toolNames.includes(
+                                                option.name,
+                                            )}
+                                            disabled={saving}
+                                            onChange={() =>
+                                                toggleSkillTool(option.name)
+                                            }
+                                            className="mt-0.5 h-4 w-4 rounded border-border accent-accent"
+                                        />
+                                        <span className="min-w-0">
+                                            <span className="font-medium">
+                                                {option.name}
+                                            </span>
+                                            {option.description ? (
+                                                <span className="block text-micro text-ink-muted">
+                                                    {option.description}
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+                    ) : null}
+                </form>
+            </Drawer>
+
+            <Drawer
+                isOpen={memoryFormOpen}
+                onClose={closeMemoryForm}
+                title={
+                    editingMemory
+                        ? t("workspace.pluginsPage.editMemory")
+                        : t("workspace.pluginsPage.addMemory")
+                }
+                width="max-w-lg"
+                footer={
+                    <>
+                        <Button
+                            variant="ghost"
+                            disabled={saving}
+                            onClick={closeMemoryForm}
+                        >
+                            {t("common.cancel")}
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="workspace-memory-form"
+                            variant="ink"
+                            icon={Check}
+                            loading={saving}
+                        >
+                            {t("common.save")}
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="workspace-memory-form"
+                    onSubmit={submitMemory}
+                    className="space-y-4"
+                >
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryKey")}
+                        htmlFor="agent-memory-key"
+                    >
+                        <input
+                            id="agent-memory-key"
+                            required
+                            maxLength={120}
+                            disabled={Boolean(editingMemory) || saving}
+                            value={memoryForm.memoryKey}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    memoryKey: event.target.value,
+                                })
+                            }
+                            placeholder="writing-style"
+                            className={formInputCls}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryKind")}
+                        htmlFor="agent-memory-kind"
+                    >
+                        <select
+                            id="agent-memory-kind"
+                            disabled={saving}
+                            value={memoryForm.kind}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    kind: event.target.value,
+                                })
+                            }
+                            className={formInputCls}
+                        >
+                            <option value="PREFERENCE">
+                                {t("workspace.pluginsPage.kindPreference")}
+                            </option>
+                            <option value="LESSON">
+                                {t("workspace.pluginsPage.kindLesson")}
+                            </option>
+                            <option value="PROFILE">
+                                {t("workspace.pluginsPage.kindProfile")}
+                            </option>
+                            <option value="PROJECT">
+                                {t("workspace.pluginsPage.kindProject")}
+                            </option>
+                            <option value="FACT">
+                                {t("workspace.pluginsPage.kindFact")}
+                            </option>
+                        </select>
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryContent")}
+                        htmlFor="agent-memory-content"
+                    >
+                        <textarea
+                            id="agent-memory-content"
+                            required
+                            rows={4}
+                            maxLength={2000}
+                            disabled={saving}
+                            value={memoryForm.content}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    content: event.target.value,
+                                })
+                            }
+                            placeholder={t(
+                                "workspace.pluginsPage.memoryContent",
+                            )}
+                            className={`${formInputCls} resize-y`}
+                        />
+                    </FormField>
+
+                    <FormField
+                        label={t("workspace.pluginsPage.memoryTags")}
+                        htmlFor="agent-memory-tags"
+                    >
+                        <input
+                            id="agent-memory-tags"
+                            maxLength={300}
+                            disabled={saving}
+                            value={memoryForm.tags}
+                            onChange={(event) =>
+                                setMemoryForm({
+                                    ...memoryForm,
+                                    tags: event.target.value,
+                                })
+                            }
+                            placeholder={t(
+                                "workspace.pluginsPage.memoryTagsHint",
+                            )}
+                            className={formInputCls}
+                        />
+                    </FormField>
+                </form>
+            </Drawer>
+
+            <Drawer
+                isOpen={Boolean(selectedPlugin)}
+                onClose={() => setSelectedKey(null)}
+                title={
+                    selectedPlugin ? getPluginName(t, selectedPlugin) : ""
+                }
+                width="max-w-2xl"
+            >
+                {selectedPlugin ? (
+                    <PluginDetail
+                        key={selectedPlugin.key}
+                        plugin={selectedPlugin}
+                        embedded
+                        onBack={() => setSelectedKey(null)}
+                        onChanged={handlePluginChanged}
+                        onTry={tryPlugin}
+                    />
+                ) : null}
+            </Drawer>
+
+            <ConfirmModal
+                isOpen={Boolean(pendingRemove)}
+                onClose={() => !removing && setPendingRemove(null)}
+                onConfirm={confirmRemoveItem}
+                confirming={removing}
+                title={t("workspace.pluginsPage.remove")}
+                message={removeConfirmMessage}
+                confirmText={t("common.delete")}
+                cancelText={t("common.cancel")}
+                danger
+            />
         </div>
     );
 };

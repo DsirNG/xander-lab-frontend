@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import AgentActivityDuration from "./AgentActivityDuration";
 import { formatTracePayload } from "./agentTrace";
+import { CARD_TOOLS } from "./resultCardModel";
+import { isWebResearchTool } from "./webResearch";
+import { presentationTools } from "./presentation";
+import { presentationSupportTools } from "./presentationTimeline";
 
 const STATUS_META = {
     running: {
@@ -46,14 +50,12 @@ const CollapsibleCard = ({
     const [open, setOpen] = useState(false);
     const Chevron = open ? ChevronDown : ChevronRight;
     return (
-        <div
-            className={`rounded-xl border bg-canvas px-3 py-2 text-caption leading-5 ${tone || "border-border"}`}
-        >
+        <div className="w-full min-w-0 text-caption leading-5 text-ink-muted">
             <button
                 type="button"
                 onClick={() => setOpen((current) => !current)}
                 aria-expanded={open}
-                className="flex w-full items-center gap-2 text-left text-ink-muted transition-colors hover:text-ink-secondary"
+                className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-1.5 py-1 text-left text-ink-muted transition-colors hover:bg-surface-muted/50 hover:text-ink-secondary focus-visible:outline-none"
             >
                 <HeaderIcon
                     className={`h-3.5 w-3.5 shrink-0 ${headerTone}`}
@@ -71,7 +73,11 @@ const CollapsibleCard = ({
                         : t("blog.agentChat.traceShow")}
                 </span>
             </button>
-            {open ? <div className="mt-1">{children}</div> : null}
+            {open ? (
+                <div className={`ml-2 mt-1 border-l py-1 pl-4 ${tone || "border-border"}`}>
+                    {children}
+                </div>
+            ) : null}
         </div>
     );
 };
@@ -89,13 +95,28 @@ export const AgentTraceCard = ({ trace }) => {
     const status = STATUS_META[trace.status] || STATUS_META.running;
     const { Icon } = status;
     const active = trace.status === "running";
-    const tool = trace.tool || t("blog.agentChat.unknownTool");
-    const progress = active ? trace.message : "";
-    const toolLabel = active
+    const web = isWebResearchTool(trace.tool);
+    const audio = trace.tool === "read_audio" || trace.tool === "transcribe_music";
+    const sandbox = trace.tool === "run_python";
+    const presentation = presentationTools.has(trace.tool) || presentationSupportTools.has(trace.tool);
+    const tool = presentation ? t(`presentation.tools.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.search" : "webResearch.read")
+        : audio ? t(`audioTools.${trace.tool}`)
+        : sandbox ? t("codeSandbox.toolName")
+        : CARD_TOOLS[trace.tool] ? t(`agentCards.${CARD_TOOLS[trace.tool]}`) : trace.tool || t("blog.agentChat.unknownTool");
+    const progress = active ? presentation ? t(`presentation.progress.${trace.tool}`) : web ? t(trace.tool === "search_web" ? "webResearch.searching" : "webResearch.reading", {
+        value: trace.args?.query || trace.args?.url || "",
+    }) : audio ? t(`audioTools.progress.${trace.tool}`) : sandbox ? (trace.args?.purpose || t("codeSandbox.running")) : trace.message : "";
+    const sandboxInspectedCount = sandbox && trace.status === "done"
+        ? Number(trace.result?.result?.inspectedImageCount ?? trace.result?.inspectedImageCount ?? 0)
+        : 0;
+    const baseToolLabel = active
         ? t("blog.agentChat.toolUsing", { tool })
         : trace.status === "done"
           ? t("blog.agentChat.toolUsed", { tool })
           : tool;
+    const toolLabel = sandboxInspectedCount > 0
+        ? `${baseToolLabel} · ${t("codeSandbox.inspectedCount", { count: sandboxInspectedCount })}`
+        : baseToolLabel;
     const accessibleLabel = active || trace.status === "done"
         ? toolLabel
         : `${tool} · ${t(`blog.agentChat.${status.label}`)}`;
@@ -153,7 +174,7 @@ export const AgentTraceCard = ({ trace }) => {
                 </span>
             </button>
             {open ? (
-                <div className="ml-6 mt-1">
+                <div className="ml-2 mt-1 border-l border-border py-1 pl-4">
                     <DetailSection
                         title={t("blog.agentChat.traceArgs")}
                         body={formatTracePayload(trace.args)}

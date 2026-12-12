@@ -9,8 +9,6 @@
 import { useTranslation } from "react-i18next";
 import {
     Code2,
-    Edit3,
-    Eye,
     FileCode2,
     Heading1,
     Heading2,
@@ -24,9 +22,9 @@ import {
     Type,
 } from "lucide-react";
 import { useToast } from "@shared/hooks/useToast";
-import useIsMobile from "@shared/hooks/useIsMobile";
 import BlogMarkdown from "./BlogMarkdown";
 import BlogImageLibraryModal from "./BlogImageLibraryModal";
+import WechatMpPreview, { PreviewStyleSwitch } from "./WechatMpPreview";
 
 const codeFence = String.fromCharCode(96).repeat(3);
 const blockMarkerPattern = /^(?:#{1,6}\s+|>\s+|- \[[ xX]\]\s+|-\s+)/;
@@ -65,25 +63,23 @@ const imageAltFromName = (name) =>
         .trim() || "image";
 
 /**
- * 博客发布页编辑区：桌面端 Markdown 与预览双栏，移动端模式切换。
+ * 博客发布页空间编辑区：支持专注单栏（write）、双栏实时对照（split）与纯阅读预览（preview）。
  */
 const PublishEditor = forwardRef(
     (
         {
-            isPreview,
-            onEditMode,
-            onPreviewMode,
+            editorMode = "split",
             title,
             onTitleChange,
             content,
             onContentChange,
+            coverImage,
             disabled,
         },
         forwardedRef,
     ) => {
         const { t } = useTranslation();
         const toast = useToast();
-        const isMobile = useIsMobile();
 
         const textareaRef = useRef(null);
         const previewScrollRef = useRef(null);
@@ -93,6 +89,7 @@ const PublishEditor = forwardRef(
         const librarySelectionRef = useRef({ start: 0, end: 0 });
         const libraryViewportRef = useRef({ windowY: 0, editorY: 0 });
         const [isImageLibraryOpen, setIsImageLibraryOpen] = useState(false);
+        const [previewStyle, setPreviewStyle] = useState("web");
         const lineCount = content ? content.split(/\r?\n/).length : 0;
 
         const syncScroll = (source, target) => {
@@ -253,12 +250,12 @@ const PublishEditor = forwardRef(
 
         const toolItemClass = useCallback(
             (isActive) =>
-                `flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition ${isActive ? "bg-surface-muted text-ink-secondary" : "text-ink-muted hover:bg-surface-muted hover:text-ink-secondary disabled:cursor-not-allowed disabled:opacity-40"}`,
+                `grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors ${isActive ? "bg-surface-muted text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"}`,
             [],
         );
 
         const renderToolbar = () => (
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border-subtle bg-surface px-1.5 py-1">
                 {formatActions.map(({ key, icon: Icon, prefix, code }) => (
                     <button
                         key={key}
@@ -272,10 +269,10 @@ const PublishEditor = forwardRef(
                         }
                         className={toolItemClass(false)}
                     >
-                        <Icon className="h-4 w-4 shrink-0" />
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
                     </button>
                 ))}
-                <span className="mx-1 h-5 w-px bg-border" />
+                <span className="mx-1 h-4 w-px bg-border" />
                 {insertActions.map(
                     ({ key, icon: Icon, markdown, cursorBack, image }) => (
                         <button
@@ -292,37 +289,88 @@ const PublishEditor = forwardRef(
                             }
                             className={toolItemClass(false)}
                         >
-                            <Icon className="h-4 w-4 shrink-0" />
+                            <Icon className="h-3.5 w-3.5 shrink-0" />
                         </button>
                     ),
                 )}
             </div>
         );
 
-        const renderPreview = () => (
-            <article className="prose mx-auto w-full max-w-3xl px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-                {title && (
-                    <div className="mb-10 text-3xl font-bold leading-tight text-ink sm:text-4xl">
-                        {title}
-                    </div>
-                )}
-                {content ? (
-                    <BlogMarkdown content={content} />
-                ) : (
-                    <div className="flex min-h-[45vh] flex-col items-center justify-center text-ink-faint">
-                        <Info className="mb-4 h-10 w-10 opacity-30" />
-                        <div className="text-caption font-semibold">
-                            {t("blog.noContent", "No content yet")}
-                        </div>
-                    </div>
-                )}
-            </article>
+        const renderPreviewToolbar = (layoutId) => (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-canvas/80 px-5 py-2 sm:px-8">
+                <span className="text-micro font-medium text-ink-muted">
+                    {t("blog.editor.previewMode")}
+                </span>
+                <PreviewStyleSwitch
+                    value={previewStyle}
+                    onChange={setPreviewStyle}
+                    layoutId={layoutId}
+                />
+            </div>
         );
+
+        const renderPreview = () => {
+            if (!content && !title) {
+                return (
+                    <article className="prose mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 lg:py-10">
+                        <div className="flex min-h-[45vh] flex-col items-center justify-center text-ink-faint">
+                            <Info className="mb-3 h-8 w-8 opacity-30" />
+                            <div className="text-caption font-medium">
+                                {t("blog.noContent", "No content yet")}
+                            </div>
+                        </div>
+                    </article>
+                );
+            }
+            if (previewStyle === "wechat") {
+                return (
+                    <div className="px-4 py-6 sm:px-8 lg:py-8">
+                        <WechatMpPreview
+                            title={title}
+                            coverImage={coverImage}
+                            content={content}
+                        />
+                    </div>
+                );
+            }
+            return (
+                <article className="prose mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 lg:py-10">
+                    {title && (
+                        <div className="mb-8 text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">
+                            {title}
+                        </div>
+                    )}
+                    {content ? (
+                        <BlogMarkdown content={content} />
+                    ) : (
+                        <div className="flex min-h-[45vh] flex-col items-center justify-center text-ink-faint">
+                            <Info className="mb-3 h-8 w-8 opacity-30" />
+                            <div className="text-caption font-medium">
+                                {t("blog.noContent", "No content yet")}
+                            </div>
+                        </div>
+                    )}
+                </article>
+            );
+        };
+
+        const isWriteOnly = editorMode === "write";
 
         const renderEditor = () => (
             <section className="relative flex h-full min-h-0 flex-col bg-canvas">
-                <div className="z-10 shrink-0 border-b border-border px-4 py-2">
-                    {renderToolbar()}
+                <div
+                    className={`shrink-0 px-5 pt-5 sm:px-8 ${
+                        isWriteOnly ? "mx-auto w-full max-w-3xl" : ""
+                    }`}
+                >
+                    <textarea
+                        value={title}
+                        onChange={(e) => onTitleChange(e.target.value)}
+                        placeholder={t("blog.titlePlaceholder")}
+                        rows={1}
+                        className="w-full resize-none overflow-hidden border-none bg-transparent text-display font-bold tracking-tight text-ink outline-none placeholder:text-ink-faint sm:text-[28px]"
+                    />
+                    <div className="mt-3">{renderToolbar()}</div>
                 </div>
                 <textarea
                     ref={textareaRef}
@@ -343,10 +391,12 @@ const PublishEditor = forwardRef(
                         )
                     }
                     placeholder={t("blog.contentPlaceholder")}
-                    className="min-h-0 flex-1 resize-none border-none bg-canvas px-5 py-6 font-mono text-body leading-7 text-ink outline-none placeholder:text-ink-faint sm:px-8"
+                    className={`min-h-0 flex-1 resize-none border-none bg-canvas px-5 py-5 font-mono text-body leading-7 text-ink outline-none placeholder:text-ink-faint sm:px-8 ${
+                        isWriteOnly ? "mx-auto w-full max-w-3xl" : ""
+                    }`}
                 />
-                <div className="flex h-9 shrink-0 items-center justify-between border-t border-border bg-surface-muted/50 px-4 text-micro text-ink-faint">
-                    <div className="flex items-center gap-5">
+                <div className="flex h-8 shrink-0 items-center justify-between border-t border-border-subtle px-5 text-micro tabular-nums text-ink-faint sm:px-8">
+                    <div className="flex items-center gap-4">
                         <span>
                             {t("blog.editor.characters", {
                                 count: content.length,
@@ -363,71 +413,43 @@ const PublishEditor = forwardRef(
 
         return (
             <>
-                <div className="flex h-full min-h-0 flex-col">
-                    <div className="flex min-h-16 shrink-0 items-center gap-3 border-b border-border bg-canvas px-4 sm:px-6">
-                        <textarea
-                            value={title}
-                            onChange={(e) => onTitleChange(e.target.value)}
-                            placeholder={t("blog.titlePlaceholder")}
-                            rows={1}
-                            className="min-w-0 flex-1 resize-none overflow-hidden border-none bg-transparent text-heading font-semibold text-ink outline-none placeholder:text-ink-faint sm:text-2xl"
-                        />
-                        {isMobile && (
-                            <div className="flex shrink-0 bg-surface-muted p-1 rounded-lg border border-border">
-                                <button
-                                    onClick={onEditMode}
-                                    title={t("blog.edit", "Edit")}
-                                    className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${!isPreview ? "bg-canvas text-ink-secondary " : "text-ink-muted"}`}
-                                >
-                                    <Edit3 className="w-5 h-5" />
-                                </button>
-                                <button
-                                    onClick={onPreviewMode}
-                                    title={t("blog.preview", "Preview")}
-                                    className={`flex h-11 w-11 items-center justify-center rounded-md transition-colors ${isPreview ? "bg-canvas text-ink-secondary " : "text-ink-muted"}`}
-                                >
-                                    <Eye className="w-5 h-5" />
-                                </button>
+                <div className="h-full min-h-0">
+                    {editorMode === "preview" ? (
+                        <section className="flex h-full min-h-0 flex-col bg-canvas">
+                            {renderPreviewToolbar("publish-preview-only-style")}
+                            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+                                {renderPreview()}
                             </div>
-                        )}
-                    </div>
-                    <div className="min-h-0 flex-1">
-                        {isMobile ? (
-                            isPreview ? (
-                                <section className="flex h-full min-h-0 flex-col bg-surface">
-                                    <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
-                                        {renderPreview()}
-                                    </div>
-                                    <div className="flex h-9 shrink-0 items-center justify-end border-t border-border bg-surface-muted/50 px-4 text-micro text-ink-faint">
-                                        {t("blog.editor.previewMode")}
-                                    </div>
-                                </section>
-                            ) : (
-                                renderEditor()
-                            )
-                        ) : (
-                            <div className="grid h-full min-h-0 grid-cols-2">
-                                {renderEditor()}
-                                <section className="flex min-h-0 flex-col border-l border-border bg-surface">
-                                    <div
-                                        ref={previewScrollRef}
-                                        onScroll={(event) =>
-                                            syncScroll(
-                                                event.currentTarget,
-                                                textareaRef.current,
-                                            )
-                                        }
-                                        className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"
-                                    >
-                                        {renderPreview()}
-                                    </div>
-                                    <div className="flex h-9 shrink-0 items-center justify-end border-t border-border bg-surface-muted/50 px-4 text-micro text-ink-faint">
-                                        {t("blog.editor.previewMode")}
-                                    </div>
-                                </section>
-                            </div>
-                        )}
-                    </div>
+                        </section>
+                    ) : editorMode === "write" ? (
+                        renderEditor()
+                    ) : (
+                        <div className="grid h-full min-h-0 grid-cols-2">
+                            {renderEditor()}
+                            <section className="flex min-h-0 flex-col border-l border-border-subtle bg-surface/40">
+                                {renderPreviewToolbar(
+                                    "publish-split-preview-style",
+                                )}
+                                <div
+                                    ref={previewScrollRef}
+                                    onScroll={(event) =>
+                                        syncScroll(
+                                            event.currentTarget,
+                                            textareaRef.current,
+                                        )
+                                    }
+                                    className="min-h-0 flex-1 overflow-y-auto custom-scrollbar"
+                                >
+                                    {renderPreview()}
+                                </div>
+                                <div className="flex h-8 shrink-0 items-center justify-end border-t border-border-subtle px-5 text-micro text-ink-faint">
+                                    {previewStyle === "wechat"
+                                        ? t("blog.wechatPreview.wechatStyle")
+                                        : t("blog.editor.previewMode")}
+                                </div>
+                            </section>
+                        </div>
+                    )}
                 </div>
 
                 <BlogImageLibraryModal

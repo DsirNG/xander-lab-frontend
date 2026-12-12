@@ -1,4 +1,5 @@
 import React from "react";
+import { MemoryRouter } from "react-router-dom";
 import {
     act,
     fireEvent,
@@ -19,6 +20,7 @@ vi.mock("@api", () => ({ isRequestCancelled: () => false }));
 vi.mock("../services/adminService", () => ({
     adminService: {
         getWechatCredential: vi.fn(),
+        saveWechatCredential: vi.fn(),
         getVirtualPaySettings: vi.fn(),
         saveVirtualPaySettings: vi.fn(),
     },
@@ -39,9 +41,16 @@ const settings = {
     pro: { productId: "PRO", priceCents: 400, durationDays: 30 },
     ultra: { productId: "ULTRA", priceCents: 1000, durationDays: 30 },
 };
-const save = () => screen.getAllByRole("button", { name: "common.save" })[0];
-const ready = () =>
-    screen.findByLabelText("admin.wechatCredential.pointsCardEnabled 1");
+const save = () => screen.getByRole("button", { name: "common.save" });
+const openPointsTab = async () => {
+    fireEvent.click(
+        await screen.findByRole("tab", {
+            name: "admin.wechatCredential.pointsCardsTitle",
+        }),
+    );
+    return screen.findByLabelText("admin.wechatCredential.pointsCardEnabled 1");
+};
+const ready = () => openPointsTab();
 const inputs = (key) =>
     screen.getAllByLabelText(`admin.wechatCredential.${key}`);
 beforeEach(() => {
@@ -58,7 +67,7 @@ it("configures three cards, calculates cents and prevents duplicate saves while 
                 resolve = done;
             }),
     );
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await ready();
     for (const [i, n] of [10, 50, 100].entries()) {
         fireEvent.change(inputs("pointsCardId")[i], {
@@ -98,7 +107,7 @@ it("configures three cards, calculates cents and prevents duplicate saves while 
     await waitFor(() => expect(save()).toBeEnabled());
 });
 it("rejects incomplete, invalid quantities and duplicate IDs before sending", async () => {
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await ready();
     fireEvent.click(
         screen.getByLabelText("admin.wechatCredential.pointsCardEnabled 1"),
@@ -135,7 +144,7 @@ it("preserves failed edits and sends disabled cards or explicit empty arrays", a
     adminService.saveVirtualPaySettings.mockRejectedValueOnce({
         response: { data: { message: "save failed" } },
     });
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await ready();
     expect(inputs("pointsCardId")[0]).toHaveValue("POINTS_50");
     fireEvent.click(
@@ -162,7 +171,7 @@ it("preserves failed edits and sends disabled cards or explicit empty arrays", a
 });
 it("blocks empty-form saves when loading fails and allows retry", async () => {
     adminService.getVirtualPaySettings.mockRejectedValue(new Error("offline"));
-    render(<AdminWechatCredentialPage />);
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
     await screen.findByRole("alert");
     expect(
         screen.queryByRole("button", { name: "common.save" }),
@@ -171,4 +180,20 @@ it("blocks empty-form saves when loading fails and allows retry", async () => {
     fireEvent.click(screen.getByRole("button", { name: "admin.wechatCredential.pointsCardsRetry" }));
     await ready();
     expect(save()).toBeEnabled();
+});
+
+it("saves the managed QR environment without requiring the stored AppSecret again", async () => {
+    adminService.getWechatCredential.mockResolvedValue({ appId: "wx-test", secretConfigured: true, envVersion: "trial" });
+    adminService.saveWechatCredential.mockResolvedValue({});
+    render(<MemoryRouter><AdminWechatCredentialPage /></MemoryRouter>);
+    fireEvent.click(
+        await screen.findByRole("combobox", {
+            name: "admin.wechatCredential.envVersion",
+        }),
+    );
+    fireEvent.click(screen.getByText("admin.wechatCredential.envrelease"));
+    fireEvent.click(save());
+    await waitFor(() => expect(adminService.saveWechatCredential).toHaveBeenCalledWith({
+        appId: "wx-test", appSecret: "", envVersion: "release",
+    }));
 });

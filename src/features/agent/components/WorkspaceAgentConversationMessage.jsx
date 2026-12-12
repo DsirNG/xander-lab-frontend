@@ -1,54 +1,95 @@
-import { FileText } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import FileArtifactIcon from "./FileArtifactIcon";
+import { useAgentImagePreview } from "./AgentImagePreview";
 import AgentMarkdown from "./AgentMarkdown";
+import PluginIcon from "./PluginIcon";
+import { tokenizePluginMentions } from "./pluginMention";
 import AgentMessageActions from "./AgentMessageActions";
 import { AgentThoughtCard } from "./AgentConversationMessage";
-import { cleanImageMarkdown } from "./imageResult";
+import { formatImageReplyContent } from "./imageResult";
 
 const formatMessageTime = (value) => {
     if (!value) return null;
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
     return new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
     }).format(date);
 };
 
 export const WorkspaceAgentThoughtCard = AgentThoughtCard;
 
-const MessageAttachments = ({ attachments = [] }) =>
-    attachments.length ? (
+const MessageAttachments = ({ attachments = [] }) => {
+    const imagePreview = useAgentImagePreview();
+    if (!attachments.length) return null;
+
+    return (
         <div className="mb-2 flex max-w-full flex-wrap gap-2">
             {attachments.map((attachment) =>
                 attachment.contentType?.startsWith("image/") ? (
-                    <a
+                    imagePreview?.openImage ? (
+                        <button
+                            key={`${attachment.url}-${attachment.name}`}
+                            type="button"
+                            onClick={() =>
+                                imagePreview.openImage({
+                                    url: attachment.url,
+                                    title: attachment.name,
+                                })
+                            }
+                            aria-label={attachment.name}
+                            className="group/img block overflow-hidden rounded-control border border-border transition-all duration-150 hover:border-border-strong hover:shadow-subtle"
+                        >
+                            <img
+                                src={attachment.url}
+                                alt={attachment.name}
+                                className="h-20 w-20 object-cover transition-transform duration-200 group-hover/img:scale-[1.04]"
+                            />
+                        </button>
+                    ) : (
+                        <a
+                            key={`${attachment.url}-${attachment.name}`}
+                            href={attachment.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block"
+                        >
+                            <img
+                                src={attachment.url}
+                                alt={attachment.name}
+                                className="h-20 w-20 rounded-control border border-border object-cover"
+                            />
+                        </a>
+                    )
+                ) : imagePreview?.openFile ? (
+                    <button
                         key={`${attachment.url}-${attachment.name}`}
-                        href={attachment.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block"
+                        type="button"
+                        onClick={() => imagePreview.openFile(attachment)}
+                        className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface-elevated px-3 py-2 text-caption text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover"
                     >
-                        <img
-                            src={attachment.url}
-                            alt={attachment.name}
-                            className="h-20 w-20 rounded-control border border-border object-cover"
-                        />
-                    </a>
+                        <FileArtifactIcon filename={attachment.name} className="h-10 w-10" />
+                        <span className="truncate">{attachment.name}</span>
+                    </button>
                 ) : (
                     <a
                         key={`${attachment.url}-${attachment.name}`}
                         href={attachment.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface px-3 py-2 text-caption text-ink hover:bg-surface-muted"
+                        className="flex max-w-64 items-center gap-2 rounded-control border border-border bg-surface-elevated px-3 py-2 text-caption text-ink transition-colors duration-150 hover:border-border-strong hover:bg-surface-hover"
                     >
-                        <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
+                        <FileArtifactIcon filename={attachment.name} className="h-10 w-10" />
                         <span className="truncate">{attachment.name}</span>
                     </a>
                 ),
             )}
         </div>
-    ) : null;
+    );
+};
 
 const WorkspaceAgentConversationMessage = ({
     role,
@@ -59,56 +100,156 @@ const WorkspaceAgentConversationMessage = ({
     createdAt,
     onEdit,
     onRegenerate,
-}) => (
-    <div
-        className={`flex w-full ${role === "user" ? "justify-end" : "justify-start"}`}
-    >
+    editing = false,
+    editValue = "",
+    onEditChange,
+    onEditCancel,
+    onEditSubmit,
+    children,
+}) => {
+    const { t } = useTranslation();
+    const formattedTime = formatMessageTime(createdAt);
+    const isUser = role === "user";
+
+    return (
         <div
-            className={
-                role === "user"
-                    ? "max-w-[85%] text-body leading-6 text-ink sm:max-w-[75%]"
-                    : "w-full min-w-0 py-1 text-body leading-6 text-ink"
-            }
+            className={`group/msg flex w-full ${isUser ? "justify-end" : "justify-start"}`}
         >
-            {role === "user" ? (
-                <div className="rounded-panel bg-surface-muted px-4 py-2.5">
-                    <MessageAttachments attachments={attachments} />
-                    <span className="whitespace-pre-wrap">{content}</span>
-                </div>
-            ) : isStreaming ? (
-                content ? (
-                    <AgentMarkdown
-                        content={cleanImageMarkdown(content, imageUrls)}
-                        isStreaming
-                    />
-                ) : (
-                    <span
-                        className="inline-flex items-center gap-1 px-1"
-                        role="status"
-                        aria-live="polite"
+            <div
+                className={
+                    isUser
+                        ? "flex max-w-[85%] flex-col items-end text-[15px] leading-7 text-ink sm:max-w-[75%]"
+                        : "w-full min-w-0 py-1 text-[15px] leading-7 text-ink"
+                }
+            >
+                {isUser ? (
+                    <div
+                        className={`rounded-2xl bg-accent/10 px-4 py-2.5 ${
+                            editing ? "w-full" : "w-fit max-w-full"
+                        }`}
                     >
-                        {[0, 1, 2].map((index) => (
-                            <span
-                                key={index}
-                                className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70"
-                                style={{ animationDelay: `${index * 140}ms` }}
-                            />
-                        ))}
-                    </span>
-                )
-            ) : (
-                <AgentMarkdown
-                    content={cleanImageMarkdown(content, imageUrls)}
-                />
-            )}
-            <AgentMessageActions content={content} role={role} isStreaming={isStreaming} onEdit={onEdit} onRegenerate={onRegenerate} />
-            {formatMessageTime(createdAt) ? (
-                <div className={`mt-1 text-micro text-ink-faint ${role === "user" ? "text-right" : "text-left"}`}>
-                    {formatMessageTime(createdAt)}
-                </div>
-            ) : null}
+                        <MessageAttachments attachments={attachments} />
+                        {editing ? (
+                            <>
+                                <textarea
+                                    autoFocus
+                                    aria-label={t("blog.agentChat.editMessage")}
+                                    value={editValue}
+                                    onChange={(event) => onEditChange?.(event.target.value)}
+                                    onKeyDown={(event) => {
+                                        if (event.nativeEvent.isComposing) return;
+                                        if (event.key === "Escape") onEditCancel?.();
+                                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                                            event.preventDefault();
+                                            onEditSubmit?.();
+                                        }
+                                    }}
+                                    className="min-h-24 w-full resize-none bg-transparent text-body leading-6 text-ink outline-none"
+                                />
+                                <div className="mt-3 flex justify-end gap-2">
+                                    <button type="button" onClick={onEditCancel} className="rounded-control border border-border px-4 py-2 text-caption text-ink-secondary">{t("common.cancel")}</button>
+                                    <button type="button" onClick={onEditSubmit} disabled={!editValue.trim()} className="rounded-control bg-ink px-4 py-2 text-caption text-canvas disabled:opacity-50">{t("blog.agentChat.send")}</button>
+                                </div>
+                            </>
+                        ) : (() => {
+                            const tokens = tokenizePluginMentions(content);
+                            if (
+                                !tokens.some(
+                                    (token) => token.type === "mention",
+                                )
+                            ) {
+                                return (
+                                    <span className="whitespace-pre-wrap">
+                                        {content}
+                                    </span>
+                                );
+                            }
+                            return (
+                                <span className="whitespace-pre-wrap">
+                                    {tokens.map((token, idx) =>
+                                        token.type === "mention" ? (
+                                            <span
+                                                key={`${token.raw}-${idx}`}
+                                                className="inline-flex items-center gap-1 align-baseline font-medium text-[#1a73e8] dark:text-[#60a5fa]"
+                                            >
+                                                <PluginIcon
+                                                    pluginKey={token.pluginKey}
+                                                    className="inline-block h-4 w-4 shrink-0 translate-y-[1px]"
+                                                />
+                                                <span>{token.label}</span>
+                                            </span>
+                                        ) : (
+                                            <span key={idx}>{token.value}</span>
+                                        ),
+                                    )}
+                                </span>
+                            );
+                        })()}
+                    </div>
+                ) : isStreaming ? (
+                    content ? (
+                        <AgentMarkdown
+                            content={formatImageReplyContent(content, imageUrls)}
+                            isStreaming
+                        />
+                    ) : (
+                        <span
+                            className="inline-flex items-center gap-1 px-1"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            {[0, 1, 2].map((index) => (
+                                <span
+                                    key={index}
+                                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-current opacity-70"
+                                    style={{
+                                        animationDelay: `${index * 140}ms`,
+                                    }}
+                                />
+                            ))}
+                        </span>
+                    )
+                ) : (
+                    <AgentMarkdown
+                        content={formatImageReplyContent(content, imageUrls)}
+                    />
+                )}
+                {role === "assistant" && children ? (
+                    <div className="mt-4 flex min-w-0 flex-col gap-4">
+                        {children}
+                    </div>
+                ) : null}
+
+                {!editing && !isStreaming && (content || formattedTime) ? (
+                    <div
+                        className={`mt-1.5 flex items-center gap-2.5 text-micro transition-opacity duration-150 ${
+                            isUser
+                                ? "justify-end opacity-0 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
+                                : "justify-start opacity-60 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100"
+                        }`}
+                    >
+                        {isUser && formattedTime ? (
+                            <span className="text-micro tabular-nums text-ink-faint">
+                                {formattedTime}
+                            </span>
+                        ) : null}
+                        <AgentMessageActions
+                            content={content}
+                            role={role}
+                            isStreaming={isStreaming}
+                            onEdit={onEdit}
+                            onRegenerate={onRegenerate}
+                        />
+                        {!isUser && formattedTime ? (
+                            <span className="text-micro tabular-nums text-ink-faint">
+                                {formattedTime}
+                            </span>
+                        ) : null}
+                    </div>
+                ) : null}
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 export default WorkspaceAgentConversationMessage;

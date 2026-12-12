@@ -1,31 +1,136 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { agentConversationService } from "../services/agentConversationService";
 
 const MAX_ATTACHMENTS = 5;
 const MAX_ATTACHMENT_SIZE_BYTES = 20 * 1024 * 1024;
+
+let nextClientId = 1;
+const createClientId = () => `att-${Date.now()}-${nextClientId++}`;
+
+const isCanceledError = (error) =>
+    error?.code === "ERR_CANCELED" ||
+    error?.name === "CanceledError" ||
+    error?.name === "AbortError";
+
+const revokePreviewUrl = (url) => {
+    if (url && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(url);
+    }
+};
+
+const toPayloadAttachment = (item) => {
+    const payload = {
+        id: item.id,
+        url: item.url,
+        name: item.name,
+        contentType: item.contentType,
+        size: item.size,
+    };
+    if (item.mediaAssetId != null) payload.mediaAssetId = item.mediaAssetId;
+    return payload;
+};
 
 /**
  * Shared by the full-screen and workspace agent entry points.
  * Attachment rules are Agent-specific, so this remains inside the Feature.
  */
 const useAgentAttachments = ({ t, toast }) => {
-    const [attachments, setAttachments] = useState([]);
-    const [uploadingAttachments, setUploadingAttachments] = useState(false);
-    const pendingUploads = useRef(0);
-    const attachmentsRef = useRef(attachments);
-    attachmentsRef.current = attachments;
+    const [items, setItems] = useState([]);
+    const itemsRef = useRef([]);
+    const controllersRef = useRef(new Map());
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        const controllers = controllersRef.current;
+        return () => {
+            mountedRef.current = false;
+            controllers.forEach((controller) => controller.abort());
+            controllers.clear();
+            itemsRef.current.forEach((item) => revokePreviewUrl(item.previewUrl));
+        };
+    }, []);
+
+    const updateItems = useCallback((updater) => {
+        setItems((current) => {
+            const next = typeof updater === "function" ? updater(current) : updater;
+            itemsRef.current = next;
+            return next;
+        });
+    }, []);
+
+    const startUpload = useCallback(
+        (clientId, file) => {
+            const controller = new AbortController();
+            controllersRef.current.set(clientId, controller);
+
+            const onProgress = (percent) => {
+                if (!mountedRef.current || controller.signal.aborted) return;
+                const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+                updateItems((current) =>
+                    current.map((item) =>
+                        item.clientId === clientId && item.status === "uploading"
+                            ? { ...item, progress: clamped }
+                            : item,
+                    ),
+                );
+            };
+
+            void agentConversationService
+                .uploadAttachment(file, onProgress, { signal: controller.signal })
+                .then((uploaded) => {
+                    controllersRef.current.delete(clientId);
+                    if (!mountedRef.current || controller.signal.aborted) return;
+                    updateItems((current) =>
+                        current.map((item) => {
+                            if (item.clientId !== clientId) return item;
+                            revokePreviewUrl(item.previewUrl);
+                            return {
+                                ...uploaded,
+                                clientId,
+                                status: "ready",
+                                progress: 100,
+                            };
+                        }),
+                    );
+                })
+                .catch((error) => {
+                    controllersRef.current.delete(clientId);
+                    if (!mountedRef.current || controller.signal.aborted || isCanceledError(error)) {
+                        return;
+                    }
+                    const message =
+                        error?.response?.data?.message ||
+                        (error?.name === "HttpError" ? error.message : "") ||
+                        t("blog.agentChat.attachmentUploadFailed");
+                    updateItems((current) =>
+                        current.map((item) =>
+                            item.clientId === clientId
+                                ? { ...item, status: "error", progress: 0, errorMessage: message }
+                                : item,
+                        ),
+                    );
+                    toast.error(message);
+                });
+        },
+        [t, toast, updateItems],
+    );
 
     const handleFilesSelected = useCallback(
-        async (files) => {
-            const remaining = Math.max(0, MAX_ATTACHMENTS - attachmentsRef.current.length - pendingUploads.current);
+        (files) => {
+            const activeCount = itemsRef.current.filter(
+                (item) => item.status !== "error",
+            ).length;
+            const remaining = Math.max(0, MAX_ATTACHMENTS - activeCount);
             if (!remaining) {
                 toast.warning(t("blog.agentChat.attachmentLimit"));
                 return;
             }
 
             const selected = files.slice(0, remaining);
-            if (files.length > remaining)
+            if (files.length > remaining) {
                 toast.warning(t("blog.agentChat.attachmentLimit"));
+            }
 
             const valid = selected.filter((file) => {
                 if (file.size <= MAX_ATTACHMENT_SIZE_BYTES) return true;
@@ -38,54 +143,122 @@ const useAgentAttachments = ({ t, toast }) => {
             });
             if (!valid.length) return;
 
-            pendingUploads.current += valid.length;
-            setUploadingAttachments(true);
-            try {
-                const settled = await Promise.allSettled(
-                    valid.map((file) =>
-                        agentConversationService.uploadAttachment(file),
-                    ),
-                );
-                const uploaded = settled
-                    .filter((item) => item.status === "fulfilled")
-                    .map((item) => item.value);
-                if (uploaded.length) {
-                    attachmentsRef.current = [...attachmentsRef.current, ...uploaded].slice(0, MAX_ATTACHMENTS);
-                    setAttachments((current) =>
-                        [...current, ...uploaded].slice(0, MAX_ATTACHMENTS),
-                    );
-                }
-                if (settled.some((item) => item.status === "rejected")) {
-                    toast.error(t("blog.agentChat.attachmentUploadFailed"));
-                }
-            } finally {
-                pendingUploads.current -= valid.length;
-                setUploadingAttachments(pendingUploads.current > 0);
-            }
+            const placeholders = valid.map((file) => {
+                const clientId = createClientId();
+                const contentType = file.type || "application/octet-stream";
+                const previewUrl =
+                    contentType.startsWith("image/") &&
+                    typeof URL !== "undefined" &&
+                    typeof URL.createObjectURL === "function"
+                        ? URL.createObjectURL(file)
+                        : null;
+                return {
+                    clientId,
+                    status: "uploading",
+                    name: file.name,
+                    contentType,
+                    size: file.size,
+                    progress: 0,
+                    previewUrl,
+                    file,
+                };
+            });
+
+            updateItems((current) => [...current, ...placeholders]);
+            placeholders.forEach((placeholder) => {
+                startUpload(placeholder.clientId, placeholder.file);
+            });
         },
-        [t, toast],
+        [startUpload, t, toast, updateItems],
     );
 
-    const handleRemoveAttachment = useCallback((url) => {
-        setAttachments((current) =>
-            current.filter((attachment) => attachment.url !== url),
-        );
-    }, []);
+    const handleRemoveAttachment = useCallback(
+        (identifier) => {
+            const target = itemsRef.current.find(
+                (item) => item.clientId === identifier || item.url === identifier,
+            );
+            if (!target) return;
+            const controller = controllersRef.current.get(target.clientId);
+            if (controller) {
+                controller.abort();
+                controllersRef.current.delete(target.clientId);
+            }
+            revokePreviewUrl(target.previewUrl);
+            updateItems((current) =>
+                current.filter((item) => item.clientId !== target.clientId),
+            );
+        },
+        [updateItems],
+    );
 
-    const clearAttachments = useCallback((submitted = null) => {
-        const urls = submitted && new Set(submitted.map((file) => file.url));
-        setAttachments((current) => {
-            const next = urls ? current.filter((file) => !urls.has(file.url)) : [];
-            attachmentsRef.current = next;
-            return next;
-        });
-    }, []);
+    const handleRetryAttachment = useCallback(
+        (clientId) => {
+            const target = itemsRef.current.find(
+                (item) => item.clientId === clientId && item.status === "error" && item.file,
+            );
+            if (!target) return;
+            const activeCount = itemsRef.current.filter(
+                (item) => item.status !== "error",
+            ).length;
+            if (activeCount >= MAX_ATTACHMENTS) {
+                toast.warning(t("blog.agentChat.attachmentLimit"));
+                return;
+            }
+            updateItems((current) =>
+                current.map((item) =>
+                    item.clientId === clientId
+                        ? { ...item, status: "uploading", progress: 0, errorMessage: null }
+                        : item,
+                ),
+            );
+            startUpload(clientId, target.file);
+        },
+        [startUpload, t, toast, updateItems],
+    );
+
+    const clearAttachments = useCallback(
+        (submitted = null) => {
+            if (!submitted) {
+                controllersRef.current.forEach((controller) => controller.abort());
+                controllersRef.current.clear();
+                itemsRef.current.forEach((item) => revokePreviewUrl(item.previewUrl));
+                updateItems([]);
+                return;
+            }
+            const urls = new Set(submitted.map((file) => file.url));
+            updateItems((current) =>
+                current.filter((item) => {
+                    if (item.status === "ready" && urls.has(item.url)) {
+                        revokePreviewUrl(item.previewUrl);
+                        return false;
+                    }
+                    return true;
+                }),
+            );
+        },
+        [updateItems],
+    );
+
+    const attachments = useMemo(
+        () =>
+            items
+                .filter((item) => item.status === "ready")
+                .map(toPayloadAttachment),
+        [items],
+    );
+
+    const uploadingAttachments = useMemo(
+        () => items.some((item) => item.status === "uploading"),
+        [items],
+    );
 
     return {
         attachments,
+        attachmentItems: items,
         uploadingAttachments,
         handleFilesSelected,
         handleRemoveAttachment,
+        handleRetryAttachment,
         clearAttachments,
     };
 };

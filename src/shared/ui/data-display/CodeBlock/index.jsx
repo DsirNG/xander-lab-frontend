@@ -8,7 +8,7 @@ import {
 import { Code2, Copy, Check, FileCode2, Play } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 
-const PREVIEWABLE_LANGUAGES = new Set(["html", "htm", "svg"]);
+const PREVIEWABLE_LANGUAGES = new Set(["html", "htm", "svg", "abc"]);
 const LANGUAGE_LABELS = {
     bash: "Bash",
     shell: "Shell",
@@ -25,6 +25,7 @@ const LANGUAGE_LABELS = {
     htm: "HTML",
     css: "CSS",
     svg: "SVG",
+    abc: "ABC",
     yaml: "YAML",
     yml: "YAML",
     sql: "SQL",
@@ -226,6 +227,7 @@ const CodeBlock = memo(
                         }`}
                     >
                         <SyntaxHighlighter
+                            codeTagProps={{ style: { background: "transparent", padding: 0 } }}
                             language={
                                 normalizedLanguage === "htm"
                                     ? "html"

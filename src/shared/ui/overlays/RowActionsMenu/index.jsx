@@ -6,6 +6,7 @@ import React, {
     useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { MoreHorizontal } from "lucide-react";
 import Button from "@shared/ui/primitives/Button";
 
@@ -17,13 +18,16 @@ const SIZE_CLASSES = {
 
 const VIEWPORT_GAP = 8;
 
+const POPOVER_SPRING = {
+    type: "spring",
+    stiffness: 520,
+    damping: 36,
+    mass: 0.7,
+};
+
 /**
  * 列表行操作菜单：单个图标按钮触发，点击外部 / Esc 关闭，
- * 点击菜单项后自动收起并执行对应操作。
- *
- * 菜单通过 Portal 挂到 body，并做视口边界检查：
- * 下方空间不足时自动向上展开，左右边距不足时自动收拢到视口内，
- * 跟随滚动 / 缩放重新定位，避免被列表的滚动容器裁剪。
+ * 带视口边界自适应与微弹层入场 / 退场动画。
  */
 const RowActionsMenu = ({
     actions = [],
@@ -35,6 +39,9 @@ const RowActionsMenu = ({
     const anchorRef = useRef(null);
     const menuRef = useRef(null);
     const [position, setPosition] = useState(null);
+    const reduceMotion = useReducedMotion();
+    const skipMotion =
+        Boolean(reduceMotion) || import.meta.env.MODE === "test";
 
     const layoutMenu = useCallback(() => {
         const anchor = anchorRef.current;
@@ -60,12 +67,14 @@ const RowActionsMenu = ({
             viewportWidth - VIEWPORT_GAP - maxWidth,
         );
 
-        let top = placeAbove ? anchorRect.top - menuHeight : anchorRect.bottom;
+        let top = placeAbove
+            ? anchorRect.top - menuHeight - 4
+            : anchorRect.bottom + 4;
         top = placeAbove
             ? Math.max(top, VIEWPORT_GAP)
             : Math.min(top, viewportHeight - menuHeight - VIEWPORT_GAP);
 
-        setPosition({ top, left, width: maxWidth });
+        setPosition({ top, left, width: maxWidth, placeAbove });
     }, [align]);
 
     useEffect(() => {
@@ -107,6 +116,47 @@ const RowActionsMenu = ({
         item.onClick?.();
     };
 
+    const renderMenuItems = () =>
+        actions.map((item) => {
+            const Icon = item.icon;
+            return (
+                <Button
+                    key={item.key}
+                    role="menuitem"
+                    disabled={item.disabled || item.loading}
+                    loading={item.loading}
+                    icon={Icon}
+                    variant={item.danger ? "dangerOutline" : "ghost"}
+                    size="sm"
+                    onClick={() => handleItemClick(item)}
+                    className={`h-auto w-full justify-start rounded-menu-item border-0 px-3 py-2 text-left truncate transition-colors ${
+                        item.danger
+                            ? "bg-transparent text-danger hover:bg-danger-soft hover:text-danger-fg"
+                            : "text-ink-secondary hover:bg-surface-hover hover:text-ink"
+                    }`}
+                >
+                    {item.loading && item.loadingLabel
+                        ? item.loadingLabel
+                        : item.label}
+                </Button>
+            );
+        });
+
+    const menuStyle = position
+        ? {
+              top: position.top,
+              left: position.left,
+              width: position.width,
+              transformOrigin: `${align === "left" ? "left" : "right"} ${
+                  position.placeAbove ? "bottom" : "top"
+              }`,
+          }
+        : undefined;
+
+    const menuCls = `spatial-glass-card fixed z-[var(--z-popover,1100)] max-h-[70vh] w-44 overflow-y-auto overflow-x-hidden rounded-menu p-1 ${
+        position ? "" : "invisible"
+    }`;
+
     return (
         <>
             <div className="relative" ref={anchorRef}>
@@ -118,55 +168,50 @@ const RowActionsMenu = ({
                     variant="ghost"
                     size={SIZE_CLASSES[size] || "sm"}
                     icon={MoreHorizontal}
-                    className="text-ink-muted hover:text-ink hover:bg-surface-muted rounded-control transition-colors"
+                    className="rounded-full text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                 />
             </div>
 
-            {open
+            {typeof document !== "undefined"
                 ? createPortal(
-                      <div
-                          ref={menuRef}
-                          role="menu"
-                          style={
-                              position
-                                  ? {
-                                        top: position.top,
-                                        left: position.left,
-                                        width: position.width,
-                                    }
-                                  : undefined
-                          }
-                          className={`fixed z-50 max-h-[70vh] w-40 overflow-y-auto overflow-x-hidden rounded-menu border border-border bg-canvas p-1 shadow-float ${position ? "" : "invisible"}`}
-                      >
-                          {actions.map((item) => {
-                              const Icon = item.icon;
-                              return (
-                                  <Button
-                                      key={item.key}
-                                      role="menuitem"
-                                      disabled={item.disabled || item.loading}
-                                      loading={item.loading}
-                                      icon={Icon}
-                                      variant={
-                                          item.danger
-                                              ? "dangerOutline"
-                                              : "ghost"
-                                      }
-                                      size="sm"
-                                      onClick={() => handleItemClick(item)}
-                                      className={`h-auto w-full justify-start rounded-menu-item border-0 px-3 py-2 text-left truncate transition-colors ${
-                                          item.danger
-                                              ? "text-danger hover:bg-danger-soft hover:text-danger-fg"
-                                              : "text-ink-secondary hover:bg-surface-muted hover:text-ink"
-                                      }`}
+                      skipMotion ? (
+                          open ? (
+                              <div
+                                  ref={menuRef}
+                                  role="menu"
+                                  style={menuStyle}
+                                  className={menuCls}
+                              >
+                                  {renderMenuItems()}
+                              </div>
+                          ) : null
+                      ) : (
+                          <AnimatePresence>
+                              {open ? (
+                                  <motion.div
+                                      key="row-actions-menu"
+                                      ref={menuRef}
+                                      role="menu"
+                                      style={menuStyle}
+                                      initial={{
+                                          opacity: 0,
+                                          scale: 0.94,
+                                          y: position?.placeAbove ? 4 : -4,
+                                      }}
+                                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                                      exit={{
+                                          opacity: 0,
+                                          scale: 0.96,
+                                          transition: { duration: 0.12 },
+                                      }}
+                                      transition={POPOVER_SPRING}
+                                      className={menuCls}
                                   >
-                                      {item.loading && item.loadingLabel
-                                          ? item.loadingLabel
-                                          : item.label}
-                                  </Button>
-                              );
-                          })}
-                      </div>,
+                                      {renderMenuItems()}
+                                  </motion.div>
+                              ) : null}
+                          </AnimatePresence>
+                      ),
                       document.body,
                   )
                 : null}

@@ -37,8 +37,10 @@ export default function useAppUpdate() {
 
     useEffect(() => {
         const handleUpdateRequired = () => setUpdateRequired(true);
-        const handlePreloadError = (event) => {
-            event.preventDefault();
+        const handlePreloadError = () => {
+            // Do not call event.preventDefault(): Vite resolves the failed dynamic import
+            // to `undefined` when prevented, which turns a recognizable chunk-load error
+            // into a generic TypeError inside React.lazy / .then() destructuring.
             requireAppUpdate();
         };
         const handleVisibilityChange = () => {

@@ -13,12 +13,13 @@ import {
 } from "../utils/conversationState";
 import { useAgentConversationLive } from "./useAgentConversationLive";
 import { useAgentSessions } from "./useAgentSessions";
+import { restoreResultMessages } from "../components/resultCardModel";
 
 const MAX_RECONNECT_DELAY_MS = 5000;
 /**
  * Dindor 对话状态：服务端快照是事实来源，SSE 仅负责增量反馈与断线续传。
  */
-export const useAgentConversation = ({ conversationId }) => {
+export const useAgentConversation = ({ conversationId, enabled = true }) => {
     const { t: translate } = useTranslation();
     const translateRef = useRef(translate);
     useEffect(() => {
@@ -40,16 +41,17 @@ export const useAgentConversation = ({ conversationId }) => {
         markConversationRead,
         setConversationPinned,
         markSessionRunning,
-    } = useAgentSessions();
+    } = useAgentSessions({ enabled });
     const [conversation, setConversation] = useState(null);
     const [messages, setMessages] = useState([]);
     const [workspaceResults, setWorkspaceResults] = useState([]);
-    const [loading, setLoading] = useState(Boolean(routeConversationId));
+    const [loading, setLoading] = useState(Boolean(enabled && routeConversationId));
     const [creating, setCreating] = useState(false);
     const [running, setRunning] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [approvals, setApprovals] = useState([]);
     const [decidingApprovalId, setDecidingApprovalId] = useState(null);
+    const approvalLockRef = useRef(false);
     const [liveSteps, setLiveSteps] = useState([]);
     const [reconnecting, setReconnecting] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
@@ -145,6 +147,9 @@ export const useAgentConversation = ({ conversationId }) => {
             }
 
             setConversation(snapshot);
+            if (snapshot?.status === "awaiting_approval") {
+                setLiveSteps(current => current.filter(step => step.type !== "user" && step.type !== "tool" && step.type !== "tool_delta"));
+            }
             setWorkspaceResults(
                 Array.isArray(detail.workspaceResults)
                     ? detail.workspaceResults
@@ -152,7 +157,7 @@ export const useAgentConversation = ({ conversationId }) => {
             );
             setMessages(
                 collapsePlanUpdates(
-                    restorePlanMessage(detail.messages, snapshot),
+                    restorePlanMessage(restoreResultMessages(detail.messages, detail.workspaceResults, snapshot?.id), snapshot),
                 ),
             );
             const status = snapshot?.status;
@@ -566,9 +571,16 @@ export const useAgentConversation = ({ conversationId }) => {
     }, [isCurrent, t, updateCancelling, updateRunning]);
 
     const decideApproval = useCallback(
-        async (approvalId, approved, reason = "", location = null) => {
+        async (
+            approvalId,
+            approved,
+            reason = "",
+            location = null,
+            localPublishResult = null,
+        ) => {
             const id = activeIdRef.current;
-            if (!id || !approvalId || decidingApprovalId != null) return null;
+            if (!id || !approvalId || approvalLockRef.current) return null;
+            approvalLockRef.current = true;
             setDecidingApprovalId(approvalId);
             try {
                 const decision = await agentConversationService.decideApproval(
@@ -578,6 +590,7 @@ export const useAgentConversation = ({ conversationId }) => {
                     reason,
                     location,
                     { _silent: true, dedupe: false },
+                    localPublishResult,
                 );
                 const detail = await agentConversationService.get(id, {
                     _silent: true,
@@ -600,12 +613,12 @@ export const useAgentConversation = ({ conversationId }) => {
                 }
                 return decision;
             } finally {
+                approvalLockRef.current = false;
                 setDecidingApprovalId(null);
             }
         },
         [
             applySnapshot,
-            decidingApprovalId,
             loadSessions,
             recoverConversation,
             updateRunning,
@@ -713,7 +726,7 @@ export const useAgentConversation = ({ conversationId }) => {
         setReconnecting(false);
         updateRunning(false);
 
-        if (!id) {
+        if (!enabled || !id) {
             setConversation(null);
             setMessages([]);
             setWorkspaceResults([]);
@@ -742,6 +755,7 @@ export const useAgentConversation = ({ conversationId }) => {
         applySnapshot,
         beginRunGeneration,
         conversationId,
+        enabled,
         openConversation,
         streamEpochRef,
         updateCancelling,
@@ -791,7 +805,39 @@ export const useAgentConversation = ({ conversationId }) => {
         [streamEpochRef],
     );
 
+    const renameConversation = useCallback(async (id, title) => {
+        const updated = await agentConversationService.rename(id, title, { _silent: true, dedupe: false });
+        setConversation(current => String(current?.id) === String(id) ? { ...current, ...updated } : current);
+        await loadSessions({ quiet: true });
+        return updated;
+    }, [loadSessions]);
+
+    const rewindConversation = useCallback(async (messageId) => {
+        const id = asId(conversation?.id ?? routeConversationId);
+        const numericId = Number(messageId);
+        if (!id || !Number.isSafeInteger(numericId) || numericId <= 0) return false;
+        const detail = await agentConversationService.rewind(id, numericId, { dedupe: false });
+        if (!detail) return false;
+        const snapshot = detail.conversation || null;
+        setConversation(snapshot);
+        setWorkspaceResults(detail.workspaceResults || []);
+        setMessages(
+            collapsePlanUpdates(
+                restorePlanMessage(
+                    restoreResultMessages(detail.messages || [], detail.workspaceResults || [], snapshot?.id),
+                    snapshot,
+                ),
+            ),
+        );
+        setApprovals([]);
+        setErrorMessage(null);
+        clearLiveState({ preserveImagePreviews: false });
+        return true;
+    }, [clearLiveState, conversation?.id, routeConversationId]);
+
     return {
+        renameConversation,
+        rewindConversation,
         sessions,
         sessionsLoading,
         sessionsHasMore,

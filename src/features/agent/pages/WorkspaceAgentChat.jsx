@@ -13,9 +13,10 @@ import {
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Brain, FileText, PanelRightOpen } from "lucide-react";
+import { ArrowDown, FileText } from "lucide-react";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import { workspaceOutputs } from "../utils/workspaceOutputs";
+import { restoreResultMessages } from "../components/resultCardModel";
 import useAgentArtifact from "../hooks/useAgentArtifact";
 import AgentApprovalCard from "../components/AgentApprovalCard";
 import AgentArtifactPanel from "../components/AgentArtifactPanel";
@@ -32,6 +33,12 @@ import WorkspaceAgentConversationMessage, {
 } from "../components/WorkspaceAgentConversationMessage";
 import WorkspaceAgentSkeleton from "../components/WorkspaceAgentSkeleton";
 import WorkspaceAgentWelcome from "../components/WorkspaceAgentWelcome";
+import AgentPresentationDialog from "../components/AgentPresentationDialog";
+import { normalizePresentationId } from "../components/presentation";
+import AgentDocumentPreviewPanel from "../components/AgentDocumentPreviewPanel";
+import AgentArtifactPreviewPanel from "../components/AgentArtifactPreviewPanel";
+import AgentPostPreviewPanel from "../components/AgentPostPreviewPanel";
+import { AgentImagePreviewProvider, AgentImagePreviewPanel, useAgentImagePreview } from "../components/AgentImagePreview";
 import { mergeLiveTraces, mergeToolTraces } from "../components/agentTrace";
 import {
     imageUrlsFromMessages,
@@ -43,8 +50,39 @@ import {
 } from "../utils/conversationState";
 
 const EMPTY_ITEMS = [];
+const SIDE_PANEL_WIDTH_STORAGE_KEY = "dinqor.agent.sidePanelWidthPct";
+const MIN_SPLIT_PANE_PX = 320;
+const MIN_SIDE_PANEL_PCT = 25;
+const MAX_SIDE_PANEL_PCT = 78;
 
-const WorkspaceAgentChat = () => {
+const readStoredSidePanelWidth = () => {
+    try {
+        const raw = window.localStorage.getItem(SIDE_PANEL_WIDTH_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed)) return null;
+        return Math.min(MAX_SIDE_PANEL_PCT, Math.max(MIN_SIDE_PANEL_PCT, parsed));
+    } catch {
+        return null;
+    }
+};
+
+const clampSidePanelWidth = (pct, containerWidth) => {
+    let minPct = MIN_SIDE_PANEL_PCT;
+    let maxPct = MAX_SIDE_PANEL_PCT;
+    if (Number.isFinite(containerWidth) && containerWidth > 0) {
+        const minFromPx = (MIN_SPLIT_PANE_PX / containerWidth) * 100;
+        if (minFromPx < 50) {
+            minPct = Math.max(minPct, minFromPx);
+            maxPct = Math.min(maxPct, 100 - minFromPx);
+        }
+    }
+    if (minPct > maxPct) return 50;
+    return Math.round(Math.min(maxPct, Math.max(minPct, pct)) * 10) / 10;
+};
+
+const WorkspaceAgentChatContent = () => {
+    const { image, file, artifact: previewArtifact, post: previewPost, openPost } = useAgentImagePreview();
     const { t } = useTranslation();
     const navigate = useNavigate();
     const agent = useOutletContext();
@@ -60,6 +98,8 @@ const WorkspaceAgentChat = () => {
     const reduceMotion = useReducedMotion();
     const toast = useToast();
     const queryParam = searchParams.get("q");
+    const draftParam = searchParams.get("draft");
+    const pluginParam = searchParams.get("plugin");
     const { userInfo } = useAuthSession();
 
     const displayName =
@@ -75,12 +115,18 @@ const WorkspaceAgentChat = () => {
     const [draggingFile, setDraggingFile] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState(null);
     const [editingText, setEditingText] = useState("");
+    const [sidePanelWidth, setSidePanelWidth] = useState(readStoredSidePanelWidth);
+    const [resizingSplit, setResizingSplit] = useState(false);
+
+    const splitContainerRef = useRef(null);
 
     const {
         attachments,
+        attachmentItems,
         uploadingAttachments,
         handleFilesSelected,
         handleRemoveAttachment,
+        handleRetryAttachment,
         clearAttachments,
     } = useAgentAttachments({ t, toast });
 
@@ -90,6 +136,20 @@ const WorkspaceAgentChat = () => {
     const chatScrollRef = useRef(null);
     const stickToBottomRef = useRef(true);
     const routeConversationRef = useRef(conversationId);
+    const [showScrollToBottom, setShowScrollToBottom] = useState(false);
+
+    const handleScrollPositionChange = useCallback((nearBottom) => {
+        setShowScrollToBottom((prev) => (prev === !nearBottom ? prev : !nearBottom));
+    }, []);
+
+    const handleScrollToBottom = useCallback(() => {
+        stickToBottomRef.current = true;
+        setShowScrollToBottom(false);
+        chatEndRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "end",
+        });
+    }, []);
 
     const {
         conversation,
@@ -112,6 +172,7 @@ const WorkspaceAgentChat = () => {
         cancelTurn,
         decideApproval,
         createConversation,
+        rewindConversation,
     } = agent;
 
     useEffect(() => {
@@ -119,7 +180,8 @@ const WorkspaceAgentChat = () => {
         setMemoryOpen(false);
         setPublishOpen(false);
         setFilePreview(null);
-    }, [conversationId]);
+        openPost(null);
+    }, [conversationId, openPost]);
 
     const conversationMatchesRoute = conversationId
         ? String(conversation?.id ?? "") === String(conversationId)
@@ -172,13 +234,15 @@ const WorkspaceAgentChat = () => {
             if (
                 !current.has("blogTaskId") &&
                 !current.has("closedTaskId") &&
-                !current.has("draftPostId")
+                !current.has("draftPostId") &&
+                !current.has("presentation")
             )
                 return current;
             const next = new URLSearchParams(current);
             next.delete("blogTaskId");
             next.delete("closedTaskId");
             next.delete("draftPostId");
+            next.delete("presentation");
             return next;
         }, { replace: true });
     }, [conversationId, setSearchParams]);
@@ -219,6 +283,7 @@ const WorkspaceAgentChat = () => {
     const reopenArticle = () => {
         if (!outputs.article?.taskId) return;
         const next = new URLSearchParams(searchParams);
+        next.delete("presentation");
         next.set("blogTaskId", outputs.article.taskId);
         next.delete("closedTaskId");
         setSearchParams(next, { replace: true });
@@ -241,15 +306,8 @@ const WorkspaceAgentChat = () => {
 
     /** 持久化消息同样先归并 tool_call / tool_result，刷新后细节不丢。 */
     const timeline = useMemo(
-        () => mergeToolTraces([
-            ...visibleMessages,
-            ...visibleWorkspaceResults.map((entry) => {
-                let payload = {};
-                try { payload = JSON.parse(entry.dataContent || "{}"); } catch { /* malformed workspace rows remain hidden */ }
-                return { id: `workspace-${entry.id}`, kind: "tool_result", toolName: payload.tool, invocationId: payload.invocationId, content: entry.dataContent };
-            }),
-        ]),
-        [visibleMessages, visibleWorkspaceResults],
+        () => mergeToolTraces(restoreResultMessages(visibleMessages, visibleWorkspaceResults, conversation?.id)),
+        [visibleMessages, visibleWorkspaceResults, conversation?.id],
     );
 
     const streamingAnswer = useMemo(() => hasStreamingAnswer(steps), [steps]);
@@ -266,6 +324,11 @@ const WorkspaceAgentChat = () => {
     const liveImageUrls = useMemo(() => imageUrlsFromSteps(steps), [steps]);
 
     useEffect(() => {
+        stickToBottomRef.current = true;
+        setShowScrollToBottom(false);
+    }, [conversationId]);
+
+    useEffect(() => {
         if (stickToBottomRef.current)
             chatEndRef.current?.scrollIntoView({
                 behavior: "auto",
@@ -279,6 +342,7 @@ const WorkspaceAgentChat = () => {
                 text.trim() || t("blog.agentChat.analyzeAttachments");
             if (!trimmed && selectedAttachments.length === 0) return;
             stickToBottomRef.current = true;
+            setShowScrollToBottom(false);
             setTimeout(() => {
                 chatEndRef.current?.scrollIntoView({
                     behavior: "auto",
@@ -341,10 +405,20 @@ const WorkspaceAgentChat = () => {
     const handleSubmitEdit = useCallback(async () => {
         const text = editingText.trim();
         if (!text || locked) return;
+        const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
+        const numericId = Number(originalMessage?.id);
+        if (rewindConversation && Number.isSafeInteger(numericId) && numericId > 0) {
+            try {
+                const rewound = await rewindConversation(numericId);
+                if (!rewound) return;
+            } catch {
+                return;
+            }
+        }
         setEditingMessageId(null);
         setEditingText("");
-        await submitText(text);
-    }, [editingText, locked, submitText]);
+        await submitText(text, originalMessage?.attachments || []);
+    }, [editingText, editingMessageId, visibleMessages, locked, rewindConversation, submitText]);
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -412,9 +486,15 @@ const WorkspaceAgentChat = () => {
     );
 
     const handleApprovalDecision = useCallback(
-        async (approvalId, approved, reason, location) => {
+        async (approvalId, approved, reason, location, localPublishResult) => {
             try {
-                await decideApproval(approvalId, approved, reason, location);
+                await decideApproval(
+                    approvalId,
+                    approved,
+                    reason,
+                    location,
+                    localPublishResult,
+                );
             } catch (error) {
                 toast.error(error.message || t("blog.agentChat.sendFailed"));
             }
@@ -425,6 +505,9 @@ const WorkspaceAgentChat = () => {
     useAgentQueryBootstrap({
         conversationId,
         creating,
+        draftParam,
+        pluginParam,
+        plugins,
         queryParam,
         searchParams,
         setInput,
@@ -437,15 +520,132 @@ const WorkspaceAgentChat = () => {
     const canSend =
         Boolean(input.trim() || attachments.length) && !uploadingAttachments;
 
+    const hasPresentationPanel = Boolean(
+        normalizePresentationId(searchParams.get("presentation")),
+    );
+    const hasArticlePanel = Boolean(
+        blogTaskId &&
+            !image &&
+            !file &&
+            !previewArtifact &&
+            !previewPost &&
+            !searchParams.has("presentation"),
+    );
+    const hasSidePanel = Boolean(
+        previewArtifact ||
+            previewPost ||
+            file ||
+            image ||
+            hasPresentationPanel ||
+            hasArticlePanel,
+    );
+
+    const persistSidePanelWidth = useCallback((nextWidth) => {
+        try {
+            if (nextWidth == null) {
+                window.localStorage.removeItem(SIDE_PANEL_WIDTH_STORAGE_KEY);
+            } else {
+                window.localStorage.setItem(
+                    SIDE_PANEL_WIDTH_STORAGE_KEY,
+                    String(nextWidth),
+                );
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
+
+    const updateSidePanelWidthFromClientX = useCallback((clientX) => {
+        const container = splitContainerRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        if (!rect.width) return;
+        const rawPct = ((rect.right - clientX) / rect.width) * 100;
+        const nextWidth = clampSidePanelWidth(rawPct, rect.width);
+        setSidePanelWidth(nextWidth);
+    }, []);
+
+    useEffect(() => {
+        if (!resizingSplit) return undefined;
+        const previousCursor = document.body.style.cursor;
+        const previousSelect = document.body.style.userSelect;
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+        const handleMove = (event) => {
+            updateSidePanelWidthFromClientX(event.clientX);
+        };
+        const handleUp = () => {
+            setResizingSplit(false);
+        };
+        window.addEventListener("pointermove", handleMove);
+        window.addEventListener("pointerup", handleUp);
+        window.addEventListener("pointercancel", handleUp);
+        return () => {
+            document.body.style.cursor = previousCursor;
+            document.body.style.userSelect = previousSelect;
+            window.removeEventListener("pointermove", handleMove);
+            window.removeEventListener("pointerup", handleUp);
+            window.removeEventListener("pointercancel", handleUp);
+        };
+    }, [resizingSplit, updateSidePanelWidthFromClientX]);
+
+    useEffect(() => {
+        if (!resizingSplit) {
+            persistSidePanelWidth(sidePanelWidth);
+        }
+    }, [resizingSplit, sidePanelWidth, persistSidePanelWidth]);
+
+    const handleSplitPointerDown = useCallback(
+        (event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            setResizingSplit(true);
+            updateSidePanelWidthFromClientX(event.clientX);
+        },
+        [updateSidePanelWidthFromClientX],
+    );
+
+    const handleSplitReset = useCallback(() => {
+        setSidePanelWidth(null);
+        persistSidePanelWidth(null);
+    }, [persistSidePanelWidth]);
+
+    const handleSplitKeyDown = useCallback(
+        (event) => {
+            const containerWidth =
+                splitContainerRef.current?.getBoundingClientRect().width || 0;
+            const current =
+                sidePanelWidth ?? (hasArticlePanel ? 48 : 60);
+            if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                setSidePanelWidth(
+                    clampSidePanelWidth(current + 2, containerWidth),
+                );
+            } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                setSidePanelWidth(
+                    clampSidePanelWidth(current - 2, containerWidth),
+                );
+            } else if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                handleSplitReset();
+            }
+        },
+        [sidePanelWidth, hasArticlePanel, handleSplitReset],
+    );
+
+    const splitContainerStyle =
+        sidePanelWidth != null
+            ? { "--agent-side-panel-width": `${sidePanelWidth}%` }
+            : undefined;
+
     return (
         <div
-            className="relative flex h-full w-full min-w-0 overflow-hidden bg-surface-muted"
+            ref={splitContainerRef}
+            style={splitContainerStyle}
+            className="relative flex h-full w-full min-w-0 overflow-hidden bg-surface"
             onDragOver={(event) => {
-                if (
-                    uploadingAttachments ||
-                    !event.dataTransfer.types.includes("Files")
-                )
-                    return;
+                if (!event.dataTransfer.types.includes("Files")) return;
                 event.preventDefault();
                 setDraggingFile(true);
             }}
@@ -456,72 +656,23 @@ const WorkspaceAgentChat = () => {
             onDrop={(event) => {
                 event.preventDefault();
                 setDraggingFile(false);
-                if (!uploadingAttachments)
-                    handleFilesSelected(Array.from(event.dataTransfer.files));
+                handleFilesSelected(Array.from(event.dataTransfer.files));
             }}
         >
             {/* Main Chat Content Area */}
             <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-                <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/60 px-5 sm:px-8">
-                    <span className="text-caption font-medium text-ink-muted">
-                        {workspaceView === "writing"
-                            ? t("workspace.agent.nav.writing")
-                            : workspaceView === "documents"
-                              ? t("workspace.agent.nav.documents")
-                              : workspaceView === "memory"
-                                ? t("workspace.agent.nav.memory")
-                                : t("workspace.agent.workspaceTitle")}
-                    </span>
-                    <div className="flex min-w-0 items-center gap-2">
-                        {outputs.memories.length ? (
-                            <button
-                                type="button"
-                                onClick={() => setMemoryOpen(true)}
-                                className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-caption text-ink-muted hover:bg-surface-muted"
-                            >
-                                <Brain className="h-3.5 w-3.5" />
-                                {t("workspace.agent.memoryReferenced")}
-                            </button>
-                        ) : null}
-                        {outputs.publications.length ||
-                        visibleApprovals.some(
-                            (approval) => approval.toolName === "publish_post",
-                        ) ? (
-                            <button
-                                type="button"
-                                onClick={() => setPublishOpen(true)}
-                                className="rounded-lg px-2 py-1.5 text-caption text-ink-muted hover:bg-surface-muted"
-                            >
-                                {t("workspace.agent.publishChannels")}
-                            </button>
-                        ) : null}
-                        {outputs.article && !blogTaskId ? (
-                            <button
-                                type="button"
-                                onClick={reopenArticle}
-                                className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-caption text-ink-secondary hover:bg-surface-muted"
-                            >
-                                <PanelRightOpen className="h-3.5 w-3.5" />
-                                {t("blog.agent.article")}
-                            </button>
-                        ) : null}
-                    </div>
-                </header>
-
-                {contextFiles.length && workspaceView === "chat" ? (
-                    <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border/60 px-5 py-2 sm:px-8">
-                        {contextFiles.map((file) => (
-                            <button
-                                key={file.url}
-                                type="button"
-                                onClick={() => setFilePreview(file)}
-                                className="flex max-w-56 shrink-0 items-center gap-2 rounded-lg bg-surface-muted px-3 py-1.5 text-caption text-ink-secondary"
-                            >
-                                <FileText className="h-3.5 w-3.5 shrink-0" />
-                                <span className="truncate">{file.name}</span>
-                            </button>
-                        ))}
-                    </div>
+                {workspaceView !== "chat" ? (
+                    <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-5 sm:px-8">
+                        <span className="text-caption font-medium text-ink-muted">
+                            {workspaceView === "writing"
+                                ? t("workspace.agent.nav.writing")
+                                : workspaceView === "documents"
+                                  ? t("workspace.agent.nav.documents")
+                                  : workspaceView === "memory"
+                                    ? t("workspace.agent.nav.memory")
+                                    : t("workspace.agent.workspaceTitle")}
+                        </span>
+                    </header>
                 ) : null}
 
                 {["writing", "documents", "memory"].includes(workspaceView) ? (
@@ -550,14 +701,12 @@ const WorkspaceAgentChat = () => {
                                 )
                             }
                         />
-                        <div className="shrink-0 bg-canvas px-4 pb-5 pt-3">
-                            <div className="mx-auto w-full max-w-3xl">
-                                <div className="mb-2.5 text-center text-caption text-ink-muted">
-                                    {t("blog.agentChat.multiTurnHint")}
-                                </div>
+                        <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
+                            <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
                                     input={input}
                                     attachments={attachments}
+                                    attachmentItems={attachmentItems}
                                     locked={locked}
                                     uploadingAttachments={uploadingAttachments}
                                     canSend={canSend}
@@ -568,6 +717,7 @@ const WorkspaceAgentChat = () => {
                                     onInputChange={setInput}
                                     onFilesSelected={handleFilesSelected}
                                     onRemoveAttachment={handleRemoveAttachment}
+                                    onRetryAttachment={handleRetryAttachment}
                                     onSubmit={handleSubmit}
                                     onCancel={cancelTurn}
                                     deepThinking={deepThinking}
@@ -575,9 +725,11 @@ const WorkspaceAgentChat = () => {
                                         setDeepThinking((current) => !current)
                                     }
                                     plugins={plugins}
-                                    onPluginPreview={setPreviewPlugin}
                                     t={t}
                                 />
+                                <div className="mt-2 text-center text-micro text-ink-faint/75">
+                                    {t("blog.agentChat.multiTurnHint")}
+                                </div>
                             </div>
                         </div>
                     </>
@@ -589,6 +741,7 @@ const WorkspaceAgentChat = () => {
                         displayName={displayName}
                         input={input}
                         attachments={attachments}
+                        attachmentItems={attachmentItems}
                         locked={locked}
                         uploadingAttachments={uploadingAttachments}
                         canSend={canSend}
@@ -599,6 +752,7 @@ const WorkspaceAgentChat = () => {
                         onInputChange={setInput}
                         onFilesSelected={handleFilesSelected}
                         onRemoveAttachment={handleRemoveAttachment}
+                        onRetryAttachment={handleRetryAttachment}
                         onSubmit={handleSubmit}
                         onCancel={cancelTurn}
                         deepThinking={deepThinking}
@@ -612,9 +766,12 @@ const WorkspaceAgentChat = () => {
                     /* Active Chat Stream State */
                     <>
                         <AgentConversationTimeline
+                            onCardPrompt={text => locked ? false : sendMessage(text)}
+                            cardsDisabled={locked}
                             chatScrollRef={chatScrollRef}
                             stickToBottomRef={stickToBottomRef}
                             chatEndRef={chatEndRef}
+                            onScrollPositionChange={handleScrollPositionChange}
                             loading={pageLoading}
                             creating={creating}
                             running={isActive}
@@ -653,14 +810,23 @@ const WorkspaceAgentChat = () => {
                         />
 
                         {/* Bottom Input Bar for Active Chat */}
-                        <div className="shrink-0 bg-canvas px-4 pb-5 pt-3">
-                            <div className="mx-auto w-full max-w-3xl">
-                                <div className="mb-2.5 text-center text-caption text-ink-muted">
-                                    {t("blog.agentChat.multiTurnHint")}
-                                </div>
+                        <div className="relative shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
+                            {showScrollToBottom ? (
+                                <button
+                                    type="button"
+                                    onClick={handleScrollToBottom}
+                                    aria-label={t("blog.agentChat.scrollToBottom")}
+                                    title={t("blog.agentChat.scrollToBottom")}
+                                    className="absolute -top-9 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-border bg-canvas/95 text-ink-secondary shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-surface-hover hover:text-ink active:scale-95"
+                                >
+                                    <ArrowDown className="h-4 w-4" />
+                                </button>
+                            ) : null}
+                            <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
                                     input={input}
                                     attachments={attachments}
+                                    attachmentItems={attachmentItems}
                                     locked={locked}
                                     uploadingAttachments={uploadingAttachments}
                                     canSend={canSend}
@@ -671,6 +837,7 @@ const WorkspaceAgentChat = () => {
                                     onInputChange={setInput}
                                     onFilesSelected={handleFilesSelected}
                                     onRemoveAttachment={handleRemoveAttachment}
+                                    onRetryAttachment={handleRetryAttachment}
                                     onSubmit={handleSubmit}
                                     onCancel={cancelTurn}
                                     deepThinking={deepThinking}
@@ -678,16 +845,74 @@ const WorkspaceAgentChat = () => {
                                         setDeepThinking((current) => !current)
                                     }
                                     plugins={plugins}
-                                    onPluginPreview={setPreviewPlugin}
                                     t={t}
                                 />
+                                <div className="mt-2 text-center text-micro text-ink-faint/75">
+                                    {t("blog.agentChat.multiTurnHint")}
+                                </div>
                             </div>
                         </div>
                     </>
                 )}
             </main>
+            {hasSidePanel ? (
+                <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={t("workspace.agent.resizePreviewPanel")}
+                    aria-valuemin={MIN_SIDE_PANEL_PCT}
+                    aria-valuemax={MAX_SIDE_PANEL_PCT}
+                    aria-valuenow={Math.round(
+                        sidePanelWidth ?? (hasArticlePanel ? 48 : 60),
+                    )}
+                    tabIndex={0}
+                    title={t("workspace.agent.resizePreviewPanelHint")}
+                    onPointerDown={handleSplitPointerDown}
+                    onDoubleClick={handleSplitReset}
+                    onKeyDown={handleSplitKeyDown}
+                    className="group relative z-30 -mx-[5px] hidden w-2.5 shrink-0 cursor-col-resize select-none items-center justify-center focus-visible:outline-none lg:flex"
+                >
+                    <span
+                        className={`h-full w-[2px] transition-colors duration-150 ${
+                            resizingSplit
+                                ? "bg-accent"
+                                : "bg-transparent group-hover:bg-border-strong group-focus-visible:bg-accent"
+                        }`}
+                    />
+                    <span
+                        className={`pointer-events-none absolute h-8 w-1 rounded-full transition-colors duration-150 ${
+                            resizingSplit
+                                ? "bg-accent"
+                                : "bg-border-strong/0 group-hover:bg-border-strong group-focus-visible:bg-accent"
+                        }`}
+                    />
+                </div>
+            ) : null}
+            {resizingSplit ? (
+                <div
+                    aria-hidden="true"
+                    className="fixed inset-0 z-50 cursor-col-resize"
+                />
+            ) : null}
+            {previewArtifact ? (
+                <AgentArtifactPreviewPanel
+                    key={previewArtifact.id || previewArtifact.name || "artifact"}
+                    artifact={previewArtifact}
+                />
+            ) : previewPost ? (
+                <AgentPostPreviewPanel
+                    key={previewPost.id}
+                    post={previewPost}
+                />
+            ) : file ? (
+                <AgentDocumentPreviewPanel key={file.id || file.url} file={file} />
+            ) : image ? (
+                <AgentImagePreviewPanel />
+            ) : (
+                <AgentPresentationDialog />
+            )}
             <AnimatePresence>
-                {blogTaskId ? (
+                {hasArticlePanel ? (
                     <motion.aside
                         key={blogTaskId}
                         initial={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
@@ -695,7 +920,7 @@ const WorkspaceAgentChat = () => {
                         exit={{ opacity: 0, x: reduceMotion ? 0 : 16 }}
                         transition={{ duration: reduceMotion ? 0 : 0.22 }}
                         aria-label={t("blog.agent.article")}
-                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[48%] lg:shrink-0"
+                        className="absolute inset-0 z-20 min-h-0 border-l border-border bg-canvas lg:relative lg:inset-auto lg:w-[var(--agent-side-panel-width,48%)] lg:shrink-0"
                     >
                         <AgentArtifactPanel
                             editable
@@ -979,6 +1204,11 @@ const WorkspaceAgentChat = () => {
             </Modal>
         </div>
     );
+};
+
+const WorkspaceAgentChat = () => {
+    const { conversationId } = useParams();
+    return <AgentImagePreviewProvider key={conversationId}><WorkspaceAgentChatContent /></AgentImagePreviewProvider>;
 };
 
 export default WorkspaceAgentChat;

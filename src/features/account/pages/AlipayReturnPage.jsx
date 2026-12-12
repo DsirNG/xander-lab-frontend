@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuthSession } from "@features/auth";
 import Button from "@shared/ui/primitives/Button";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { alipayService } from "../services/alipayService";
 import { finishCheckout, savedCheckout } from "../utils/alipayCheckout";
 
@@ -60,27 +60,37 @@ export default function AlipayReturnPage() {
             defaultValue: t("alipay.pending"),
         });
     if (sessionStatus === "checking" || checking)
-        return <LoadingSpinner fullScreen text={t("alipay.confirming")} />;
+        return <PageSkeleton variant="auth" text={t("alipay.confirming")} />;
     return (
         <main className="flex min-h-dvh items-center justify-center bg-canvas p-6">
-            <section className="w-full max-w-lg space-y-5 rounded-panel border border-border bg-surface p-6 text-ink">
-                <h1 className="text-heading">{t("alipay.resultTitle")}</h1>
-                <p role="status" className="leading-relaxed">
+            <section className="w-full max-w-md space-y-5 rounded-panel border border-border bg-surface-elevated p-8 text-center text-ink shadow-subtle">
+                <div className="text-heading font-semibold tracking-tight text-ink">
+                    {t("alipay.resultTitle")}
+                </div>
+                <div role="status" className="text-body leading-relaxed text-ink-muted">
                     {message}
-                </p>
-                <div className="flex flex-wrap items-center gap-4">
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                     {sessionStatus === "authenticated" ? (
                         <Button
+                            variant="outline"
                             onClick={() => setAttempt((value) => value + 1)}
+                            className="rounded-full px-4"
                         >
                             {t("alipay.refresh")}
                         </Button>
                     ) : (
-                        <Link className="text-ink underline" to="/login">
+                        <Link
+                            className="inline-flex h-10 items-center rounded-full border border-border bg-surface px-4 text-caption font-medium text-ink transition-colors hover:bg-surface-hover"
+                            to="/login"
+                        >
                             {t("alipay.signIn")}
                         </Link>
                     )}
-                    <Link className="text-ink underline" to="/app">
+                    <Link
+                        className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-caption font-medium text-canvas transition-colors hover:bg-ink-secondary"
+                        to="/app"
+                    >
                         {t("alipay.back")}
                     </Link>
                 </div>

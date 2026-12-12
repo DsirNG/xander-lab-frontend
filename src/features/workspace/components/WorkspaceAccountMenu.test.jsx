@@ -41,13 +41,14 @@ vi.mock("react-i18next", () => ({
 beforeEach(() => vi.clearAllMocks());
 
 describe("WorkspaceAccountMenu", () => {
-    it("shows account details and opens the settings center from its anchored menu", () => {
+    it("shows subscription tier instead of role in header and opens the settings center from its anchored menu", () => {
         const onOpenSettings = vi.fn();
         render(
             <WorkspaceAccountMenu
                 userInfo={{
                     nickname: "Alice",
                     email: "alice@example.com",
+                    role: "USER",
                     tier: "Pro",
                 }}
                 onOpenSettings={onOpenSettings}
@@ -58,7 +59,7 @@ describe("WorkspaceAccountMenu", () => {
         const menu = within(screen.getByRole("menu"));
         expect(menu.getByText("Alice")).toBeInTheDocument();
         expect(menu.getByText("alice@example.com")).toBeInTheDocument();
-        expect(menu.getByText("订阅等级")).toBeInTheDocument();
+        expect(menu.queryByText("USER")).not.toBeInTheDocument();
         expect(menu.getByText("Pro")).toBeInTheDocument();
         expect(menu.getByText("workspace.points")).toBeInTheDocument();
 

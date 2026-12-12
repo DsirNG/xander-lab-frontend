@@ -123,7 +123,7 @@ describe("useAppUpdate", () => {
         act(() => {
             window.dispatchEvent(event);
         });
-        expect(event.defaultPrevented).toBe(true);
+        expect(event.defaultPrevented).toBe(false);
         expect(requireAppUpdate).toHaveBeenCalledTimes(2);
 
         unmount();

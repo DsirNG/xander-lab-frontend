@@ -6,6 +6,7 @@ const WorkspaceAgentWelcome = ({
     displayName,
     input,
     attachments,
+    attachmentItems,
     locked,
     uploadingAttachments,
     canSend,
@@ -16,6 +17,7 @@ const WorkspaceAgentWelcome = ({
     onInputChange,
     onFilesSelected,
     onRemoveAttachment,
+    onRetryAttachment,
     onSubmit,
     onCancel,
     deepThinking,
@@ -27,13 +29,17 @@ const WorkspaceAgentWelcome = ({
 
     return (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-12 pt-4 text-center">
-            <div className="mb-5 text-micro font-medium uppercase tracking-[0.2em] text-ink-muted">
+            <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1 text-micro font-medium uppercase tracking-[0.14em] text-ink-muted">
+                <span
+                    className="h-1.5 w-1.5 rounded-full bg-brand"
+                    aria-hidden="true"
+                />
                 {t("workspace.agent.livingWorkspace")}
             </div>
-            <div className="text-display font-medium tracking-tight text-ink sm:text-[32px]">
+            <div className="text-display font-semibold tracking-tight text-ink sm:text-[32px]">
                 {t("workspace.agent.startWork", { name: displayName })}
             </div>
-            <div className="mt-3 max-w-lg text-body leading-6 text-ink-muted">
+            <div className="mt-2.5 max-w-lg text-body leading-6 text-ink-muted">
                 {t("workspace.agent.workHint")}
             </div>
 
@@ -41,6 +47,7 @@ const WorkspaceAgentWelcome = ({
                 <AgentComposer
                     input={input}
                     attachments={attachments}
+                    attachmentItems={attachmentItems}
                     locked={locked}
                     uploadingAttachments={uploadingAttachments}
                     canSend={canSend}
@@ -71,6 +78,7 @@ const WorkspaceAgentWelcome = ({
                     onInputChange={onInputChange}
                     onFilesSelected={onFilesSelected}
                     onRemoveAttachment={onRemoveAttachment}
+                    onRetryAttachment={onRetryAttachment}
                     onSubmit={onSubmit}
                     onCancel={onCancel}
                     deepThinking={deepThinking}

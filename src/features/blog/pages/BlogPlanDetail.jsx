@@ -3,15 +3,14 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     ArrowLeft,
-    CalendarClock,
-    Eye,
+    ChevronRight,
     Loader2,
     Pencil,
     Trash2,
     Zap,
 } from "lucide-react";
 import Pagination from "@shared/ui/navigation/Pagination";
-import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import Button from "@shared/ui/primitives/Button";
 import { PLAN_STATUS } from "../services/blogPlanService";
 import { useToast } from "@shared/hooks/useToast";
@@ -22,7 +21,7 @@ import PlanFormModal from "../components/plans/PlanFormModal";
 import RunDetailModal from "../components/plans/RunDetailModal";
 
 /**
- * 定时发文计划详情页：计划信息 + 操作 + 执行记录（分页）
+ * 定时发文计划详情页：空间化摘要头 + 紧凑胶囊操作 + 执行记录表（点击行展开详情抽屉）
  */
 const BlogPlanDetail = () => {
     const { t } = useTranslation();
@@ -50,12 +49,12 @@ const BlogPlanDetail = () => {
 
     const actions = usePlanActions({ onChanged: loadPlan, t });
 
-    const infoRow = (label, value) => (
-        <div className="flex items-start justify-between gap-6 py-2 text-body">
-            <span className="shrink-0 text-ink-faint">{label}</span>
-            <span className="break-all text-right text-ink-secondary">
+    const infoCell = (label, value) => (
+        <div className="min-w-0 px-4 py-3">
+            <div className="text-micro text-ink-faint">{label}</div>
+            <div className="mt-1 truncate text-caption font-medium tabular-nums text-ink">
                 {value || "—"}
-            </span>
+            </div>
         </div>
     );
 
@@ -63,20 +62,22 @@ const BlogPlanDetail = () => {
         run.errorMessage ||
         (run.reviewPass === false ? run.reviewReason : "") ||
         run.csdnErrorMessage ||
-        run.juejinErrorMessage;
+        run.juejinErrorMessage ||
+        run.wechatMpErrorMessage;
 
-    if (loading) return <LoadingSpinner fullScreen />;
+    if (loading) return <PageSkeleton variant="detail" />;
 
     if (notFound || !plan) {
         return (
-            <div className="mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
-                <div className="text-body font-medium text-ink-faint">
+            <div className="mx-auto flex h-full w-full max-w-5xl flex-col items-center justify-center gap-4 px-4 py-16 text-center">
+                <div className="text-body font-medium text-ink-muted">
                     {t("blogPlans.notFound")}
                 </div>
                 <Button
                     onClick={() => navigate("/app?view=plans")}
                     variant="outline"
-                    size="md"
+                    size="sm"
+                    className="rounded-full"
                 >
                     {t("blogPlans.backToList")}
                 </Button>
@@ -85,219 +86,240 @@ const BlogPlanDetail = () => {
     }
 
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 py-6 sm:px-6 lg:px-8">
-            <Button
-                onClick={() => navigate("/app?view=plans")}
-                variant="ghost"
-                size="sm"
-                icon={ArrowLeft}
-            >
-                {t("blogPlans.backToList")}
-            </Button>
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col overflow-hidden px-4 pb-5 pt-2 sm:px-8 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12">
+            {/* Top Spatial Navigation & Action Header */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-4">
+                <div className="flex min-w-0 items-center gap-3">
+                    <Button
+                        onClick={() => navigate("/app?view=plans")}
+                        variant="ghost"
+                        size="sm"
+                        icon={ArrowLeft}
+                        className="rounded-full"
+                    >
+                        {t("blogPlans.backToList")}
+                    </Button>
+                    <span className="h-4 w-px bg-border-subtle" />
+                    <PlanStatusBadge status={plan.status} />
+                    {plan.runOnce ? (
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium text-ink-secondary">
+                            {t("blogPlans.oneShot")}
+                        </span>
+                    ) : null}
+                </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-                <div className="mt-3 rounded-xl border border-border bg-canvas p-5">
-                    <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                            <div className="truncate text-heading font-semibold text-ink">
-                                {plan.topic}
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-faint">
-                                <span>
-                                    {plan.triggerTimes?.length > 0
-                                        ? plan.triggerTimes.join(" / ")
-                                        : plan.triggerTime}{" "}
-                                    ({plan.timezone}) ·{" "}
-                                    {t("blogPlans.syncCsdn")}:{" "}
-                                    {plan.syncCsdn
-                                        ? t("blogPlans.yes")
-                                        : t("blogPlans.no")}{" "}
-                                    · {t("blogPlans.syncJuejin")}:{" "}
-                                    {plan.syncJuejin
-                                        ? t("blogPlans.yes")
-                                        : t("blogPlans.no")}
-                                </span>
-                                {plan.runOnce && (
-                                    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-caption font-medium text-ink-secondary-fg">
-                                        {t("blogPlans.oneShot")}
-                                    </span>
-                                )}
-                            </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    {(plan.status === PLAN_STATUS.ACTIVE ||
+                        plan.status === PLAN_STATUS.PAUSED) && (
+                        <>
+                            {!plan.runOnce && (
+                                <Button
+                                    onClick={() => actions.trigger(plan)}
+                                    disabled={
+                                        !!actions.busyId ||
+                                        plan.status === PLAN_STATUS.RUNNING
+                                    }
+                                    loading={actions.busyId === plan.id}
+                                    variant="ink"
+                                    size="sm"
+                                    icon={Zap}
+                                    className="rounded-full px-3.5"
+                                >
+                                    {t("blogPlans.triggerNow")}
+                                </Button>
+                            )}
+                            {plan.status === PLAN_STATUS.ACTIVE ? (
+                                <Button
+                                    onClick={() => actions.pause(plan)}
+                                    disabled={!!actions.busyId}
+                                    variant="outline"
+                                    size="sm"
+                                    className="rounded-full"
+                                >
+                                    {t("blogPlans.pause")}
+                                </Button>
+                            ) : (
+                                <Button
+                                    onClick={() => actions.resume(plan)}
+                                    disabled={!!actions.busyId}
+                                    variant="outline"
+                                    size="sm"
+                                    className="rounded-full"
+                                >
+                                    {t("blogPlans.resume")}
+                                </Button>
+                            )}
+                            {!plan.runOnce && (
+                                <Button
+                                    onClick={() => setFormOpen(true)}
+                                    disabled={!!actions.busyId}
+                                    variant="outline"
+                                    size="sm"
+                                    icon={Pencil}
+                                    className="rounded-full"
+                                >
+                                    {t("blogPlans.edit")}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                    {plan.status !== PLAN_STATUS.RUNNING &&
+                        plan.status !== PLAN_STATUS.CANCELLED &&
+                        plan.status !== PLAN_STATUS.FINISHED &&
+                        plan.status !== PLAN_STATUS.FAILED && (
+                            <Button
+                                onClick={() => actions.cancel(plan)}
+                                disabled={!!actions.busyId}
+                                variant="ghost"
+                                size="sm"
+                                className="rounded-full"
+                            >
+                                {t("blogPlans.cancel")}
+                            </Button>
+                        )}
+                    {plan.status !== PLAN_STATUS.RUNNING && (
+                        <Button
+                            onClick={() => actions.remove(plan)}
+                            disabled={!!actions.busyId}
+                            variant="dangerOutline"
+                            size="sm"
+                            icon={Trash2}
+                            className="rounded-full"
+                        >
+                            {t("blogPlans.delete")}
+                        </Button>
+                    )}
+                </div>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-4">
+                {/* Unified Plan Cockpit Strip */}
+                <section className="overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle">
+                    <div className="border-b border-border-subtle px-5 py-4">
+                        <div className="text-heading font-semibold tracking-tight text-ink">
+                            {plan.topic}
                         </div>
-                        <PlanStatusBadge status={plan.status} />
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-muted">
+                            <span className="font-mono tabular-nums">
+                                {plan.triggerTimes?.length > 0
+                                    ? plan.triggerTimes.join(" / ")
+                                    : plan.triggerTime}{" "}
+                                ({plan.timezone})
+                            </span>
+                            <span>·</span>
+                            <span>
+                                {t("blogPlans.syncCsdn")}:{" "}
+                                {plan.syncCsdn
+                                    ? t("blogPlans.yes")
+                                    : t("blogPlans.no")}
+                            </span>
+                            <span>·</span>
+                            <span>
+                                {t("blogPlans.syncJuejin")}:{" "}
+                                {plan.syncJuejin
+                                    ? t("blogPlans.yes")
+                                    : t("blogPlans.no")}
+                            </span>
+                            <span>·</span>
+                            <span>
+                                {t("blogPlans.syncWechatMp")}:{" "}
+                                {plan.syncWechatMp
+                                    ? t("blogPlans.yes")
+                                    : t("blogPlans.no")}
+                            </span>
+                        </div>
                     </div>
 
-                    <div className="mt-4 grid grid-cols-1 gap-x-8 divide-y divide-border sm:grid-cols-2 sm:gap-y-0 sm:divide-y-0">
-                        <div className="divide-y divide-border">
-                            {infoRow(
-                                t("blogPlans.nextRun"),
-                                plan.nextRunAt
-                                    ? new Date(
-                                          plan.nextRunAt,
-                                      ).toLocaleString()
-                                    : "—",
-                            )}
-                            {infoRow(
-                                t("blogPlans.lastRunAt"),
-                                plan.lastRunAt
-                                    ? new Date(plan.lastRunAt).toLocaleString()
-                                    : "—",
-                            )}
-                        </div>
-                        <div className="divide-y divide-border">
-                            {infoRow(t("blogPlans.audience"), plan.audience)}
-                            {infoRow(t("blogPlans.tone"), plan.tone)}
-                        </div>
+                    <div className="grid divide-y divide-border-subtle sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        {infoCell(
+                            t("blogPlans.nextRun"),
+                            plan.nextRunAt
+                                ? new Date(plan.nextRunAt).toLocaleString()
+                                : "—",
+                        )}
+                        {infoCell(
+                            t("blogPlans.lastRunAt"),
+                            plan.lastRunAt
+                                ? new Date(plan.lastRunAt).toLocaleString()
+                                : "—",
+                        )}
+                        {infoCell(t("blogPlans.audience"), plan.audience)}
+                        {infoCell(t("blogPlans.tone"), plan.tone)}
                     </div>
+
                     {plan.errorMessage && (
-                        <div className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-caption text-red-600 dark:text-red-400">
+                        <div className="border-t border-danger/20 bg-danger-soft px-5 py-2.5 text-caption text-danger-fg">
                             {t("blogPlans.lastError")}: {plan.errorMessage}
                         </div>
                     )}
+                </section>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                        {(plan.status === PLAN_STATUS.ACTIVE ||
-                            plan.status === PLAN_STATUS.PAUSED) && (
-                            <>
-                                {!plan.runOnce && (
-                                    <Button
-                                        onClick={() => actions.trigger(plan)}
-                                        disabled={
-                                            !!actions.busyId ||
-                                            plan.status === PLAN_STATUS.RUNNING
-                                        }
-                                        loading={actions.busyId === plan.id}
-                                        variant="ink"
-                                        size="lg"
-                                        icon={Zap}
-                                    >
-                                        {t("blogPlans.triggerNow")}
-                                    </Button>
-                                )}
-                                {plan.status === PLAN_STATUS.ACTIVE ? (
-                                    <Button
-                                        onClick={() => actions.pause(plan)}
-                                        disabled={!!actions.busyId}
-                                        variant="outline"
-                                        size="lg"
-                                    >
-                                        {t("blogPlans.pause")}
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        onClick={() => actions.resume(plan)}
-                                        disabled={!!actions.busyId}
-                                        variant="outline"
-                                        size="lg"
-                                    >
-                                        {t("blogPlans.resume")}
-                                    </Button>
-                                )}
-                                {!plan.runOnce && (
-                                    <Button
-                                        onClick={() => setFormOpen(true)}
-                                        disabled={!!actions.busyId}
-                                        variant="outline"
-                                        size="lg"
-                                        icon={Pencil}
-                                    >
-                                        {t("blogPlans.edit")}
-                                    </Button>
-                                )}
-                            </>
-                        )}
-                        {plan.status !== PLAN_STATUS.RUNNING && (
-                            <Button
-                                onClick={() => actions.remove(plan)}
-                                disabled={!!actions.busyId}
-                                variant="dangerOutline"
-                                size="lg"
-                                icon={Trash2}
-                            >
-                                {t("blogPlans.delete")}
-                            </Button>
-                        )}
-                        {plan.status !== PLAN_STATUS.RUNNING &&
-                            plan.status !== PLAN_STATUS.CANCELLED &&
-                            plan.status !== PLAN_STATUS.FINISHED &&
-                            plan.status !== PLAN_STATUS.FAILED && (
-                                <Button
-                                    onClick={() => actions.cancel(plan)}
-                                    disabled={!!actions.busyId}
-                                    variant="outline"
-                                    size="lg"
-                                >
-                                    {t("blogPlans.cancel")}
-                                </Button>
-                            )}
-                    </div>
-                </div>
-
-                <div className="mt-6 flex flex-col gap-3">
+                {/* Run History Table */}
+                <section className="space-y-3">
                     <div className="flex items-center justify-between">
-                        <div className="text-body font-semibold text-ink">
+                        <div className="text-title text-ink">
                             {t("blogPlans.runHistory")}
                         </div>
-                        <span className="text-caption text-ink-faint">
+                        <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-micro font-medium tabular-nums text-ink-muted">
                             {t("blogPlans.totalRuns", { count: runsTotal })}
                         </span>
                     </div>
 
                     {runsLoading ? (
-                        <div className="flex justify-center py-10">
-                            <Loader2 className="h-5 w-5 animate-spin text-ink-faint" />
-                        </div>
+                        <PageSkeleton variant="table" compact />
                     ) : runs.length === 0 ? (
-                        <div className="rounded-card border border-dashed border-border py-12 text-center">
-                            <div className="text-body text-ink-faint">
-                                {t("blogPlans.noRuns")}
-                            </div>
+                        <div className="rounded-card border border-dashed border-border bg-surface/40 py-12 text-center text-caption text-ink-muted">
+                            {t("blogPlans.noRuns")}
                         </div>
                     ) : (
-                        <div className="rounded-card border border-border">
+                        <div className="overflow-hidden rounded-card border border-border bg-surface-elevated shadow-subtle">
                             <div className="overflow-x-auto">
                                 <table className="w-full text-caption">
                                     <thead>
-                                        <tr className="bg-surface-muted text-left text-ink-faint">
-                                            <th className="px-4 py-2.5 font-medium">
+                                        <tr className="border-b border-border-subtle bg-surface text-left text-micro font-medium text-ink-muted">
+                                            <th className="px-4 py-3 font-medium">
                                                 {t("blogPlans.time")}
                                             </th>
-                                            <th className="px-4 py-2.5 font-medium">
+                                            <th className="px-4 py-3 font-medium">
                                                 {t("blogPlans.triggerType")}
                                             </th>
-                                            <th className="px-4 py-2.5 font-medium">
+                                            <th className="px-4 py-3 font-medium">
                                                 {t("blogPlans.status")}
                                             </th>
-                                            <th className="px-4 py-2.5 font-medium">
+                                            <th className="px-4 py-3 font-medium">
                                                 CSDN
                                             </th>
-                                            <th className="px-4 py-2.5 font-medium">
+                                            <th className="px-4 py-3 font-medium">
                                                 {t("blogPlans.juejin")}
                                             </th>
-                                            <th className="px-4 py-2.5 font-medium">
+                                            <th className="px-4 py-3 font-medium">
+                                                {t("profile.platformConnections.platforms.wechat_mp")}
+                                            </th>
+                                            <th className="px-4 py-3 font-medium">
                                                 {t("blogPlans.result")}
                                             </th>
-                                            <th className="px-4 py-2.5 text-right font-medium">
-                                                {t("blogPlans.detail")}
-                                            </th>
+                                            <th className="w-10 px-3 py-3" />
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody className="divide-y divide-border-subtle">
                                         {runs.map((run) => {
                                             const error = runError(run);
                                             return (
                                                 <tr
                                                     key={run.id}
-                                                    className="border-t hover:bg-surface/40"
+                                                    onClick={() =>
+                                                        setDetailRun(run)
+                                                    }
+                                                    className="cursor-pointer transition-colors hover:bg-surface-hover"
                                                 >
-                                                    <td className="whitespace-nowrap px-4 py-2.5">
+                                                    <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink">
                                                         {run.scheduledAt
                                                             ? new Date(
                                                                   run.scheduledAt,
                                                               ).toLocaleString()
                                                             : "—"}
                                                     </td>
-                                                    <td className="whitespace-nowrap px-4 py-2.5">
+                                                    <td className="whitespace-nowrap px-4 py-3 text-ink-secondary">
                                                         {run.triggerType ===
                                                         "MANUAL"
                                                             ? t(
@@ -307,23 +329,32 @@ const BlogPlanDetail = () => {
                                                                   "blogPlans.triggerAuto",
                                                               )}
                                                     </td>
-                                                    <td className="px-4 py-2.5">
+                                                    <td className="px-4 py-3 font-medium text-ink">
                                                         {t(
                                                             `blogPlans.runStatus.${run.status}`,
                                                         ) || run.status}
                                                     </td>
-                                                    <td className="whitespace-nowrap px-4 py-2.5">
+                                                    <td className="whitespace-nowrap px-4 py-3 text-ink-muted">
                                                         {run.csdnStatus || "—"}
                                                     </td>
-                                                    <td className="whitespace-nowrap px-4 py-2.5">
+                                                    <td className="whitespace-nowrap px-4 py-3 text-ink-muted">
                                                         {run.juejinStatus ||
                                                             "—"}
                                                     </td>
-                                                    <td className="max-w-[14rem] px-4 py-2.5">
+                                                    <td className="whitespace-nowrap px-4 py-3 text-ink-muted">
+                                                        {run.wechatMpStatus ||
+                                                            "—"}
+                                                    </td>
+                                                    <td
+                                                        className="max-w-[14rem] px-4 py-3"
+                                                        onClick={(e) =>
+                                                            e.stopPropagation()
+                                                        }
+                                                    >
                                                         {run.localPostId ? (
                                                             <a
                                                                 href="/app?view=articles"
-                                                                className="text-ink-secondary hover:underline"
+                                                                className="font-medium text-ink hover:text-brand hover:underline underline-offset-4"
                                                             >
                                                                 #
                                                                 {
@@ -332,7 +363,7 @@ const BlogPlanDetail = () => {
                                                             </a>
                                                         ) : error ? (
                                                             <span
-                                                                className="line-clamp-1 text-danger"
+                                                                className="line-clamp-1 text-danger-fg"
                                                                 title={error}
                                                             >
                                                                 {error}
@@ -344,7 +375,7 @@ const BlogPlanDetail = () => {
                                                                 }
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="text-ink-secondary hover:underline"
+                                                                className="font-medium text-ink hover:text-brand hover:underline underline-offset-4"
                                                             >
                                                                 CSDN
                                                             </a>
@@ -355,7 +386,7 @@ const BlogPlanDetail = () => {
                                                                 }
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="text-ink-secondary hover:underline"
+                                                                className="font-medium text-ink hover:text-brand hover:underline underline-offset-4"
                                                             >
                                                                 {t(
                                                                     "blogPlans.juejin",
@@ -365,21 +396,8 @@ const BlogPlanDetail = () => {
                                                             "—"
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-right">
-                                                        <Button
-                                                            onClick={() =>
-                                                                setDetailRun(
-                                                                    run,
-                                                                )
-                                                            }
-                                                            variant="outline"
-                                                            size="xs"
-                                                            icon={Eye}
-                                                        >
-                                                            {t(
-                                                                "blogPlans.viewDetail",
-                                                            )}
-                                                        </Button>
+                                                    <td className="px-3 py-3 text-right text-ink-faint">
+                                                        <ChevronRight className="ml-auto h-4 w-4" />
                                                     </td>
                                                 </tr>
                                             );
@@ -396,7 +414,7 @@ const BlogPlanDetail = () => {
                             />
                         </div>
                     )}
-                </div>
+                </section>
             </div>
 
             <PlanFormModal

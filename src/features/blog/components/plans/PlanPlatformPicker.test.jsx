@@ -9,14 +9,16 @@ const translations = {
     "profile.platformConnections.platforms.csdn": "CSDN",
     "profile.platformConnections.platforms.juejin": "掘金",
     "profile.platformConnections.platforms.wechat_mp": "微信公众号",
+    "profile.platformConnections.platforms.zhihu": "知乎",
 };
 
 vi.mock("react-i18next", () => ({
     useTranslation: () => ({ t: (key) => translations[key] || key }),
+    initReactI18next: { type: "3rdParty", init: () => {} },
 }));
 
 describe("PlanPlatformPicker", () => {
-    it("shows platform names and logos while keeping planned platforms disabled", () => {
+    it("shows cloud platforms enabled including WeChat MP while keeping local-track platforms disabled", () => {
         const onChange = vi.fn();
         const { container } = render(
             <PlanPlatformPicker value={["local"]} onChange={onChange} />,
@@ -29,9 +31,12 @@ describe("PlanPlatformPicker", () => {
         ).toBeInTheDocument();
         expect(
             screen.getByRole("checkbox", { name: "微信公众号" }),
+        ).not.toBeDisabled();
+        expect(
+            screen.getByRole("checkbox", { name: "知乎" }),
         ).toBeDisabled();
 
-        fireEvent.click(screen.getByRole("checkbox", { name: "CSDN" }));
-        expect(onChange).toHaveBeenCalledWith(["local", "csdn"]);
+        fireEvent.click(screen.getByRole("checkbox", { name: "微信公众号" }));
+        expect(onChange).toHaveBeenCalledWith(["local", "wechat_mp"]);
     });
 });

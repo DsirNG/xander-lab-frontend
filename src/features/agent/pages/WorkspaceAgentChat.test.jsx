@@ -22,7 +22,6 @@ vi.mock("react-router-dom", () => ({
 
 vi.mock("@shared/hooks/useToast", () => ({ useToast: () => toastMock }));
 vi.mock("@shared/hooks/useIsMobile", () => ({ default: () => false }));
-vi.mock("@shared/hooks/useClickOutside", () => ({ default: vi.fn() }));
 
 vi.mock("@features/auth", () => ({
     useAuthSession: () => ({
@@ -108,6 +107,44 @@ const makeFiles = (count) =>
         { length: count },
         (_, index) => new File(["x"], `f${index}.txt`, { type: "text/plain" }),
     );
+
+describe("WorkspaceAgentChat message editing", () => {
+    const attachment = { name: "dance.m4a", url: "https://cdn.example.com/dance.m4a", contentType: "audio/mp4" };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        hookState.current = {
+            ...baseState,
+            messages: [{ id: 21, role: "user", content: "Make a score", attachments: [attachment] }],
+            errorMessage: "The agent failed this turn",
+            sendMessage: vi.fn().mockResolvedValue(true),
+        };
+    });
+
+    it("opens an editor after a failed turn and sends edited text with its audio", async () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        expect(editor).toHaveValue("Make a score");
+        expect(editor).toHaveFocus();
+        expect(screen.getByText("dance.m4a")).toBeInTheDocument();
+        fireEvent.change(editor, { target: { value: "Make a violin score" } });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        await waitFor(() => expect(hookState.current.sendMessage).toHaveBeenCalledWith("Make a violin score", { attachments: [attachment] }));
+        expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+    });
+
+    it("cancels editing without sending or changing the original message", () => {
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.change(editor, { target: { value: "Discard this" } });
+        fireEvent.keyDown(editor, { key: "Escape" });
+        expect(screen.getByText("Make a score")).toBeInTheDocument();
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
+        expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+    });
+});
 
 describe("WorkspaceAgentChat 答题卡提交", () => {
     beforeEach(() => {
@@ -234,5 +271,62 @@ describe("WorkspaceAgentChat actual workspace outputs", () => {
         ];
         render(<WorkspaceAgentChat />);
         expect(setSearchParamsMock).not.toHaveBeenCalled();
+    });
+
+    it("renders a draggable split divider when a side preview panel is open and resets on double-click", () => {
+        window.localStorage.removeItem("dinqor.agent.sidePanelWidthPct");
+        hookState.current.messages = [
+            {
+                id: 31,
+                role: "user",
+                content: "Check image",
+                attachments: [
+                    {
+                        id: 178,
+                        name: "clean.png",
+                        url: "https://cdn.example.com/clean.png",
+                        contentType: "image/png",
+                    },
+                ],
+            },
+        ];
+        const { container } = render(<WorkspaceAgentChat />);
+        expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "clean.png" }));
+        const separator = screen.getByRole("separator");
+        expect(separator).toBeInTheDocument();
+
+        const splitRoot = container.firstElementChild;
+        vi.spyOn(splitRoot, "getBoundingClientRect").mockReturnValue({
+            left: 0,
+            right: 1200,
+            top: 0,
+            bottom: 800,
+            width: 1200,
+            height: 800,
+            x: 0,
+            y: 0,
+            toJSON: () => {},
+        });
+
+        fireEvent.pointerDown(separator, { button: 0, clientX: 600 });
+        fireEvent.pointerMove(window, { clientX: 480 });
+        fireEvent.pointerUp(window);
+        expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
+            "60%",
+        );
+
+        fireEvent.pointerDown(separator, { button: 0, clientX: 600 });
+        fireEvent.pointerMove(window, { clientX: 660 });
+        fireEvent.pointerUp(window);
+        expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
+            "45%",
+        );
+
+        fireEvent.doubleClick(separator);
+        expect(splitRoot.style.getPropertyValue("--agent-side-panel-width")).toBe(
+            "",
+        );
     });
 });

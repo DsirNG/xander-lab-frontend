@@ -33,9 +33,9 @@ const appendUniqueSessions = (current, nextPage) => {
  * 会话列表的生命周期与当前会话流式状态无关：列表可以在离开当前会话后继续刷新，
  * 也负责已读、置顶和列表中的乐观状态。把它独立出来，避免主对话 Hook 同时管理两套状态机。
  */
-export const useAgentSessions = () => {
+export const useAgentSessions = ({ enabled = true } = {}) => {
     const [sessions, setSessions] = useState([]);
-    const [sessionsLoading, setSessionsLoading] = useState(true);
+    const [sessionsLoading, setSessionsLoading] = useState(enabled);
     const [sessionsHasMore, setSessionsHasMore] = useState(false);
     const [sessionsLoadingMore, setSessionsLoadingMore] = useState(false);
     const [sessionsLoadError, setSessionsLoadError] = useState(false);
@@ -212,15 +212,24 @@ export const useAgentSessions = () => {
     }, []);
 
     useEffect(() => {
+        if (!enabled) {
+            sessionsControllerRef.current?.abort();
+            sessionsMoreControllerRef.current?.abort();
+            setSessions([]);
+            setSessionsHasMore(false);
+            setSessionsLoading(false);
+            setSessionsLoadError(false);
+            return undefined;
+        }
         loadSessions();
         return () => {
             sessionsControllerRef.current?.abort();
             sessionsMoreControllerRef.current?.abort();
         };
-    }, [loadSessions]);
+    }, [enabled, loadSessions]);
 
     // 有会话在执行时轮询列表：离开该会话后仍能看到转圈变蓝点；全部收口后自动停。
-    const hasRunningSession = sessions.some(
+    const hasRunningSession = enabled && sessions.some(
         (session) => session.status === "running",
     );
     useEffect(() => {

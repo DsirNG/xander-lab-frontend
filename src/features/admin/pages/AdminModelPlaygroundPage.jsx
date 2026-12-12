@@ -6,6 +6,7 @@ import Button from "@shared/ui/primitives/Button";
 import CustomSelect from "@shared/ui/forms/CustomSelect";
 import FormField from "@shared/ui/forms/FormField";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
+import PageSkeleton from "@shared/ui/feedback/PageSkeleton";
 import { formInputCls } from "@shared/ui/forms/formStyles";
 import ModelProbeResult from "../components/ModelProbeResult";
 import { FEATURE_KEYS } from "../services/adminService";
@@ -22,14 +23,19 @@ function PlaygroundSession({ initialSelection }) {
     const [imageError, setImageError] = useState("");
     const [maxOutputTokens, setMaxOutputTokens] = useState("");
     const [imageSize, setImageSize] = useState("");
+    const [frameCount, setFrameCount] = useState(9);
+    const [frameDurationMs, setFrameDurationMs] = useState(200);
     const readerRef = useRef(null);
     const endRef = useRef(null);
-    const image = selection.featureKey === "blog_agent_image";
+    const gif = selection.featureKey === "blog_agent_gif";
+    const imageEdit = selection.featureKey === "blog_agent_image_edit";
+    const image = selection.featureKey === "blog_agent_image" || gif || imageEdit;
     const vision = selection.featureKey === "img2three_vision";
     const speech = selection.featureKey === "recitation_asr";
     const provider = providers.find((row) => row.id === selection.providerId);
     const invalidTokens = maxOutputTokens !== "" && (!Number.isInteger(Number(maxOutputTokens)) || Number(maxOutputTokens) < 1 || Number(maxOutputTokens) > 8192);
-    const ready = provider?.enabled && provider.apiKeyConfigured && selection.model.trim() && selection.apiStyle && state.prompt.trim() && !speech && (!vision || imageDataUrl) && (!invalidTokens || image);
+    const invalidAnimation = gif && (!Number.isInteger(Number(frameCount)) || Number(frameCount) < 2 || Number(frameCount) > 16 || !Number.isInteger(Number(frameDurationMs)) || Number(frameDurationMs) < 20 || Number(frameDurationMs) > 2000);
+    const ready = provider?.enabled && provider.apiKeyConfigured && selection.model.trim() && selection.apiStyle && state.prompt.trim() && !speech && (!vision || imageDataUrl) && (!invalidTokens || image) && !invalidAnimation;
 
     useEffect(() => () => { readerRef.current?.abort(); readerRef.current = null; }, []);
     useEffect(() => { endRef.current?.scrollIntoView?.({ block: "end" }); }, [turns, pending]);
@@ -43,7 +49,7 @@ function PlaygroundSession({ initialSelection }) {
     })), [configs, t]);
     const selectedPreset = presets.find((preset) => ["featureKey", "providerId", "model", "apiStyle"].every((key) => preset[key] === selection[key]))?.value || CUSTOM;
     const availableModels = [...new Set([...state.models, ...presets.filter((preset) => preset.providerId === selection.providerId).map((preset) => preset.model)])];
-    const styleOptions = (speech ? ["DASHSCOPE_ASR"] : image ? ["IMAGES_GENERATIONS", "CHAT_COMPLETIONS", "CHAT_PROMPT"] : ["CHAT_COMPLETIONS", "RESPONSES"]).map((value) => ({ value, label: value }));
+    const styleOptions = (gif || imageEdit ? ["IMAGES_GENERATIONS"] : speech ? ["DASHSCOPE_ASR"] : image ? ["IMAGES_GENERATIONS", "CHAT_COMPLETIONS", "CHAT_PROMPT"] : ["CHAT_COMPLETIONS", "RESPONSES"]).map((value) => ({ value, label: value }));
 
     const chooseImage = (event) => {
         const file = event.target.files?.[0];
@@ -62,22 +68,23 @@ function PlaygroundSession({ initialSelection }) {
     const send = (event) => {
         event?.preventDefault();
         if (!ready || pending) return;
-        state.send({ imageDataUrl: vision ? imageDataUrl : undefined, maxOutputTokens: image ? undefined : maxOutputTokens, imageSize: image ? imageSize : undefined });
+        state.send({ imageDataUrl: vision ? imageDataUrl : undefined, maxOutputTokens: image ? undefined : maxOutputTokens, imageSize: gif ? "auto" : image ? imageSize : undefined,
+            ...(gif ? { frameCount: Number(frameCount), frameDurationMs: Number(frameDurationMs) } : {}) });
     };
 
-    if (state.loading) return <LoadingSpinner fullScreen text={t("admin.playground.loading")} />;
+    if (state.loading) return <PageSkeleton variant="split" text={t("admin.playground.loading")} />;
     if (state.loadError) return <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
         <div role="alert" className="text-body text-danger-fg">{t("admin.playground.loadFailed")}</div>
         <Button variant="outline" onClick={state.load}>{t("admin.playground.retry")}</Button>
     </div>;
 
     return <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-canvas px-4 py-4 sm:px-6">
             <div className="min-w-0">
-                <div className="flex items-center gap-2 text-title text-ink"><MessagesSquare className="h-4 w-4" aria-hidden="true" />{t("admin.playground.title")}</div>
+                <div className="text-heading font-semibold tracking-tight text-ink">{t("admin.playground.title")}</div>
                 <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.subtitle")}</div>
             </div>
-            <Button size="sm" variant="ghost" icon={Trash2} disabled={pending || !turns.length} onClick={state.reset}>{t("admin.playground.clear")}</Button>
+            <Button size="sm" variant="outline" icon={Trash2} disabled={pending || !turns.length} onClick={state.reset}>{t("admin.playground.clear")}</Button>
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-row">
             <aside className="max-h-[40dvh] shrink-0 space-y-4 overflow-y-auto border-b border-border bg-surface p-4 lg:max-h-none lg:w-80 lg:border-b-0 lg:border-r lg:p-5">
@@ -101,14 +108,52 @@ function PlaygroundSession({ initialSelection }) {
                         {state.modelsResult?.ok && !state.models.length && <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.emptyModels")}</div>}
                     </FormField>
                     <FormField label={t("admin.playground.feature")}>
-                        <CustomSelect value={selection.featureKey} options={FEATURE_KEYS.map((value) => ({ value, label: t(`admin.configs.feature.${value}`) }))} placeholder={t("admin.playground.feature")} onChange={(featureKey) => state.changeSelection({ featureKey, apiStyle: featureKey === "recitation_asr" ? "DASHSCOPE_ASR" : featureKey === "blog_agent_image" ? "IMAGES_GENERATIONS" : "CHAT_COMPLETIONS" })} />
+                        <CustomSelect value={selection.featureKey} options={FEATURE_KEYS.map((value) => ({ value, label: t(`admin.configs.feature.${value}`) }))} placeholder={t("admin.playground.feature")} onChange={(featureKey) => state.changeSelection({ featureKey, apiStyle: featureKey === "recitation_asr" ? "DASHSCOPE_ASR" : ["blog_agent_image", "blog_agent_gif", "blog_agent_image_edit"].includes(featureKey) ? "IMAGES_GENERATIONS" : "CHAT_COMPLETIONS" })} />
                     </FormField>
                     <FormField label={t("admin.playground.apiStyle")}>
                         <CustomSelect value={selection.apiStyle} options={styleOptions} placeholder={t("admin.playground.apiStyle")} onChange={(apiStyle) => state.changeSelection({ apiStyle })} />
                     </FormField>
-                    {image ? <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
-                        <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
-                    </FormField> : !speech && <FormField label={t("admin.playground.maxTokens")} htmlFor="admin-test-max-tokens" hint={t("admin.playground.optionalHint")}>
+                    {gif ? <>
+                        <div className="text-caption text-ink-muted">{t("admin.configs.gifHint")}</div>
+                        <FormField label={t("admin.configs.gifFrameCount")} htmlFor="gif-frame-count">
+                            <input id="gif-frame-count" type="number" min="2" max="16" value={frameCount} onChange={(event) => setFrameCount(event.target.value)} className={formInputCls} />
+                        </FormField>
+                        <FormField label={t("admin.configs.gifFrameDuration")} htmlFor="gif-frame-duration">
+                            <input id="gif-frame-duration" type="number" min="20" max="2000" step="10" value={frameDurationMs} onChange={(event) => setFrameDurationMs(event.target.value)} className={formInputCls} />
+                        </FormField>
+                    </> : image ? <>
+                        {imageEdit && <div className="text-caption text-ink-muted">{t("admin.configs.imageEditHint")}</div>}
+                        <FormField label={t("admin.playground.imageSize")} hint={t("admin.playground.optionalHint")}>
+                            <CustomSelect value={imageSize} options={[{ value: "", label: t("admin.playground.providerDefault") }, ...IMAGE_SIZES.map((value) => ({ value, label: value }))]} placeholder={t("admin.playground.imageSize")} onChange={setImageSize} />
+                        </FormField>
+                        {!gif && <FormField label={t("admin.playground.imageEditTest")} hint={t("admin.playground.imageEditHint")}>
+                            <input id="admin-annotation-source" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => state.chooseImageEditSource(event.target.files?.[0])} className="w-full text-caption text-ink-muted" />
+                            {state.imageEditError && <div role="alert" className="mt-1 text-caption text-danger-fg">{t(state.imageEditError)}</div>}
+                            {state.imageEditSource && <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <img src={state.imageEditSource.image} alt={t("admin.playground.annotationSource")} className="max-h-32 rounded-control object-contain" />
+                                <img src={state.imageEditSource.mask} alt={t("admin.playground.annotationMask")} className="max-h-32 rounded-control border border-border object-contain" />
+                                <span className="text-caption text-ink-muted">{t("admin.playground.annotationDetected", { count: state.imageEditSource.regions.length })}</span>
+                            </div>}
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <Button size="sm" variant="outline" loading={state.imageEditPending}
+                                    disabled={!provider?.enabled || !provider?.apiKeyConfigured || !selection.model.trim() || state.imageEditPending || pending}
+                                    onClick={state.testImageEdit}>{state.imageEditSource ? t("admin.playground.imageEditRun") : t("admin.playground.imageEditTest")}</Button>
+                                {state.imageEditSource && <Button size="sm" variant="ghost" disabled={state.imageEditPending} onClick={() => state.chooseImageEditSource(null)}>{t("admin.playground.annotationClear")}</Button>}
+                                {state.imageEditRetry > 0 && <span className="text-caption text-ink-muted">{t("admin.playground.annotationRetrying", { attempt: state.imageEditRetry })}</span>}
+                            </div>
+                            {state.imageEditResult && <div className="mt-2"><ModelProbeResult result={state.imageEditResult} /></div>}
+                            {state.imageEditResult?.output?.images?.map((src, index) => <div key={index} className="mt-2">
+                                <img src={src} alt={t("admin.playground.outputImage", { index: index + 1 })} referrerPolicy="no-referrer" className="max-h-72 rounded-control border border-border object-contain" />
+                                {state.imageEditDownload && index === 0 && <div className="mt-2">
+                                    <a href={state.imageEditDownload} download={`${(state.imageEditSource?.name || "page").replace(/\.[^.]+$/, "")}-cleaned.png`}
+                                        className="inline-flex items-center rounded-control border border-border px-3 py-1.5 text-caption font-semibold text-ink hover:bg-surface-muted">
+                                        {t("admin.playground.annotationDownload")}
+                                    </a>
+                                    <div className="mt-1 text-caption text-ink-muted">{t("admin.playground.annotationDownloadHint", { width: state.imageEditSource?.width || 0, height: state.imageEditSource?.height || 0 })}</div>
+                                </div>}
+                            </div>)}
+                        </FormField>}
+                    </> : !speech && <FormField label={t("admin.playground.maxTokens")} htmlFor="admin-test-max-tokens" hint={t("admin.playground.optionalHint")}>
                         <input id="admin-test-max-tokens" type="number" min="1" max="8192" value={maxOutputTokens} onChange={(event) => setMaxOutputTokens(event.target.value)} placeholder={t("admin.playground.providerDefault")} className={formInputCls} />
                         {invalidTokens && <div role="alert" className="mt-1 text-caption text-danger-fg">{t("admin.playground.tokenRange")}</div>}
                     </FormField>}

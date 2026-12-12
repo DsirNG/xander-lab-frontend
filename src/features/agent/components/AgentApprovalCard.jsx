@@ -1,5 +1,13 @@
-import { Check, Loader2, ShieldAlert, X } from "lucide-react";
+import { Check, ExternalLink, Loader2, ShieldAlert, X } from "lucide-react";
 import { useState } from "react";
+import { get } from "@api";
+import {
+    getPlatformConnectorInfo,
+    markLocalPlatformSynced,
+    openLocalPlatformLogin,
+    syncArticleViaLocalConnector,
+} from "@features/platformIntegrations";
+import { CARD_TOOLS } from "./resultCardModel";
 import { useTranslation } from "react-i18next";
 
 const parseSummary = (approval) => {
@@ -23,15 +31,82 @@ const AgentApprovalCard = ({ approval, deciding, onDecision }) => {
     const { t } = useTranslation();
     const summary = parseSummary(approval);
     const tool =
-        summary.tool || approval?.toolName || t("blog.agentChat.unknownTool");
+        t(`agentCards.${CARD_TOOLS[summary.tool || approval?.toolName] || "tool"}`);
     const reason = summary.reason;
     const locationApproval = approval?.toolName === "get_user_location";
+    const localPublishApproval =
+        approval?.toolName === "publish_post" &&
+        summary?.deliveryTrack === "local_connector" &&
+        summary?.args?.postId &&
+        summary?.args?.platform;
     const [requestingLocation, setRequestingLocation] = useState(false);
-    const busy = Boolean(deciding || requestingLocation);
+    const [syncingLocal, setSyncingLocal] = useState(false);
+    const [localError, setLocalError] = useState("");
+    const [needsLocalLogin, setNeedsLocalLogin] = useState(false);
+    const busy = Boolean(deciding || requestingLocation || syncingLocal);
 
     if (!approval?.id) return null;
 
+    const approveLocalPublish = async () => {
+        const postId = summary.args.postId;
+        const platform = summary.args.platform;
+        setSyncingLocal(true);
+        setLocalError("");
+        setNeedsLocalLogin(false);
+        try {
+            const connector = await getPlatformConnectorInfo();
+            if (!connector.available || !connector.localSyncSupported) {
+                setLocalError(
+                    t("blog.agentChat.approval.localExtensionMissing"),
+                );
+                return;
+            }
+            const raw = await get(
+                `/api/blog/posts/mine/${postId}`,
+                undefined,
+                { _silent: true },
+            );
+            const article = raw?.data ?? raw;
+            if (!article?.title || !article?.content) {
+                await onDecision(approval.id, true, "", null, {
+                    ok: false,
+                    errorMessage: t(
+                        "blog.agentChat.approval.localArticleUnavailable",
+                    ),
+                });
+                return;
+            }
+            const synced = await syncArticleViaLocalConnector(
+                platform,
+                article,
+                { mode: "draft" },
+            );
+            markLocalPlatformSynced(postId, platform);
+            await onDecision(approval.id, true, "", null, {
+                ok: true,
+                deliveryMode: synced?.deliveryMode || "api_draft",
+                url: synced?.url || null,
+            });
+        } catch (error) {
+            const code = error?.code || "";
+            if (code === "NOT_LOGGED_IN" || code === "UNAUTHORIZED") {
+                setNeedsLocalLogin(true);
+                setLocalError(t("blog.agentChat.approval.localLoginRequired"));
+                return;
+            }
+            await onDecision(approval.id, true, "", null, {
+                ok: false,
+                errorMessage:
+                    String(error?.message || "").slice(0, 280) ||
+                    t("blog.agentChat.approval.localSyncFailed"),
+            });
+        } finally {
+            setSyncingLocal(false);
+        }
+    };
+
     const approve = async () => {
+        if (localPublishApproval) return approveLocalPublish();
         if (!locationApproval) return onDecision(approval.id, true);
         if (!navigator.geolocation) {
             return onDecision(
@@ -116,6 +191,29 @@ const AgentApprovalCard = ({ approval, deciding, onDecision }) => {
                             {t("blog.agentChat.approval.tool", { tool })}
                         </div>
                     )}
+                    {summary.args ? <details className="mt-2 text-caption text-ink-muted"><summary>{t('agentCards.details')}</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words">{JSON.stringify(summary.args, null, 2)}</pre></details> : null}
+                    {localError ? (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger-soft px-3 py-2 text-caption text-danger-fg">
+                            <span>{localError}</span>
+                            {needsLocalLogin && localPublishApproval ? (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        openLocalPlatformLogin(
+                                            summary.args.platform,
+                                        ).catch(() => {})
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-danger/30 bg-canvas px-2 py-1 text-micro font-medium text-ink hover:bg-surface-muted"
+                                >
+                                    <ExternalLink
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                    />
+                                    {t("blog.agentChat.approval.openLocalLogin")}
+                                </button>
+                            ) : null}
+                        </div>
+                    ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                         <button
                             type="button"
@@ -133,7 +231,9 @@ const AgentApprovalCard = ({ approval, deciding, onDecision }) => {
                             )}
                             {locationApproval
                                 ? t("blog.agentChat.approval.allowLocation")
-                                : t("blog.agentChat.approval.approve")}
+                                : localPublishApproval
+                                  ? t("blog.agentChat.approval.approveLocalPublish")
+                                  : t("blog.agentChat.approval.approve")}
                         </button>
                         <button
                             type="button"

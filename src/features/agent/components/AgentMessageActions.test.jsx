@@ -59,6 +59,20 @@ describe("message actions", () => {
     });
 
     it.each([AgentConversationMessage, WorkspaceAgentConversationMessage])(
+        "keeps delivery inside the reply before its actions and timestamp",
+        (Message) => {
+            render(<Message role="assistant" content="Done" createdAt="2026-11-16T04:20:00Z"><section data-testid="delivery">PPT delivery</section></Message>);
+            const body = screen.getByText("Done");
+            const card = screen.getByTestId("delivery");
+            const copy = screen.getByRole("button", { name: "Copy" });
+            expect(body.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(card.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(card.parentElement.parentElement).toContainElement(copy);
+            expect(card.parentElement.parentElement.lastElementChild).toHaveClass("text-micro");
+        },
+    );
+
+    it.each([AgentConversationMessage, WorkspaceAgentConversationMessage])(
         "keeps badge examples in code and preserves surrounding text",
         (Message) => {
             render(

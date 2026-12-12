@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { AlertCircle, FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2 } from "lucide-react";
 import LoadingSpinner from "@shared/ui/feedback/LoadingSpinner";
 import AgentApprovalCard from "./AgentApprovalCard";
 import {
@@ -17,17 +17,40 @@ import {
 import { AgentTraceCard, SelfCheckCard } from "./AgentTraceCard";
 import { parseToolPayload } from "../services/agentConversationService";
 import {
-    containsResultUrl,
+    formatImageReplyContent,
     imageToolResult,
+    isImageTool,
     liveImageStepResult,
 } from "./imageResult";
 import { parseQuizPayload } from "./quizPayload";
+import AgentResultCard from "./AgentResultCard";
+import { objectPayload, isReplayedCard } from "./resultCardModel";
+import { presentationResult, presentationTools } from "./presentation";
+import { arrangePresentationTimeline } from "./presentationTimeline";
+
+const quizSubmission = (messages, message) => {
+    const quiz = parseQuizPayload(message);
+    return quiz && messages.filter(entry => entry.role === "user").map(entry => objectPayload(entry.content)).find(value => value.type === "submit_quiz" && String(value.quiz_id) === String(quiz.id));
+};
+const userText = (content, t) => {
+    const value = objectPayload(content);
+    return value.type === "submit_quiz" && Array.isArray(value.answers) ? `${t("agentCards.submitted")}\n${value.answers.map(row => `${row.question_id}: ${Array.isArray(row.answer) ? row.answer.join(", ") : row.answer ?? "—"}`).join("\n")}` : content;
+};
+const formatFailureReply = (message, t) => {
+    const detail = String(message || "").trim();
+    if (!detail) return t("blog.agentChat.failed");
+    const formatted = t("blog.agentChat.failureReply", { message: detail });
+    return formatted && formatted !== "blog.agentChat.failureReply"
+        ? formatted
+        : detail;
+};
 
 const AgentConversationTimeline = memo(
     ({
         chatScrollRef,
         stickToBottomRef,
         chatEndRef,
+        onScrollPositionChange,
         loading,
         creating,
         running,
@@ -38,6 +61,8 @@ const AgentConversationTimeline = memo(
         decidingApprovalId,
         handleApprovalDecision,
         handleQuizSubmit,
+        onCardPrompt,
+        cardsDisabled = false,
         historicalImageUrls,
         liveImageUrls,
         activeImageGeneration,
@@ -68,11 +93,13 @@ const AgentConversationTimeline = memo(
             ref={chatScrollRef}
             onScroll={(event) => {
                 const element = event.currentTarget;
-                stickToBottomRef.current =
+                const nearBottom =
                     element.scrollHeight -
                         element.scrollTop -
                         element.clientHeight <
                     96;
+                stickToBottomRef.current = nearBottom;
+                onScrollPositionChange?.(nearBottom);
             }}
             className={scrollClassName}
         >
@@ -90,9 +117,19 @@ const AgentConversationTimeline = memo(
                     </div>
                 )
             ) : (
-                <div className="mx-auto flex max-w-3xl flex-col gap-5">
-                    {timeline.map((message) => {
+                <div className="mx-auto flex max-w-3xl flex-col gap-5 2xl:max-w-4xl 3xl:max-w-[960px]">
+                    {(() => {
+                        const presentationIds = new Set();
+                        return arrangePresentationTimeline(timeline, isActive && !steps.some(step=>step.type === "user")).map((message) => {
+                        if (message.presentationProgress) return <p key={message.id} className="text-body leading-6 text-ink-secondary">{message.presentationProgress}</p>;
+                        if (message.presentationDelivery) {
+                            const value=presentationResult(message.result || objectPayload(message.content));
+                            if (!value || presentationIds.has(value.id)) return null;
+                            presentationIds.add(value.id);
+                            return <AgentResultCard key={message.id} tool={message.tool || message.toolName || objectPayload(message.content).tool} result={message.result || objectPayload(message.content)} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
+                        }
                         if (message.kind === "trace") {
+                            if (message.result && message.status !== 'running') return <AgentResultCard key={message.id} tool={message.tool} result={message.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
                                 <AgentTraceCard
                                     key={message.id}
@@ -109,6 +146,9 @@ const AgentConversationTimeline = memo(
                                     key={message.id}
                                     message={message}
                                     onSubmit={handleQuizSubmit}
+                                    disabled={cardsDisabled}
+                                    answered={Boolean(quizSubmission(messages, message))}
+                                    submission={quizSubmission(messages, message)}
                                 />
                             );
                         }
@@ -125,10 +165,10 @@ const AgentConversationTimeline = memo(
                                 <MessageComponent
                                     key={message.id}
                                     role="user"
-                                    content={message.content}
+                                    content={userText(message.content, t)}
                                     attachments={message.attachments}
                                     createdAt={message.createdAt}
-                                    onEdit={() => onEditMessage(message.id, message.content)}
+                                    onEdit={objectPayload(message.content).type === "submit_quiz" ? undefined : () => onEditMessage(message.id, message.content)}
                                     editing={String(editingMessageId) === String(message.id)}
                                     editValue={editingText}
                                     onEditChange={onEditingTextChange}
@@ -155,14 +195,25 @@ const AgentConversationTimeline = memo(
                             );
                         }
                         if (message.kind === "tool_result") {
+                            const payload = objectPayload(message.content);
+                            const toolName = message.toolName || payload.tool || '';
+                            if (presentationTools.has(toolName)) {
+                                const presentation = presentationResult(payload);
+                                if (presentation) {
+                                    if (presentationIds.has(presentation.id)) return null;
+                                    presentationIds.add(presentation.id);
+                                    return <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
+                                }
+                            }
                             const result = imageToolResult(message);
                             return result ? (
                                 <ImageToolResult
                                     key={message.id}
                                     url={result.url}
                                     title={result.title}
+                                    images={result.images}
                                 />
-                            ) : null;
+                            ) : <AgentResultCard key={message.id} tool={toolName} result={payload} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                         }
                         if (message.kind === "plan")
                             return (
@@ -175,26 +226,33 @@ const AgentConversationTimeline = memo(
                             message.kind === "answer" ||
                             message.kind === "message"
                         ) {
+                            const displayContent = formatImageReplyContent(
+                                message.content,
+                                historicalImageUrls,
+                            );
                             if (
-                                containsResultUrl(
-                                    message.content,
-                                    historicalImageUrls,
-                                )
+                                !message.presentationDeliveries?.length &&
+                                !displayContent
                             )
                                 return null;
                             return (
                                 <MessageComponent
                                     key={message.id}
                                     role="assistant"
-                                    content={message.content}
+                                    content={displayContent}
                                     imageUrls={historicalImageUrls}
                                     createdAt={message.createdAt}
                                     onRegenerate={onRegenerateMessage}
-                                />
+                                >
+                                    {message.presentationDeliveries?.map(delivery => (
+                                        <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
+                                    ))}
+                                </MessageComponent>
                             );
                         }
                         return null;
-                    })}
+                        });
+                    })()}
                     {approvals.map((approval) => (
                         <AgentApprovalCard
                             key={`approval-${approval.id}`}
@@ -203,7 +261,12 @@ const AgentConversationTimeline = memo(
                             onDecision={handleApprovalDecision}
                         />
                     ))}
-                    {steps.map((step, index) => {
+                    {arrangePresentationTimeline(steps, isActive || creating || running).map((step, index) => {
+                        if (isReplayedCard(messages, step)) return null;
+                        if (step.presentationProgress) return <p key={`live-${index}`} className="text-body leading-6 text-ink-secondary">{step.presentationProgress}</p>;
+                        if (step.presentationDelivery) {
+                            return <AgentResultCard key={`delivery-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled}/>;
+                        }
                         if (step.type === "user")
                             return (
                                 <MessageComponent
@@ -243,6 +306,7 @@ const AgentConversationTimeline = memo(
                                 />
                             );
                         if (step.type === "trace") {
+                            if (step.result && step.status !== 'running') return <AgentResultCard key={`live-${index}`} tool={step.tool} result={step.result} onPrompt={onCardPrompt} disabled={cardsDisabled} />;
                             return (
                                 <AgentTraceCard
                                     key={`live-${index}`}
@@ -264,12 +328,16 @@ const AgentConversationTimeline = memo(
                                     key={`live-${index}`}
                                     message={step}
                                     onSubmit={handleQuizSubmit}
+                                    disabled={cardsDisabled}
+                                    answered={Boolean(quizSubmission(messages, step))}
+                                    submission={quizSubmission(messages, step)}
                                 />
                             );
                         }
                         if (step.type === "image_preview") {
+                            if (step.invocationId && steps.some(item => item.type === "tool" && item.phase === "end" && isImageTool(item.tool) && item.invocationId === step.invocationId)) return null;
                             return <ImageToolResult key={`live-${index}`} url={step.result.url}
-                                title={step.result.title} storageStatus={errorMessage ? "failed" : "saving"} />;
+                                title={step.result.title} images={step.result.images} storageStatus={errorMessage ? "failed" : "saving"} />;
                         }
                         if (step.type === "tool") {
                             const result = liveImageStepResult(step);
@@ -278,37 +346,50 @@ const AgentConversationTimeline = memo(
                                     key={`live-${index}`}
                                     url={result.url}
                                     title={result.title}
+                                    images={result.images}
                                 />
-                            ) : null;
+                            ) : step.phase === 'error' ? <AgentResultCard key={`live-${index}`} tool={step.tool} result={{ ok: false, error: step.error }} onPrompt={onCardPrompt} disabled={cardsDisabled} /> : null;
                         }
                         if (
                             step.type === "answer" ||
                             step.type === "answer_delta"
                         ) {
-                            if (containsResultUrl(step.content, liveImageUrls))
+                            const combinedUrls = new Set([
+                                ...(historicalImageUrls || []),
+                                ...(liveImageUrls || []),
+                            ]);
+                            const displayContent = formatImageReplyContent(
+                                step.content,
+                                combinedUrls,
+                            );
+                            if (!step.presentationDeliveries?.length && !displayContent)
                                 return null;
                             return (
                                 <MessageComponent
                                     key={`live-${index}`}
                                     role="assistant"
-                                    content={step.content}
-                                    imageUrls={liveImageUrls}
+                                    content={displayContent}
+                                    imageUrls={combinedUrls}
                                     isStreaming={step.type === "answer_delta"}
                                     onRegenerate={onRegenerateMessage}
-                                />
+                                >
+                                    {step.presentationDeliveries?.filter(delivery => !isReplayedCard(messages, delivery)).map(delivery => (
+                                        <AgentResultCard key={delivery.id} tool={delivery.tool || delivery.toolName || objectPayload(delivery.content).tool} result={delivery.result || objectPayload(delivery.content)} onPrompt={onCardPrompt} disabled={cardsDisabled} />
+                                    ))}
+                                </MessageComponent>
                             );
                         }
                         if (step.type === "error") {
                             return (
-                                <div
+                                <MessageComponent
                                     key={`live-${index}`}
-                                    className="flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-xs font-semibold text-danger"
-                                >
-                                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                                    <span className="truncate">
-                                        {step.message}
-                                    </span>
-                                </div>
+                                    role="assistant"
+                                    content={formatFailureReply(
+                                        step.message,
+                                        t,
+                                    )}
+                                    onRegenerate={onRegenerateMessage}
+                                />
                             );
                         }
                         return null;
@@ -335,6 +416,9 @@ const AgentConversationTimeline = memo(
                         <ImageToolProgressPanel
                             message={activeImageGeneration.message}
                             progress={activeImageGeneration.progress}
+                            requestedCount={activeImageGeneration.requestedCount}
+                            currentIndex={activeImageGeneration.currentIndex}
+                            completedCount={activeImageGeneration.completedCount}
                         />
                     ) : null}
                     {(isActive || creating || (loading && steps.length > 0)) &&
@@ -351,24 +435,25 @@ const AgentConversationTimeline = memo(
                                 startedAt={thinkingStartedAt}
                             />
                         )}
-                    {(reconnecting || errorMessage || cancelling) && (
-                        <div
-                                    className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-body font-semibold ${
-                                errorMessage
-                                    ? "border-danger/30 bg-danger-soft text-danger"
-                                    : "border-border bg-surface-muted text-ink-secondary"
-                            }`}
-                        >
-                            {errorMessage ? (
-                                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                            ) : (
-                                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                            )}
+                    {errorMessage &&
+                        !steps.some(
+                            (step) =>
+                                step.type === "error" &&
+                                step.message === errorMessage,
+                        ) && (
+                            <MessageComponent
+                                role="assistant"
+                                content={formatFailureReply(errorMessage, t)}
+                                onRegenerate={onRegenerateMessage}
+                            />
+                        )}
+                    {(reconnecting || cancelling) && (
+                        <div className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-muted px-4 py-3 text-body font-semibold text-ink-secondary">
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                             <span className="min-w-0 whitespace-pre-wrap break-words">
-                                {errorMessage ||
-                                    (cancelling
-                                        ? t("blog.agentChat.stopping")
-                                        : statusLine)}
+                                {cancelling
+                                    ? t("blog.agentChat.stopping")
+                                    : statusLine}
                             </span>
                         </div>
                     )}

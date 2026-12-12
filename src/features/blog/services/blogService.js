@@ -10,6 +10,15 @@ import { delete as del, get, patch, post, put } from "@api";
 
 const BASE = "/api/blog";
 
+/** 只有明确选了投放形态才带请求体，避免把 undefined 写成 JSON 字段。 */
+const deliveryBody = (delivery, force) => {
+    const body = {};
+    if (delivery === "draft" || delivery === "published") body.delivery = delivery;
+    // 重新同步：只对支持原地覆盖的平台（掘金 / 公众号草稿）生效，服务端会再校验一次。
+    if (force === true) body.force = true;
+    return Object.keys(body).length ? body : undefined;
+};
+
 export const BLOG_STATUS = {
     DRAFT: 0,
     PUBLISHED: 1,
@@ -45,13 +54,53 @@ export const blogService = {
     getMyBlogById: (id, config) =>
         get(`${BASE}/posts/mine/${id}`, undefined, config),
 
+    /**
+     * 平台账号下的文章列表（不限于本站同步过去的）
+     * GET /api/blog/posts/mine?platform=csdn|juejin&kind=published|draft&cursor=&size=
+     * postId 非空表示这篇文章是本站同步过去的。
+     */
+    getPlatformArticles: (
+        { platform, kind, cursor, size = 20 } = {},
+        config,
+    ) => {
+        const params = Object.fromEntries(
+            Object.entries({ platform, kind, cursor, size }).filter(
+                ([, v]) => v !== "" && v !== undefined && v !== null,
+            ),
+        );
+        return get(`${BASE}/posts/mine`, params, config);
+    },
+
+    /**
+     * DELETE /api/blog/posts/mine/{platform}/articles?externalId=&kind=
+     * 直接删除平台账号下的文章；这些文章可能从未经过本站，所以按平台自己的标识定位，
+     * 也不触碰本站的同步记录。公众号不支持。
+     */
+    deletePlatformArticle: ({ platform, externalId, kind = "published" } = {}, config) =>
+        del(`${BASE}/posts/mine/${platform}/articles`, { externalId, kind }, config),
+
     /** POST /api/blog/posts/{id}/sync/csdn */
-    syncToCsdn: (id, config) =>
-        post(`${BASE}/posts/${id}/sync/csdn`, undefined, config),
+    /**
+     * POST /api/blog/posts/{id}/sync/{platform}
+     * `delivery` 决定云端落成草稿还是直接公开；不传则按平台原有默认形态。
+     */
+    syncToCsdn: (id, delivery, config, force) =>
+        post(`${BASE}/posts/${id}/sync/csdn`, deliveryBody(delivery, force), config),
 
     /** POST /api/blog/posts/{id}/sync/juejin */
-    syncToJuejin: (id, config) =>
-        post(`${BASE}/posts/${id}/sync/juejin`, undefined, config),
+    syncToJuejin: (id, delivery, config, force) =>
+        post(`${BASE}/posts/${id}/sync/juejin`, deliveryBody(delivery, force), config),
+
+    /** POST /api/blog/posts/{id}/sync/wechat_mp */
+    syncToWechatMp: (id, delivery, config, force) =>
+        post(`${BASE}/posts/${id}/sync/wechat_mp`, deliveryBody(delivery, force), config),
+
+    /**
+     * DELETE /api/blog/posts/{id}/sync/{platform}
+     * 取消同步：删除该平台上的这篇文章并清掉同步记录。
+     */
+    unsyncFrom: (id, platform, config) =>
+        del(`${BASE}/posts/${id}/sync/${platform}`, undefined, config),
 
     /** PUT /api/blog/posts/{id} */
     updateBlog: (id, blogData, config) =>

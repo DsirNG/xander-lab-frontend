@@ -144,4 +144,98 @@ describe("AgentComposer 回车发送", () => {
         fireEvent.click(stopButton);
         expect(onCancel).not.toHaveBeenCalled();
     });
+
+    it("renders the deep thinking toggle with pressed state and invokes onToggleDeepThinking", () => {
+        const onToggleDeepThinking = vi.fn();
+        renderComposer({
+            deepThinking: true,
+            onToggleDeepThinking,
+        });
+        const toggle = screen.getByRole("button", {
+            name: "blog.agentChat.deepThinking",
+        });
+        expect(toggle).toHaveAttribute("aria-pressed", "true");
+        fireEvent.click(toggle);
+        expect(onToggleDeepThinking).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not open plugin mentions inside email addresses", () => {
+        renderComposer({ input: "Send to alice", plugins: [{ id: 1, name: "Example plugin" }] });
+        const input = screen.getByRole("textbox");
+        input.setSelectionRange(input.value.length, input.value.length);
+        fireEvent.keyDown(input, { key: "@" });
+        expect(screen.queryByText("Example plugin")).not.toBeInTheDocument();
+    });
+
+    it("opens plugin mentions at a word boundary", () => {
+        renderComposer({ input: "", plugins: [{ id: 1, name: "Example plugin", key: "example" }] });
+        fireEvent.keyDown(screen.getByRole("textbox"), { key: "@" });
+        expect(screen.getByText("Example plugin")).toBeInTheDocument();
+    });
+    it("does not open an empty plugin menu", () => {
+        renderComposer({ input: "", plugins: [] });
+        fireEvent.keyDown(screen.getByRole("textbox"), { key: "@" });
+        expect(screen.queryByText("选择后会插入到当前消息")).not.toBeInTheDocument();
+    });
+
+    it("renders per-file uploading progress, ready, and error cards with cancel and retry actions", () => {
+        const onRemoveAttachment = vi.fn();
+        const onRetryAttachment = vi.fn();
+        renderComposer({
+            uploadingAttachments: true,
+            canSend: false,
+            attachmentItems: [
+                {
+                    clientId: "att-1",
+                    status: "ready",
+                    url: "https://oss.example/1.docx",
+                    name: "杨双简历.docx",
+                    contentType:
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                },
+                {
+                    clientId: "att-2",
+                    status: "uploading",
+                    name: "宁中宁个人简历2.docx",
+                    contentType:
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    progress: 42,
+                },
+                {
+                    clientId: "att-3",
+                    status: "error",
+                    name: "失败文件.pdf",
+                    contentType: "application/pdf",
+                    progress: 0,
+                },
+            ],
+            onRemoveAttachment,
+            onRetryAttachment,
+        });
+
+        expect(screen.getByText("杨双简历.docx")).toBeInTheDocument();
+        expect(screen.getByText("宁中宁个人简历2.docx")).toBeInTheDocument();
+        expect(screen.getByText("42%")).toBeInTheDocument();
+        expect(
+            screen.getByRole("progressbar", { name: "宁中宁个人简历2.docx" }),
+        ).toHaveAttribute("aria-valuenow", "42");
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.cancelAttachmentUpload",
+            }),
+        );
+        expect(onRemoveAttachment).toHaveBeenCalledWith("att-2");
+
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "blog.agentChat.retryAttachmentUpload",
+            }),
+        );
+        expect(onRetryAttachment).toHaveBeenCalledWith("att-3");
+
+        expect(
+            screen.getByRole("button", { name: "blog.agentChat.send" }),
+        ).toBeDisabled();
+    });
 });

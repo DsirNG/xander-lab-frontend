@@ -4,9 +4,10 @@ const LegacyContentRedirect = ({ view }) => {
     const [searchParams] = useSearchParams();
     const { id } = useParams();
     const next = new URLSearchParams(searchParams);
-    next.set("view", view);
+    if (view) next.set("view", view);
     if (id) next.set("planId", id);
-    return <Navigate to={`/app?${next}`} replace />;
+    const query = next.toString();
+    return <Navigate to={query ? `/app?${query}` : "/app"} replace />;
 };
 
 export default LegacyContentRedirect;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CalendarDays, Sparkles } from "lucide-react";
-import Modal from "@shared/ui/overlays/Modal";
+import Drawer from "@shared/ui/overlays/Drawer";
 import Button from "@shared/ui/primitives/Button";
 import TimezoneSelect from "@shared/ui/forms/TimezoneSelect";
 import TimeInput from "@shared/ui/forms/TimeInput";
@@ -201,12 +201,13 @@ const PlanAiGenerateModal = ({
     );
 
     return (
-        <Modal
+        <Drawer
             isOpen={isOpen}
             onClose={onClose}
             title={t("blogPlans.aiGenerateTitle")}
             width="max-w-xl"
             footer={footer}
+            closeOnOutsideClick={!generating}
         >
             <div className="space-y-4">
                 <fieldset
@@ -422,12 +423,12 @@ const PlanAiGenerateModal = ({
                 )}
 
                 {error && (
-                    <div className="text-caption text-danger">
+                    <div className="text-caption text-danger-fg">
                         {error}
                     </div>
                 )}
             </div>
-        </Modal>
+        </Drawer>
     );
 };
 

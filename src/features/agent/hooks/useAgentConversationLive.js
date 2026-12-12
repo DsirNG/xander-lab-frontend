@@ -161,7 +161,8 @@ export function useAgentConversationLive({
                 );
                 thinkingStartedAtRef.current = receivedAt;
             } else if (event === "image_preview") {
-                if (data?.tool !== "image_generate" || !data?.result?.url) return;
+                if (data?.tool !== "image_generate" && data?.tool !== "image_edit") return;
+                if (!data?.result?.url) return;
                 pushStep({ type: "image_preview", tool: data.tool, invocationId: data.invocationId,
                     result: data.result });
             } else if (event === "tool_start") {
@@ -173,6 +174,7 @@ export function useAgentConversationLive({
                     invocationId: data?.invocationId,
                     phase: "start",
                     args: data?.args,
+                    requestedCount: data?.requestedCount,
                     startedAt: epochFrom(data?.startedAt, data?.eventAt) ?? receivedAt,
                 });
             } else if (event === "tool_progress") {
@@ -196,6 +198,9 @@ export function useAgentConversationLive({
                         separator >= 0
                             ? rawMessage.slice(separator + 1)
                             : rawMessage,
+                    requestedCount: data?.requestedCount,
+                    currentIndex: data?.currentIndex,
+                    completedCount: data?.completedCount,
                 });
             } else if (event === "tool_delta") {
                 const key = toolTraceKey(data);
@@ -231,6 +236,7 @@ export function useAgentConversationLive({
                     tool,
                     invocationId: data?.invocationId,
                     phase: event === "tool_error" ? "error" : "end",
+                    eventId: id,
                     result: data?.result,
                     error: data?.error,
                     cancelled: data?.cancelled,
@@ -270,7 +276,7 @@ export function useAgentConversationLive({
                     ].slice(-LIVE_STEP_LIMIT),
                 );
             } else if (event === "plan") {
-                const items = Array.isArray(data?.items) ? data.items : [];
+                const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
                 // 计划是会话状态而不是流水日志：整体替换已渲染的那一条，避免每次改写都堆一份旧计划。
                 setLiveSteps((current) => {
                     const step = { type: "plan", items };

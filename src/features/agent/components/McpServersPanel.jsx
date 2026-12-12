@@ -106,7 +106,9 @@ const McpServersPanel = ({ service, variant = "user" }) => {
             .catch((error) => {
                 if (active) {
                     toast.error(
-                        error?.message || t("blog.agentMcp.oauthFailed"),
+                        error?.status === 404
+                            ? t("workspace.pluginsPage.oauthUnavailable")
+                            : error?.message || t("blog.agentMcp.oauthFailed"),
                     );
                 }
             })
@@ -134,9 +136,11 @@ const McpServersPanel = ({ service, variant = "user" }) => {
             window.location.assign(result.authorizationUrl);
         } catch (error) {
             toast.error(
-                error?.response?.data?.message ||
-                    error.message ||
-                    t("blog.agentMcp.oauthFailed"),
+                error?.status === 404
+                    ? t("workspace.pluginsPage.oauthUnavailable")
+                    : error?.response?.data?.message ||
+                          error.message ||
+                          t("blog.agentMcp.oauthFailed"),
             );
             setOauthBusy(false);
         }
@@ -194,7 +198,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
     const renderStatus = (server) => {
         if (server.lastStatus === "OK") {
             return (
-                <span className="text-micro font-semibold text-success">
+                <span className="inline-flex rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
                     {t("blog.agentMcp.statusOk")}
                 </span>
             );
@@ -202,7 +206,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
         if (server.lastStatus === "FAILED") {
             return (
                 <span
-                    className="line-clamp-2 text-micro text-danger"
+                    className="line-clamp-2 text-micro text-danger-fg"
                     title={server.lastError || ""}
                 >
                     {server.lastError || t("blog.agentMcp.statusFailed")}
@@ -210,7 +214,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
             );
         }
         return (
-            <span className="text-micro text-ink-faint">
+            <span className="inline-flex rounded-full bg-surface-muted px-2 py-0.5 text-micro text-ink-faint">
                 {t("blog.agentMcp.statusNever")}
             </span>
         );
@@ -227,7 +231,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
                         <span className="truncate text-caption font-semibold text-ink">
                             {server.displayName}
                         </span>
-                        <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-micro font-semibold text-ink-muted">
+                        <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-0.5 text-micro font-medium text-ink-muted">
                             {t(
                                 server.platformOwned
                                     ? "blog.agentMcp.platformBadge"
@@ -244,7 +248,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
         {
             key: "endpoint",
             title: t("blog.agentMcp.columnEndpoint"),
-            width: "26%",
+            width: "28%",
             render: (server) => (
                 <span
                     className="line-clamp-2 break-all font-mono text-micro text-ink-secondary"
@@ -268,7 +272,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
                     );
                 }
                 return (
-                    <span className="text-micro font-semibold text-ink-secondary">
+                    <span className="text-micro font-semibold tabular-nums text-ink-secondary">
                         {t("blog.agentMcp.toolsCount", { count })}
                     </span>
                 );
@@ -283,9 +287,10 @@ const McpServersPanel = ({ service, variant = "user" }) => {
         {
             key: "actions",
             title: t("blog.agentMcp.columnActions"),
-            width: "14%",
+            width: "96px",
+            sticky: "right",
             render: (server) => (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center justify-end gap-1">
                     <button
                         type="button"
                         onClick={() => handleProbe(server)}
@@ -294,7 +299,7 @@ const McpServersPanel = ({ service, variant = "user" }) => {
                         aria-label={t("blog.agentMcp.probeFor", {
                             name: server.displayName,
                         })}
-                        className="rounded-lg p-1.5 text-ink-muted transition hover:bg-surface-muted hover:text-accent disabled:opacity-50"
+                        className="rounded-menu-item p-1.5 text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-50"
                     >
                         <RefreshCw
                             className={`h-3.5 w-3.5 ${
@@ -332,15 +337,33 @@ const McpServersPanel = ({ service, variant = "user" }) => {
         },
     ];
 
+    const isAdmin = variant === "admin";
+
     return (
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden p-4 py-short-tight sm:p-6">
-            <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+        <div
+            className={`flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden ${isAdmin ? "" : "mx-auto max-w-7xl p-4 py-short-tight sm:p-6 2xl:max-w-[1440px] 2xl:px-10 3xl:max-w-[1800px] 3xl:px-12"}`}
+        >
+            <div
+                className={
+                    isAdmin
+                        ? "flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-border-subtle bg-canvas px-4 py-4 sm:px-6"
+                        : "mb-4 flex shrink-0 items-start justify-between gap-4"
+                }
+            >
                 <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-title text-ink">
-                        <Plug
-                            className="h-4 w-4 shrink-0 text-accent"
-                            aria-hidden="true"
-                        />
+                    <div
+                        className={
+                            isAdmin
+                                ? "text-heading font-semibold tracking-tight text-ink"
+                                : "flex items-center gap-2 text-title text-ink"
+                        }
+                    >
+                        {!isAdmin && (
+                            <Plug
+                                className="h-4 w-4 shrink-0 text-brand"
+                                aria-hidden="true"
+                            />
+                        )}
                         <span className="truncate">
                             {t(`blog.agentMcp.title.${scope}`)}
                         </span>
@@ -349,20 +372,35 @@ const McpServersPanel = ({ service, variant = "user" }) => {
                         {t(`blog.agentMcp.subtitle.${scope}`)}
                     </div>
                 </div>
-                <Button
-                    onClick={() => {
-                        setEditing(null);
-                        setFormOpen(true);
-                    }}
-                    size="sm"
-                    icon={Plus}
-                    className="shrink-0"
-                >
-                    {t("blog.agentMcp.create")}
-                </Button>
+                <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                        variant="ink"
+                        onClick={() => {
+                            setEditing(null);
+                            setFormOpen(true);
+                        }}
+                        size="sm"
+                        icon={Plus}
+                    >
+                        {t("blog.agentMcp.create")}
+                    </Button>
+                    {isAdmin && (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            icon={RefreshCw}
+                            loading={loading}
+                            onClick={loadData}
+                        >
+                            {t("admin.ops.refresh")}
+                        </Button>
+                    )}
+                </div>
             </div>
 
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div
+                className={`flex min-h-0 flex-1 flex-col ${isAdmin ? "p-4 sm:p-6" : ""}`}
+            >
                 <DataTable
                     columns={columns}
                     rows={pageRows}

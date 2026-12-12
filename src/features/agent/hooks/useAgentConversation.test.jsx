@@ -1006,3 +1006,37 @@ it("keeps existing messages and an active stream when the UI language changes", 
     expect(result.current.messages[0].content).toBe("历史中文消息");
     expect(result.current.running).toBe(true);
 });
+
+describe("approval snapshot reconciliation", () => {
+    it("removes optimistic user messages and running traces after the durable approval snapshot", async () => {
+        const { useAgentConversation } = await import("./useAgentConversation.js");
+        const shell = { conversation: { id: 42, status: "ready", runVersion: 0 }, messages: [] };
+        let listener;
+        let finish;
+        agentConversationService.create.mockResolvedValue(shell);
+        agentConversationService.get.mockResolvedValue(shell);
+        agentConversationService.listApprovals.mockResolvedValue([{ id: 9, status: "PENDING", toolName: "activate_plan_series" }]);
+        agentConversationService.sendMessageStream.mockImplementation((_id, _text, _files, onEvent) => {
+            listener = onEvent;
+            return new Promise(resolve => { finish = resolve; });
+        });
+        const { result, rerender } = renderHook(({ conversationId }) => useAgentConversation({ conversationId }), { initialProps: { conversationId: null } });
+        await act(async () => { await result.current.createConversation("Activate the series"); });
+        rerender({ conversationId: "42" });
+        await waitFor(() => expect(typeof listener).toBe("function"));
+        await act(async () => {
+            listener({ id: 1, event: "started", data: { runVersion: 1 } });
+            listener({ id: 2, event: "tool_start", data: { tool: "activate_plan_series", invocationId: "approval-tool" } });
+        });
+        expect(result.current.liveSteps.some(step => step.type === "tool")).toBe(true);
+        agentConversationService.get.mockResolvedValue({ conversation: { id: 42, status: "awaiting_approval", runVersion: 1 }, messages: [{ id: 11, role: "user", content: "Activate the series" }] });
+        await act(async () => {
+            listener({ id: 3, event: "approval_required", data: { approvalId: 9, tool: "activate_plan_series" } });
+            finish();
+        });
+        await waitFor(() => expect(result.current.conversation.status).toBe("awaiting_approval"));
+        await waitFor(() => expect(result.current.liveSteps.filter(step => ["user", "tool", "tool_delta"].includes(step.type))).toEqual([]));
+        expect(result.current.messages.filter(message => message.role === "user")).toHaveLength(1);
+        expect(result.current.running).toBe(false);
+    });
+});

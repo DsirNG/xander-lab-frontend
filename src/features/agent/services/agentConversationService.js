@@ -2,13 +2,27 @@
  * 博客智能体对话 API 封装
  * Agent conversation API wrapper
  */
-import { delete as del, get, post, postStream, getStream, upload } from "@api";
+import { delete as del, get, post, put, postStream, getStream, upload } from "@api";
 import i18n from "@/locales";
 import { getReplyLanguage } from "@shared/preferences/agentLanguage";
 
 const BASE = "/api/agent/conversations";
 
 export const agentConversationService = {
+    /** 读取后端运行时控制的智能体功能开关（如对话显示开关）。 */
+    getConfig: (config) =>
+        get("/api/agent/config", undefined, {
+            _silent: true,
+            dedupe: false,
+            ...config,
+        }),
+    /** 更新当前登录用户的小程序端对话功能偏好开关。 */
+    updateConfigPreferences: (data, config) =>
+        put("/api/agent/config/preferences", data, {
+            _silent: true,
+            dedupe: false,
+            ...config,
+        }),
     /** 用首条消息确定标题并创建会话壳；消息随后经 /messages/stream 执行。 */
     create: (content, config) =>
         post(BASE, { content }, { dedupe: false, ...config }),
@@ -18,6 +32,14 @@ export const agentConversationService = {
             onProgress,
             config: { _silent: true, timeout: 90_000, ...config },
         }),
+    /** Read owner-checked file bytes through the API, independent of OSS browser CORS. */
+    readAttachment: (id, config) => get(`${BASE}/attachments/${id}/content`, undefined, {
+        responseType: "arraybuffer", dedupe: false, _silent: true, ...config,
+    }),
+    /** Convert owner-checked Word bytes to a PDF; keep the original download endpoint separate. */
+    previewAttachment: (id, config) => post(`${BASE}/attachments/${id}/preview`, undefined, {
+        responseType: "arraybuffer", timeout: 120_000, dedupe: false, _silent: true, _skipRetry: true, ...config,
+    }),
     /** 会话分页列表，可选按标题搜索。 */
     list: ({ page = 1, size = 30, search, ...config } = {}) => {
         const params = { ...config.params, page, size };
@@ -29,6 +51,8 @@ export const agentConversationService = {
     },
     /** 会话详情，返回 { conversation, messages } */
     get: (id, config) => get(`${BASE}/${id}`, undefined, config),
+    rename: (id, title, config) => post(`${BASE}/${id}/title`, { title }, config),
+    rewind: (id, messageId, config) => post(`${BASE}/${id}/rewind`, { messageId }, config),
     /** 消息列表 */
     getMessages: (id, config) =>
         get(`${BASE}/${id}/messages`, undefined, config),
@@ -70,11 +94,27 @@ export const agentConversationService = {
     listApprovals: (id, config) =>
         get(`${BASE}/${id}/approvals`, undefined, config),
     /** Decides one persisted action without creating a new tool invocation. */
-    decideApproval: (id, approvalId, approved, reason, location, config) =>
+    decideApproval: (
+        id,
+        approvalId,
+        approved,
+        reason,
+        location,
+        config,
+        localPublishResult,
+    ) =>
         post(
             `${BASE}/${id}/approvals/${approvalId}/decision`,
-            { approved, reason, ...(location ? { location } : {}) },
-            config,
+            {
+                approved,
+                reason,
+                ...(location ? { location } : {}),
+                ...(localPublishResult ? { localPublishResult } : {}),
+            },
+            {
+                timeout: 90_000,
+                ...config,
+            },
         ),
     /** 上报已读：清掉列表上的“生成完成”提醒，不改变会话排序时间 */
     markRead: (id, config) => post(`${BASE}/${id}/read`, undefined, config),

@@ -1,40 +1,394 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+    CheckCircle2,
+    Cloud,
+    Download,
+    ExternalLink,
+    Laptop,
+    LoaderCircle,
+    LogIn,
+    RefreshCw,
+} from "lucide-react";
 import Modal from "@shared/ui/overlays/Modal";
 import Button from "@shared/ui/primitives/Button";
+import SegmentedTabs from "@shared/ui/navigation/SegmentedTabs";
+import {
+    checkLocalPlatformAuthStatuses,
+    EXTENSION_DOWNLOAD_URL,
+    getLocalSyncedPlatforms,
+    getPlatformConnectorInfo,
+    getPlatformLogoSrc,
+    LOCAL_PUBLISHING_PLATFORMS,
+    markLocalPlatformSynced,
+    openLocalPlatformLogin,
+    syncArticleViaLocalConnector,
+    wechatMpService,
+} from "@features/platformIntegrations";
 import { blogService } from "../../services/blogService";
 
-const PLATFORMS = [
-    { id: "csdn", name: "CSDN", sync: blogService.syncToCsdn },
-    { id: "juejin", labelKey: "blogPlans.juejin", sync: blogService.syncToJuejin },
+const CLOUD_PLATFORMS = [
+    {
+        id: "csdn",
+        name: "CSDN",
+        subtitleKey: "articleSync.csdnSubtitle",
+        // 实测控制台保存接口 status=2 落草稿箱、status=0 直接公开，两态都可用。
+        defaultDelivery: "published",
+        logoSrc: getPlatformLogoSrc("csdn"),
+        sync: (id, delivery, config, force) => blogService.syncToCsdn(id, delivery, config, force),
+    },
+    {
+        id: "juejin",
+        labelKey: "blogPlans.juejin",
+        defaultDelivery: "published",
+        logoSrc: getPlatformLogoSrc("juejin"),
+        sync: (id, delivery, config, force) => blogService.syncToJuejin(id, delivery, config, force),
+    },
+    {
+        id: "wechat_mp",
+        labelKey: "profile.platformConnections.platforms.wechat_mp",
+        subtitleKey: "articleSync.wechatMpSubtitle",
+        defaultDelivery: "draft",
+        // 群发接口只对已认证账号开放。
+        publishNeedsVerified: true,
+        publishUnsupportedKey: "articleSync.wechatPublishUnsupported",
+        logoSrc: getPlatformLogoSrc("wechat_mp"),
+        sync: (id, delivery, config, force) => blogService.syncToWechatMp(id, delivery, config, force),
+    },
 ];
+
+const LOCAL_IDS = LOCAL_PUBLISHING_PLATFORMS.map((item) => item.id);
+
+const PlatformLogo = ({ src, label }) => (
+    <span
+        className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-lg border border-border-subtle bg-canvas"
+        aria-hidden="true"
+    >
+        {src ? (
+            <img
+                src={src}
+                alt=""
+                onError={(event) => event.currentTarget.remove()}
+                className="h-4.5 w-4.5 object-contain"
+            />
+        ) : (
+            <span className="text-micro font-semibold text-ink-muted">
+                {String(label || "").slice(0, 1)}
+            </span>
+        )}
+    </span>
+);
 
 const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
     const { t } = useTranslation();
     const [selected, setSelected] = useState([]);
-    const [completed, setCompleted] = useState({});
+    const [completed, setCompleted] = useState(() =>
+        Object.fromEntries(
+            getLocalSyncedPlatforms(post?.id).map((id) => [id, true]),
+        ),
+    );
+    const [syncUrls, setSyncUrls] = useState({});
+    // 本次会话刚同步出来的形态；列表还没重载时 platformSync 是旧的，靠它才不会把新草稿误判成已发布。
+    const [syncedDelivery, setSyncedDelivery] = useState({});
+    const [syncPublished, setSyncPublished] = useState({});
+    const [progressNotes, setProgressNotes] = useState({});
+    const [activeSyncId, setActiveSyncId] = useState("");
+    const [localDeliveryMode, setLocalDeliveryMode] = useState("draft");
+    const [cloudDelivery, setCloudDelivery] = useState(() =>
+        Object.fromEntries(
+            CLOUD_PLATFORMS.map((item) => [item.id, item.defaultDelivery]),
+        ),
+    );
+    // 公众号只有认证账号能直接群发；未认证时把「直接发布」置灰。
+    const [wechatVerified, setWechatVerified] = useState(false);
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
+    const [probing, setProbing] = useState(false);
+    const [connectorInfo, setConnectorInfo] = useState({
+        available: false,
+        version: null,
+        localSyncSupported: false,
+    });
+    const [localAuthMap, setLocalAuthMap] = useState({});
     const syncingRef = useRef(false);
-    const isSynced = (id) => Boolean(post[`${id}Synced`] || completed[id]);
-    const pending = selected.filter((id) => !isSynced(id));
-    const close = () => { if (!syncingRef.current) onClose(); };
+
+    const probeConnector = useCallback(async (forceRefresh = false) => {
+        setProbing(true);
+        try {
+            const info = await getPlatformConnectorInfo();
+            setConnectorInfo(info);
+            if (info.available && info.localSyncSupported) {
+                const statuses = await checkLocalPlatformAuthStatuses(
+                    LOCAL_IDS,
+                    { forceRefresh },
+                );
+                setLocalAuthMap(statuses || {});
+            }
+        } catch {
+            // Connector may not be installed in the current browser.
+        } finally {
+            setProbing(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void probeConnector(false);
+    }, [probeConnector]);
+
+    useEffect(() => {
+        let active = true;
+        wechatMpService
+            .getConfig()
+            .then((data) => {
+                if (!active) return;
+                const verified = data?.accountType === "verified";
+                setWechatVerified(verified);
+                // 已配置为群发的账号默认沿用「直接发布」，其余默认存草稿。
+                setCloudDelivery((current) => ({
+                    ...current,
+                    wechat_mp:
+                        verified && data?.publishAction === "freepublish"
+                            ? "published"
+                            : "draft",
+                }));
+            })
+            .catch(() => {
+                // 读不到配置就按未认证处理，避免把文章误发出去。
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    // 账本给的 platformSync 才是权威来源，旧布尔标记只作兜底；否则弹窗会把已同步的平台当成没同步过。
+    const isSynced = (id) => {
+        if (
+            Array.isArray(post?.platformSync) &&
+            post.platformSync.some((item) => item.platform === id)
+        ) {
+            return true;
+        }
+        return Boolean(
+            post[`${id}Synced`] ||
+                (id === "wechat_mp" && post.wechatMpSynced) ||
+                completed[id],
+        );
+    };
+    // 账本里记的投放形态决定能不能原地覆盖：草稿可以，已发布文章没有可复用标识。
+    const syncedKind = (id) => {
+        if (syncedDelivery[id] === "draft" || syncedDelivery[id] === "published")
+            return syncedDelivery[id];
+        const entry = Array.isArray(post?.platformSync)
+            ? post.platformSync.find((item) => item.platform === id)
+            : null;
+        if (entry?.kind === "draft" || entry?.kind === "published")
+            return entry.kind;
+        return id === "wechat_mp" ? "draft" : "published";
+    };
+    // CSDN 保存接口没有可复用的文章标识，重复同步只会再发一篇公开文章。
+    const canResync = (id) => id !== "csdn" && syncedKind(id) === "draft";
+    // 锁死的原因不一样：CSDN 是多发一篇，掘金已发布是改不回草稿。
+    const resyncBlockedKey = (id) =>
+        id === "csdn" ? "articleSync.resyncUnsupported" : "articleSync.resyncPublishedUnsupported";
+    const pending = selected.filter((id) => !isSynced(id) || canResync(id));
+    const connectorReady =
+        connectorInfo.available && connectorInfo.localSyncSupported;
+
+    const loggedInLocalIds = useMemo(
+        () =>
+            LOCAL_IDS.filter(
+                (id) =>
+                    localAuthMap[id]?.authenticated &&
+                    !(post[`${id}Synced`] || completed[id]),
+            ),
+        [completed, localAuthMap, post],
+    );
+
+    const toggleSelection = (id, checked) => {
+        setSelected((current) =>
+            checked
+                ? current.includes(id)
+                    ? current
+                    : [...current, id]
+                : current.filter((value) => value !== id),
+        );
+    };
+
+    const selectAllLoggedInLocal = () => {
+        setSelected((current) => [
+            ...new Set([...current, ...loggedInLocalIds]),
+        ]);
+    };
+
+    const close = () => {
+        if (!syncingRef.current) onClose();
+    };
+
+    const handleGoLogin = async (event, platformId) => {
+        event.preventDefault();
+        event.stopPropagation();
+        try {
+            await openLocalPlatformLogin(platformId);
+        } catch {
+            // Ignored if connector closed.
+        }
+    };
+
     const confirm = async () => {
         if (syncingRef.current || !pending.length) return;
         syncingRef.current = true;
         setBusy(true);
         let changed = false;
+        let resolvedArticle = null;
+
+        const ensureArticleContent = async () => {
+            if (resolvedArticle) return resolvedArticle;
+            if (post?.content || post?.markdown) {
+                resolvedArticle = post;
+                return resolvedArticle;
+            }
+            if (typeof blogService.getMyBlogById === "function" && post?.id) {
+                try {
+                    const detail = await blogService.getMyBlogById(post.id, {
+                        _silent: true,
+                    });
+                    resolvedArticle = detail || post;
+                    return resolvedArticle;
+                } catch {
+                    resolvedArticle = post;
+                    return resolvedArticle;
+                }
+            }
+            resolvedArticle = post;
+            return resolvedArticle;
+        };
+
         try {
             for (const id of pending) {
-                const platform = PLATFORMS.find((item) => item.id === id);
+                const cloudPlatform = CLOUD_PLATFORMS.find(
+                    (item) => item.id === id,
+                );
                 setErrors((current) => ({ ...current, [id]: "" }));
+
+                if (cloudPlatform) {
+                    // 已同步的草稿走覆盖：形态锁定为账本里记的那一态，避免把已发布文章改回草稿。
+                    const resync = isSynced(id) && canResync(id);
+                    const delivery = resync ? syncedKind(id) : cloudDelivery[id];
+                    if (
+                        cloudPlatform.publishNeedsVerified &&
+                        delivery === "published" &&
+                        !wechatVerified
+                    ) {
+                        setErrors((current) => ({
+                            ...current,
+                            [id]: t("articleSync.wechatPublishUnsupported"),
+                        }));
+                        continue;
+                    }
+                    try {
+                        const res = await cloudPlatform.sync(
+                            post.id,
+                            delivery,
+                            {
+                                _silent: true,
+                            },
+                            resync,
+                        );
+                        setCompleted((current) => ({ ...current, [id]: true }));
+                        setSyncedDelivery((current) => ({
+                            ...current,
+                            [id]:
+                                res?.delivery === "draft" ||
+                                res?.delivery === "published"
+                                    ? res.delivery
+                                    : delivery,
+                        }));
+                        if (res?.url) {
+                            setSyncUrls((current) => ({
+                                ...current,
+                                [id]: res.url,
+                            }));
+                        }
+                        changed = true;
+                        onSynced?.(id);
+                    } catch (error) {
+                        setErrors((current) => ({
+                            ...current,
+                            [id]:
+                                error?.response?.data?.message ||
+                                error?.message ||
+                                t("articleSync.failed"),
+                        }));
+                    }
+                    continue;
+                }
+
+                // High-risk platform -> Browser extension local-browser delivery
+                if (!connectorReady) {
+                    setErrors((current) => ({
+                        ...current,
+                        [id]: t("articleSync.localExtensionRequired"),
+                    }));
+                    continue;
+                }
+
                 try {
-                    await platform.sync(post.id, { _silent: true });
+                    setActiveSyncId(id);
+                    setProgressNotes((current) => ({
+                        ...current,
+                        [id]: t("articleSync.syncingStage"),
+                    }));
+                    const fullArticle = await ensureArticleContent();
+                    const result = await syncArticleViaLocalConnector(
+                        id,
+                        fullArticle,
+                        {
+                            mode: localDeliveryMode,
+                            onProgress: (evt) => {
+                                if (evt?.message) {
+                                    setProgressNotes((current) => ({
+                                        ...current,
+                                        [id]: evt.message,
+                                    }));
+                                }
+                            },
+                        },
+                    );
                     setCompleted((current) => ({ ...current, [id]: true }));
+                    if (result?.url) {
+                        setSyncUrls((current) => ({
+                            ...current,
+                            [id]: result.url,
+                        }));
+                    }
+                    if (result?.draftOnly === false) {
+                        setSyncPublished((current) => ({
+                            ...current,
+                            [id]: true,
+                        }));
+                    }
+                    setProgressNotes((current) => ({ ...current, [id]: "" }));
+                    markLocalPlatformSynced(post.id, id);
                     changed = true;
                     onSynced?.(id);
                 } catch (error) {
-                    setErrors((current) => ({ ...current, [id]: error?.response?.data?.message || error?.message || t("articleSync.failed") }));
+                    const code = error?.code || error?.message;
+                    const msg =
+                        code === "LOCAL_SESSION_MISSING"
+                            ? t("articleSync.localSessionMissing")
+                            : error?.message &&
+                                error.message !== "LOCAL_SYNC_FAILED" &&
+                                error.message !==
+                                    "Browser connector is not available"
+                              ? error.message
+                              : t("articleSync.localSyncFailed");
+                    setProgressNotes((current) => ({ ...current, [id]: "" }));
+                    setErrors((current) => ({
+                        ...current,
+                        [id]: msg,
+                    }));
+                } finally {
+                    setActiveSyncId("");
                 }
             }
             if (changed) await onCompleted?.();
@@ -43,27 +397,417 @@ const ArticleSyncModal = ({ post, onClose, onSynced, onCompleted }) => {
             setBusy(false);
         }
     };
+
     return (
-        <Modal isOpen onClose={close} title={t("articleSync.title")} height={420} footer={
-            <div className="flex justify-end gap-2">
-                <Button variant="outline" disabled={busy} onClick={close}>{t("common.close")}</Button>
-                <Button variant="ink" loading={busy} disabled={!pending.length} onClick={confirm}>{t("articleSync.confirm")}</Button>
+        <Modal
+            isOpen
+            onClose={close}
+            title={t("articleSync.title")}
+            width="max-w-2xl"
+            height={580}
+            footer={
+                <>
+                    <Button variant="ghost" disabled={busy} onClick={close}>
+                        {t("common.close")}
+                    </Button>
+                    <Button
+                        variant="ink"
+                        loading={busy}
+                        disabled={!pending.length}
+                        onClick={confirm}
+                    >
+                        {t("articleSync.confirm")}
+                    </Button>
+                </>
+            }
+        >
+            <div
+                className="truncate text-body font-semibold text-ink"
+                title={post.title}
+            >
+                {post.title}
             </div>
-        }>
-            <p className="truncate text-body font-medium text-ink" title={post.title}>{post.title}</p>
-            <p className="mt-2 text-caption text-ink-muted">{t("articleSync.hint")}</p>
-            <div className="mt-5 space-y-3">
-                {PLATFORMS.map(({ id, name, labelKey }) => {
-                    const synced = isSynced(id);
-                    return <div key={id}>
-                        <label className={`flex items-center gap-3 rounded-xl border border-border p-4 ${synced ? "bg-surface-muted text-ink-faint" : "text-ink"}`}>
-                            <input type="checkbox" checked={synced || selected.includes(id)} disabled={synced || busy} onChange={(event) => setSelected((current) => event.target.checked ? [...current, id] : current.filter((value) => value !== id))} className="h-4 w-4 accent-ink" />
-                            <span className="flex-1 text-body font-medium">{name || t(labelKey)}</span>
-                            {synced ? <span className="text-caption">{t("articleSync.synced")}</span> : null}
-                        </label>
-                        {errors[id] ? <p role="alert" className="mt-2 text-caption text-danger">{errors[id]}</p> : null}
-                    </div>;
-                })}
+            <div className="mt-1 text-caption text-ink-muted">
+                {t("articleSync.dualTrackHint")}
+            </div>
+
+            <div className="mt-4 space-y-5">
+                {/* Track 1: Low-risk Cloud Delivery */}
+                <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-caption font-semibold text-ink">
+                            <Cloud
+                                className="h-3.5 w-3.5 text-success"
+                                aria-hidden="true"
+                            />
+                            <span>{t("articleSync.cloudSectionTitle")}</span>
+                        </div>
+                        <span className="rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                            {t("articleSync.cloudSectionBadge")}
+                        </span>
+                    </div>
+
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                        {CLOUD_PLATFORMS.map(({
+                            id, name, labelKey, subtitleKey, logoSrc,
+                            draftUnsupportedKey, publishNeedsVerified, publishUnsupportedKey,
+                        }) => {
+                            const synced = isSynced(id);
+                            const resyncable = synced && canResync(id);
+                            // 已同步且不可覆盖的平台锁死；可覆盖的草稿允许重新勾选，走原地更新。
+                            const locked = synced && !resyncable;
+                            const checked = synced
+                                ? !resyncable || selected.includes(id)
+                                : selected.includes(id);
+                            const label = name || t(labelKey);
+                            const syncUrl = syncUrls[id];
+                            const restrictionKey = draftUnsupportedKey
+                                || (publishNeedsVerified && !wechatVerified ? publishUnsupportedKey : null);
+                            return (
+                                <div key={id}>
+                                    <label
+                                        className={`flex items-center gap-2.5 rounded-card border px-3.5 py-3 transition-colors ${
+                                            locked
+                                                ? "cursor-default border-border-subtle bg-surface-muted/70 text-ink-muted"
+                                                : checked
+                                                  ? "cursor-pointer border-border-strong bg-surface text-ink shadow-subtle"
+                                                  : "cursor-pointer border-border bg-canvas text-ink hover:border-border-strong hover:bg-surface/60"
+                                        }`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            disabled={locked || busy}
+                                            onChange={(event) =>
+                                                toggleSelection(
+                                                    id,
+                                                    event.target.checked,
+                                                )
+                                            }
+                                            className="h-4 w-4 rounded border-border accent-ink"
+                                        />
+                                        <PlatformLogo
+                                            src={logoSrc}
+                                            label={label}
+                                        />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex min-w-0 items-center gap-1.5">
+                                                <span className="truncate text-body font-medium">
+                                                    {label}
+                                                </span>
+                                            </div>
+                                            {subtitleKey ? (
+                                                <div className="truncate text-micro text-ink-muted">
+                                                    {t(subtitleKey)}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                        {synced ? (
+                                            syncUrl ? (
+                                                <a
+                                                    href={syncUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    onClick={(e) =>
+                                                        e.stopPropagation()
+                                                    }
+                                                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg hover:underline"
+                                                >
+                                                    <ExternalLink className="h-3 w-3" />
+                                                    {t("articleSync.openDraft")}
+                                                </a>
+                                            ) : (
+                                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                                                    <CheckCircle2
+                                                        className="h-3 w-3"
+                                                        aria-hidden="true"
+                                                    />
+                                                    {t("articleSync.synced")}
+                                                </span>
+                                            )
+                                        ) : null}
+                                    </label>
+                                    {resyncable ? (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1">
+                                            <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-micro font-medium text-warning-fg">
+                                                {t(
+                                                    "articleSync.resyncBadge",
+                                                    "重新同步",
+                                                )}
+                                            </span>
+                                            <span className="text-micro text-ink-faint">
+                                                {t(
+                                                    "articleSync.resyncOverwriteHint",
+                                                    "勾选后覆盖平台上现有的草稿",
+                                                )}
+                                            </span>
+                                        </div>
+                                    ) : null}
+                                    {locked ? (
+                                        <div className="mt-1.5 pl-1 text-micro text-ink-faint">
+                                            {t(
+                                                resyncBlockedKey(id),
+                                                "重复同步会新增一篇公开文章，暂不支持覆盖",
+                                            )}
+                                        </div>
+                                    ) : null}
+                                    {!synced ? (
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-1">
+                                            <span className="text-micro text-ink-faint">
+                                                {t("articleSync.deliveryLabel")}
+                                            </span>
+                                            <SegmentedTabs
+                                                mode="group"
+                                                size="sm"
+                                                layoutId={`cloud-sync-delivery-${id}`}
+                                                ariaLabel={t("articleSync.deliveryLabel")}
+                                                value={cloudDelivery[id]}
+                                                onChange={(next) =>
+                                                    setCloudDelivery(
+                                                        (current) => ({
+                                                            ...current,
+                                                            [id]: next,
+                                                        }),
+                                                    )
+                                                }
+                                                items={[
+                                                    {
+                                                        value: "draft",
+                                                        label: t(
+                                                            "articleSync.localModeDraft",
+                                                        ),
+                                                        disabled:
+                                                            Boolean(
+                                                                draftUnsupportedKey,
+                                                            ) || busy,
+                                                    },
+                                                    {
+                                                        value: "published",
+                                                        label: t(
+                                                            "articleSync.localModePublish",
+                                                        ),
+                                                        disabled:
+                                                            (publishNeedsVerified &&
+                                                                !wechatVerified) ||
+                                                            busy,
+                                                    },
+                                                ]}
+                                            />
+                                            {restrictionKey ? (
+                                                <span className="text-micro text-ink-faint">
+                                                    {t(restrictionKey)}
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
+                                    {errors[id] ? (
+                                        <div
+                                            role="alert"
+                                            className="mt-1.5 text-caption text-danger-fg"
+                                        >
+                                            {errors[id]}
+                                        </div>
+                                    ) : null}
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Track 2: High-risk Local Browser Extension Delivery */}
+                <div className="space-y-2.5 border-t border-border-subtle pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-caption font-semibold text-ink">
+                            <Laptop
+                                className="h-3.5 w-3.5 text-ink-secondary"
+                                aria-hidden="true"
+                            />
+                            <span>{t("articleSync.localSectionTitle")}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <SegmentedTabs
+                                mode="group"
+                                size="sm"
+                                layoutId="local-sync-delivery-mode"
+                                ariaLabel={t("articleSync.localSectionTitle")}
+                                value={localDeliveryMode}
+                                onChange={setLocalDeliveryMode}
+                                items={[
+                                    {
+                                        value: "draft",
+                                        label: t("articleSync.localModeDraft"),
+                                    },
+                                    {
+                                        value: "publish",
+                                        label: t(
+                                            "articleSync.localModePublish",
+                                        ),
+                                    },
+                                ]}
+                            />
+                            {connectorReady && loggedInLocalIds.length > 0 ? (
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={selectAllLoggedInLocal}
+                                    className="rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-micro font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:opacity-50"
+                                >
+                                    {t("articleSync.selectLoggedIn", {
+                                        count: loggedInLocalIds.length,
+                                    })}
+                                </button>
+                            ) : null}
+                            <button
+                                type="button"
+                                disabled={probing || busy}
+                                onClick={() => probeConnector(true)}
+                                className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-micro font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink disabled:opacity-50"
+                            >
+                                <RefreshCw
+                                    className={`h-3 w-3 ${
+                                        probing ? "animate-spin" : ""
+                                    }`}
+                                />
+                                {t("articleSync.refreshLocalAuth")}
+                            </button>
+                            {!connectorReady ? (
+                                <a
+                                    href={EXTENSION_DOWNLOAD_URL}
+                                    download="dinqorai-platform-connector.zip"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-micro font-medium text-brand-contrast transition-opacity hover:opacity-90"
+                                >
+                                    <Download className="h-3 w-3" />
+                                    {t(
+                                        "profile.platformConnections.downloadExtension",
+                                    )}
+                                </a>
+                            ) : null}
+                        </div>
+                    </div>
+
+                    <div className="text-micro text-ink-muted">
+                        {connectorReady
+                            ? t("articleSync.localReadyBanner")
+                            : t("articleSync.localMissingBanner")}
+                    </div>
+
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        {LOCAL_PUBLISHING_PLATFORMS.map(
+                            ({ id, nameKey, logoSrc }) => {
+                                const synced = isSynced(id);
+                                const checked = synced || selected.includes(id);
+                                const label = t(nameKey);
+                                const auth = localAuthMap[id];
+                                const loggedIn = Boolean(auth?.authenticated);
+                                const syncUrl = syncUrls[id];
+
+                                return (
+                                    <div key={id}>
+                                        <label
+                                            className={`flex cursor-pointer items-center gap-2.5 rounded-card border px-3 py-2.5 transition-colors ${
+                                                synced
+                                                    ? "cursor-default border-border-subtle bg-surface-muted/70 text-ink-muted"
+                                                    : checked
+                                                      ? "border-border-strong bg-surface text-ink shadow-subtle"
+                                                      : "border-border bg-canvas text-ink hover:border-border-strong hover:bg-surface/60"
+                                            }`}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                disabled={synced || busy}
+                                                onChange={(event) =>
+                                                    toggleSelection(
+                                                        id,
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                                className="h-4 w-4 rounded border-border accent-ink"
+                                            />
+                                            <PlatformLogo
+                                                src={logoSrc}
+                                                label={label}
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <div className="truncate text-caption font-medium">
+                                                    {label}
+                                                </div>
+                                                <div className="truncate text-micro text-ink-muted">
+                                                    {progressNotes[id]
+                                                        ? progressNotes[id]
+                                                        : connectorReady
+                                                          ? loggedIn
+                                                              ? auth?.nickname ||
+                                                                t(
+                                                                    "articleSync.localLoggedIn",
+                                                                )
+                                                              : t(
+                                                                    "articleSync.localNotLoggedIn",
+                                                                )
+                                                          : t(
+                                                                "articleSync.localNeedExtension",
+                                                            )}
+                                                </div>
+                                            </div>
+                                            {activeSyncId === id ? (
+                                                <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-ink-secondary" />
+                                            ) : synced ? (
+                                                syncUrl ? (
+                                                    <a
+                                                        href={syncUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        onClick={(e) =>
+                                                            e.stopPropagation()
+                                                        }
+                                                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg hover:underline"
+                                                    >
+                                                        <ExternalLink className="h-3 w-3" />
+                                                        {t(
+                                                            syncPublished[id]
+                                                                ? "articleSync.openPublished"
+                                                                : "articleSync.openDraft",
+                                                        )}
+                                                    </a>
+                                                ) : (
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-micro font-medium text-success-fg">
+                                                        <CheckCircle2
+                                                            className="h-3 w-3"
+                                                            aria-hidden="true"
+                                                        />
+                                                        {t("articleSync.synced")}
+                                                    </span>
+                                                )
+                                            ) : connectorReady && !loggedIn ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) =>
+                                                        handleGoLogin(e, id)
+                                                    }
+                                                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-micro font-medium text-ink-secondary hover:border-border-strong hover:text-ink"
+                                                >
+                                                    <LogIn className="h-3 w-3" />
+                                                    {t("articleSync.goLogin")}
+                                                </button>
+                                            ) : connectorReady && loggedIn ? (
+                                                <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
+                                            ) : null}
+                                        </label>
+                                        {errors[id] ? (
+                                            <div
+                                                role="alert"
+                                                className="mt-1 text-micro text-danger-fg"
+                                            >
+                                                {errors[id]}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                );
+                            },
+                        )}
+                    </div>
+                </div>
             </div>
         </Modal>
     );

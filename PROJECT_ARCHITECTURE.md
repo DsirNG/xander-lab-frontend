@@ -1,5 +1,7 @@
 # DinQorAI 前端架构
 
+管理后台 `/admin/agent-conversations?id=275` 提供管理员只读对话诊断，可粘贴会话链接、分页查看消息/工具执行/事件，并导出诊断 JSON。请求归 `features/admin/services`，复用统一 HTTP 客户端；Agent 和 Gateway 双重校验管理员身份。导出按捕获的记录 ID 上界分页读取，失败不生成残缺文件，含脱敏与截断标记；运行中的记录仍可能更新。
+
 > 本文描述当前已落地的迁移状态和目标边界。目录迁移采用兼容出口渐进完成，不要求一次性移动所有历史文件。
 
 ## 技术栈
@@ -43,6 +45,7 @@ src/
 │
 ├── features/                    # 业务领域
 │   ├── auth/
+│   ├── authenticator/         # 工作台 2FA (TOTP) 验证器与二维码导入导出
 │   ├── admin/
 │   ├── agent/
 │   ├── account/               # 账户积分等账户能力
@@ -191,3 +194,66 @@ lint / tests / build
 文档和代码必须同步维护。当前开发服务器端口以 `vite.config.js` 为准：`3000`。
 
 最后更新：2026-09-22
+
+## Agent PPT
+
+Agent presentation cards restore owner-scoped durable tasks from the `presentation` URL parameter. The existing Agent model plans structured slide content; an independent pinned ppt-master renderer exports native editable PPTX and PNG previews. The Web side panel keeps chat available while providing thumbnails, fit-to-window preview, fullscreen, progress, cancellation, retry, downloads and single-page revision. See `docs/agent-presentations.md`.
+
+## Admin operations
+
+`/admin` opens `/admin/overview` inside the standalone AdminLayout and RequireAdmin.
+The grouped sidebar owns navigation; content fills the remaining viewport. Each
+lazy child has a Suspense boundary. Operations overview loads Core, Agent,
+Payment and Content data independently. New pages include user details,
+usage/quota ledger, orders, tasks and encrypted mail settings/logs. Feature
+requests stay in adminService on the shared transport; useAdminResource binds
+responses to request parameters and aborts on unmount. UI text is maintained in
+Chinese and English. No synthetic metrics substitute for unavailable services.
+
+## 图片能力配置
+
+功能模型配置包含普通生图 `blog_agent_image` 和原生 GIF `blog_agent_gif` 两个能力。GIF 只使用 Images API，支持独立主备模型；模型测试对话提供帧数、帧间隔并以原始 GIF 展示结果，调用继续使用统一 HTTP 封装。
+
+Agent DOCX attachments read original bytes through the authenticated content endpoint and render HTML with lazy-loaded docx-preview in the existing right panel. A sandboxed iframe isolates document styles, scripts and navigation; embedded images and fonts use data URLs. PDF attachments retain PDF preview; original downloads remain unchanged. Legacy binary DOC files offer original download. The server Word-to-PDF endpoint and PPT services remain available independently. Failures expose retry; switching or closing cancels requests and releases Blob URLs.
+# 存储中心边界
+
+管理页 /admin/storage 通过现有 RequireAdmin 和懒加载路由接入。features/admin/services/storageService
+复用统一 HTTP 客户端，调用 Gateway→Agent 管理代理；浏览器不持有独立存储服务令牌。
+页面管理空间、功能目录规则、真实 OSS 前缀、登记文件和审计，编辑规则只影响新上传。
+文件删除需明确确认，目录删除仅允许空目录；未登记历史对象只读浏览。
+
+
+服务治理中心 `/admin/services` 将构建清单的内置服务与 Core 动态登记的
+HTTP 服务合并展示。`features/admin/components/ServiceRegistryPanel.jsx` 负责
+动态登记、环境/状态筛选、暂停/停用/软注销和探测历史，复用 Drawer、
+ConfirmModal、DataTable 和统一 HTTP 客户端。修改采用记录 revision 防止
+覆盖其他管理员操作；保存期间使用同步锁并锁定关闭，卸载取消请求。
+Core 的定时探测独立于页面运行；动态登记不修改网关路由和部署绑定。
+
+域名管理 `/admin/domains` 包含域名商账号目录、域名关联和通知邮箱。
+页面私有 `DomainProvidersDialog` 管理账号与可选密码；`DomainCredentialsDialog`
+仅在管理员主动读取时获取密码，关闭销毁本地明文并中止请求。所有调用归
+`features/admin/services/domainService.js`，使用统一 HTTP 客户端。域名选择具体
+域名商账号后沿用控制台地址，可继承默认通知邮箱或单独指定收件人。
+
+
+## 服务与业务设置边界
+
+- `/admin/services?view=config&owner=core` 将服务登记、健康、绑定、运行参数及流量治理收在同一控制台；运行参数按服务切换，URL 保存当前视图和服务。
+- `/admin/runtime-settings` 仅保留旧链接重定向，独立侧栏入口已移除。`shared` 旧链接进入存储兼容设置。
+- `ServiceSettingsForm` 是 admin 内部表单，运行参数走 `/api/admin/runtime-settings/{owner}`，业务页面走 `/api/admin/settings/{owner}/{section}`。后端按 section 限制字段，前端不能越区保存或重置。
+- 注册赠送与默认计费规则进入 `/admin/billing-rules`，从积分规则菜单及模型定价页进入。支付与发文平台接入各有业务入口；邮件、小程序、模型及搜索回退设置从原管理页进入。
+- 存储中心 `/admin/storage` 管理空间、目录规则、文件，凭证维护移至云凭证中心；`/admin/storage-compatibility` 仅管理接管前的旧 OSS 位置与直连回退，不自动删除或改写历史对象。
+- 现有加密记录、共享继承、修订号和审计沿用，各设置域共用原服务的修订号。保存冲突保留草稿；页面切换、返回及刷新均保护未保存编辑，保存中不能确认离开。
+
+### Phone SMS login
+LoginPage checks public SMS readiness and mounts the feature-owned SmsLoginForm only when configured. The form requires explicit agreement consent, discards challenges when the number changes, guards duplicate requests and aborts on unmount. authService reuses the platform token persistence and disables retry/auth-recovery for public SMS operations. Core PNVS credentials are selected in Cloud credentials; send budgets remain in Core business settings; no AURAL credentials or native SDK are copied.
+
+### 云凭证中心
+
+`/admin/cloud-credentials` 位于 RequireAdmin 下，懒加载 AdminCloudCredentialsPage。cloudCredentialService 使用统一 HTTP 封装，管理名称、提供商、引用、修订号及只写密钥；空间导入通过 Agent，旧号码认证导入通过 Core，浏览器不获取密钥。存储中心保留空间、规则、文件管理，凭证维护移至中心；号码认证业务设置保留签名、模板、限额并链接凭证中心。旧 OSS 兼容配置保持原作用。
+
+
+管理端公共配置入口为 `/admin/services?view=config&owner=shared`，提供存储中心连接及 OSS、邮件共享页导航。存储使用方可成组选择全局连接或本地连接；OSS 与邮件页提供公共配置来源选择，切回全局会一次清除本组本地覆盖。所有值通过现有 adminService 保存，保留版本冲突、加密、审计与只写密钥机制。
+
+存储与云凭证页面保留规范化 API 错误，并通过共享 Toast 显示失败原因；页面直接链接全局存储连接和 Agent 存储管理配置。useAdminResource 以 errorDetail 保留原始规范化错误，仍兼容原 error 布尔契约。

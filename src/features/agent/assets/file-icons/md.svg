@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 210" width="100%" height="100%">
+  <defs>
+    <filter id="shadow-md" x="-30%" y="-20%" width="160%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#475569" flood-opacity="0.26" />
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000000" flood-opacity="0.06" />
+    </filter>
+    <linearGradient id="glass-base" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#edf2f7" stop-opacity="0.65" />
+    </linearGradient>
+    <linearGradient id="glass-stroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.35" />
+    </linearGradient>
+    <linearGradient id="fold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.6" />
+    </linearGradient>
+  </defs>
+
+  <g filter="url(#shadow-md)">
+    <path d="M28 40 C28 29 37 20 49 20 H128 L168 60 V174 C168 185 159 194 148 194 H49 C37 194 28 185 28 174 Z" fill="url(#glass-base)" stroke="url(#glass-stroke)" stroke-width="2" />
+    <path d="M128 20 V48 C128 54.6 133.4 60 140 60 H168 Z" fill="url(#fold-grad)" stroke="url(#glass-stroke)" stroke-width="1.5" />
+  </g>
+
+  
+  <rect x="16" y="36" width="74" height="32" rx="16" fill="#475569" />
+  <text x="53" y="58" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, sans-serif" font-weight="900" font-size="15" letter-spacing="0.5" text-anchor="middle">MD</text>
+
+  
+  <g transform="translate(54, 94)">
+    <path d="M4 70 V22 H15 L29 44 L43 22 H54 V70 H43 V42 L31 60 H27 L15 42 V70 Z" fill="#475569" />
+    <path d="M70 22 H82 V48 H92 L76 70 L60 48 H70 Z" fill="#475569" />
+  </g>
+</svg>
