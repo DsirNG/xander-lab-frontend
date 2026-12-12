@@ -25,6 +25,7 @@ import Modal from "@shared/ui/overlays/Modal";
 import { useAuthSession } from "@features/auth";
 import useAgentAttachments from "../hooks/useAgentAttachments";
 import useAgentQueryBootstrap from "../hooks/useAgentQueryBootstrap";
+import AgentContextDialog from "../components/AgentContextDialog";
 import AgentComposer from "../components/AgentComposer";
 import WorkspaceAgentLibraryView from "../components/WorkspaceAgentLibraryView";
 import AgentConversationTimeline from "../components/AgentConversationTimeline";
@@ -111,6 +112,7 @@ const WorkspaceAgentChatContent = () => {
     const [memoryOpen, setMemoryOpen] = useState(false);
     const [publishOpen, setPublishOpen] = useState(false);
     const [publishPlatform, setPublishPlatform] = useState("csdn");
+    const [contextOpen, setContextOpen] = useState(false);
     const [filePreview, setFilePreview] = useState(null);
     const [draggingFile, setDraggingFile] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState(null);
@@ -172,7 +174,7 @@ const WorkspaceAgentChatContent = () => {
         cancelTurn,
         decideApproval,
         createConversation,
-        rewindConversation,
+        forkConversation,
     } = agent;
 
     useEffect(() => {
@@ -186,7 +188,8 @@ const WorkspaceAgentChatContent = () => {
     const conversationMatchesRoute = conversationId
         ? String(conversation?.id ?? "") === String(conversationId)
         : !conversation?.id;
-    const visibleMessages = conversationMatchesRoute ? messages : EMPTY_ITEMS;
+    const visibleMessages = useMemo(() => conversationMatchesRoute
+        ? messages.filter(message => message.kind !== "compaction") : EMPTY_ITEMS, [conversationMatchesRoute, messages]);
     const visibleWorkspaceResults = conversationMatchesRoute
         ? workspaceResults
         : EMPTY_ITEMS;
@@ -407,18 +410,17 @@ const WorkspaceAgentChatContent = () => {
         if (!text || locked) return;
         const originalMessage = visibleMessages.find((message) => String(message.id) === String(editingMessageId));
         const numericId = Number(originalMessage?.id);
-        if (rewindConversation && Number.isSafeInteger(numericId) && numericId > 0) {
-            try {
-                const rewound = await rewindConversation(numericId);
-                if (!rewound) return;
-            } catch {
-                return;
-            }
+        if (!Number.isSafeInteger(numericId) || numericId <= 0) return;
+        try {
+            const branchId = await forkConversation(numericId, text, originalMessage.attachments || []);
+            if (!branchId) return;
+            setEditingMessageId(null);
+            setEditingText("");
+            navigate(`/app/${branchId}`);
+        } catch (error) {
+            toast.error(error.message || t("blog.agentChat.sendFailed"));
         }
-        setEditingMessageId(null);
-        setEditingText("");
-        await submitText(text, originalMessage?.attachments || []);
-    }, [editingText, editingMessageId, visibleMessages, locked, rewindConversation, submitText]);
+    }, [editingText, editingMessageId, visibleMessages, locked, forkConversation, navigate, t, toast]);
 
     const handleCancelEdit = useCallback(() => {
         setEditingMessageId(null);
@@ -704,6 +706,7 @@ const WorkspaceAgentChatContent = () => {
                         <div className="shrink-0 bg-gradient-to-t from-canvas via-canvas/95 to-transparent px-4 pb-3 pt-4">
                             <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
+                                    onOpenContext={conversationId && conversationMatchesRoute ? () => setContextOpen(true) : undefined}
                                     input={input}
                                     attachments={attachments}
                                     attachmentItems={attachmentItems}
@@ -824,6 +827,7 @@ const WorkspaceAgentChatContent = () => {
                             ) : null}
                             <div className="mx-auto w-full max-w-3xl 2xl:max-w-4xl 3xl:max-w-[960px]">
                                 <AgentComposer
+                                    onOpenContext={conversationId && conversationMatchesRoute ? () => setContextOpen(true) : undefined}
                                     input={input}
                                     attachments={attachments}
                                     attachmentItems={attachmentItems}
@@ -1109,6 +1113,9 @@ const WorkspaceAgentChatContent = () => {
                     ))}
                 </div>
             </Modal>
+            {contextOpen && conversationId && conversationMatchesRoute ? (
+                <AgentContextDialog key={conversationId} conversationId={conversationId} locked={locked} onClose={() => setContextOpen(false)} />
+            ) : null}
             <Modal
                 isOpen={Boolean(filePreview)}
                 onClose={() => setFilePreview(null)}

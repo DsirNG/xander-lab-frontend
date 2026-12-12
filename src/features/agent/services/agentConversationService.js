@@ -52,7 +52,10 @@ export const agentConversationService = {
     /** 会话详情，返回 { conversation, messages } */
     get: (id, config) => get(`${BASE}/${id}`, undefined, config),
     rename: (id, title, config) => post(`${BASE}/${id}/title`, { title }, config),
-    rewind: (id, messageId, config) => post(`${BASE}/${id}/rewind`, { messageId }, config),
+    fork: (id, messageId, requestId, content, config) =>
+        post(`${BASE}/${id}/fork`, { messageId, requestId, content }, { dedupe: false, ...config }),
+    getContext: (id, config) => get(`${BASE}/${id}/context`, undefined, { _silent: true, dedupe: false, ...config }),
+    compactContext: (id, config) => post(`${BASE}/${id}/context`, {}, { _silent: true, dedupe: false, _skipRetry: true, ...config }),
     /** 消息列表 */
     getMessages: (id, config) =>
         get(`${BASE}/${id}/messages`, undefined, config),
@@ -67,7 +70,7 @@ export const agentConversationService = {
         content,
         attachments,
         onEvent,
-        config,
+        { clientTurnId, ...config } = {},
         deepThinking = false,
     ) =>
         postStream(
@@ -76,6 +79,7 @@ export const agentConversationService = {
                 content,
                 attachments,
                 deepThinking,
+                ...(clientTurnId ? { clientTurnId } : {}),
                 locale: (
                     i18n.resolvedLanguage ||
                     i18n.language ||
@@ -89,7 +93,7 @@ export const agentConversationService = {
             { onEvent, ...config },
         ),
     /** 请求停止当前正在执行的一轮 */
-    cancel: (id, config) => post(`${BASE}/${id}/cancel`, undefined, config),
+    cancel: (id, target, config) => post(`${BASE}/${id}/cancel`, target, config),
     /** Reads durable approval requests so a reload can restore a paused action. */
     listApprovals: (id, config) =>
         get(`${BASE}/${id}/approvals`, undefined, config),

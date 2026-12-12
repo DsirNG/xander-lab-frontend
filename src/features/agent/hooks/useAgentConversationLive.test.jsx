@@ -88,3 +88,14 @@ describe("provisional answer and durable replay", () => {
         expect(result.current.steps.find(s => s.type === "answer_delta").content).toBe("new");
     });
 });
+
+it("never presents an unconfirmed receipt as a successful tool completion", () => {
+    const { result } = renderHook(useHarness);
+    act(() => result.current.applyEvent("7", 0, { id: 1, event: "tool_result",
+        data: { tool: "publish_post", invocationId: "pub", result: { postId: 8 } } }));
+    act(() => result.current.applyEvent("7", 0, { id: 2, event: "tool_unknown",
+        data: { tool: "publish_post", invocationId: "pub", result: { postId: 8 } } }));
+    expect(result.current.steps).toHaveLength(1);
+    expect(result.current.steps.at(-1)).toMatchObject({ phase: "error", invocationId: "pub",
+        result: { postId: 8, ok: false, outcomeUnknown: true } });
+});

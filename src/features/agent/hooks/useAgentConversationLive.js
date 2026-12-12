@@ -136,6 +136,11 @@ export function useAgentConversationLive({
             )
                 return;
 
+            if (event === "accepted" || event === "started") {
+                const version = Number(data?.runVersion);
+                if (Number.isSafeInteger(version) && version > 0) runVersionRef.current = String(version);
+                if (event === "accepted") return;
+            }
             const receivedAt =
                 epochFrom(data?.eventAt, data?.startedAt) ?? Date.now();
             if (event === "started") {
@@ -215,7 +220,7 @@ export function useAgentConversationLive({
             } else if (
                 event === "tool_end" ||
                 event === "tool_result" ||
-                event === "tool_error"
+                event === "tool_error" || event === "tool_unknown"
             ) {
                 const key = toolTraceKey(data);
                 const tool = data?.tool || "tool";
@@ -223,7 +228,9 @@ export function useAgentConversationLive({
                 setLiveSteps((current) =>
                     current.filter(
                         (step) =>
-                            !(event !== "tool_error" && step.type === "image_preview" && step.invocationId === data?.invocationId) &&
+                            !(event !== "tool_error" && event !== "tool_unknown" && step.type === "image_preview" && step.invocationId === data?.invocationId) &&
+                            !(event === "tool_unknown" && data?.invocationId && step.type === "tool" &&
+                                step.phase === "end" && step.invocationId === data.invocationId) &&
                             !(
                                 step.type === "tool_delta" &&
                                 step.traceKey === key
@@ -235,9 +242,9 @@ export function useAgentConversationLive({
                     traceKey: key,
                     tool,
                     invocationId: data?.invocationId,
-                    phase: event === "tool_error" ? "error" : "end",
+                    phase: event === "tool_error" || event === "tool_unknown" ? "error" : "end",
                     eventId: id,
-                    result: data?.result,
+                    result: event === "tool_unknown" ? { ...data?.result, ok: false, outcomeUnknown: true } : data?.result,
                     error: data?.error,
                     cancelled: data?.cancelled,
                     receivedAt,

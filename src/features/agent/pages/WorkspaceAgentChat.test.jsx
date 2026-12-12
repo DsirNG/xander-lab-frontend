@@ -118,6 +118,7 @@ describe("WorkspaceAgentChat message editing", () => {
             messages: [{ id: 21, role: "user", content: "Make a score", attachments: [attachment] }],
             errorMessage: "The agent failed this turn",
             sendMessage: vi.fn().mockResolvedValue(true),
+            forkConversation: vi.fn().mockResolvedValue(23),
         };
     });
 
@@ -130,8 +131,21 @@ describe("WorkspaceAgentChat message editing", () => {
         expect(screen.getByText("dance.m4a")).toBeInTheDocument();
         fireEvent.change(editor, { target: { value: "Make a violin score" } });
         fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
-        await waitFor(() => expect(hookState.current.sendMessage).toHaveBeenCalledWith("Make a violin score", { attachments: [attachment] }));
+        await waitFor(() => expect(hookState.current.forkConversation).toHaveBeenCalledWith(21, "Make a violin score", [attachment]));
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
         expect(screen.queryByRole("textbox", { name: "Edit message" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the edit and source when the branch submission is rejected", async () => {
+        hookState.current.forkConversation.mockRejectedValueOnce(new Error("402"));
+        render(<WorkspaceAgentChat />);
+        fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+        const editor = screen.getByRole("textbox", { name: "Edit message" });
+        fireEvent.change(editor, { target: { value: "Edited score" } });
+        fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+        await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("402"));
+        expect(editor).toHaveValue("Edited score");
+        expect(hookState.current.sendMessage).not.toHaveBeenCalled();
     });
 
     it("cancels editing without sending or changing the original message", () => {
